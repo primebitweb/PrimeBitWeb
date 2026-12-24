@@ -1,6 +1,6 @@
 # Security
 
-Status: Phase 3. What is implemented and how it works.
+Status: Phase 4. What is implemented and how it works.
 
 ## Sign-in
 
@@ -35,6 +35,8 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `GET /api/v1/auth/me` | signed in |
 | `GET /api/v1/system/overview` | signed in |
 | `GET /api/v1/audit-logs` | `audit.read` |
+| `PATCH /api/v1/auth/me`, `POST /api/v1/auth/change-password` | signed in (own account only) |
+| `GET /api/v1/dashboard/summary` | signed in; each block needs its read permission |
 
 ## CSRF
 
@@ -51,7 +53,9 @@ Append-only (database trigger). Phase 3 records:
 | `auth.account_locked` | account locked after too many failures |
 | `auth.logout` | sign-out |
 | `auth.permission_denied` | 403, with the permission and path |
-| `user.created`, `user.password_changed` | account changes from the command line |
+| `user.created`, `user.password_changed` | account changes (command line or Profile page) |
+| `user.password_change_failed` | wrong current password on the Profile page |
+| `user.profile_updated` | name or language changed, with old and new values |
 | `database.seed` | seed data inserted |
 
 Each entry stores the actor, IP address (when valid) and the request id that also appears in the API log.
@@ -61,3 +65,8 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - Errors never return stack traces or connection strings; a database outage returns 503 `database_unavailable`.
 - Secrets live only in `.env` (git-ignored). The repository contains no credentials.
 - Use `http://localhost:3000` (not `127.0.0.1`) so the browser sends the session cookie to `http://localhost:8000`.
+
+## Frontend
+
+- The sign-in page only follows `?next=` links to paths on this site (no open redirect).
+- Changing the password from the Profile page keeps this session and signs out every other one.

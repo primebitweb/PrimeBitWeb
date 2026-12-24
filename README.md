@@ -2,7 +2,7 @@
 
 A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI employees that work under human supervision. Built phase by phase; each phase is tested and approved before the next one starts.
 
-**Current state: Phase 3 — authentication and security.** See [docs/development-roadmap.md](docs/development-roadmap.md) for what exists and what is planned.
+**Current state: Phase 4 — dashboard, Arabic/English, light/dark.** See [docs/development-roadmap.md](docs/development-roadmap.md) for what exists and what is planned.
 
 ## Stack
 
@@ -26,7 +26,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\create-admin.ps1  # once: the
 powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1       # every time
 ```
 
-- App: http://localhost:3000 (sign in at /login)
+- App: http://localhost:3000 (Arabic by default; sign in at /login)
 - API docs: http://localhost:8000/api/docs
 - Health: http://localhost:8000/api/v1/health
 

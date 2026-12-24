@@ -1,15 +1,16 @@
 """Sign in, sign out, current user."""
 
 from datetime import datetime, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.core import audit
 from app.core.deps import AuthContext, get_auth, get_db, load_roles_and_permissions, utcnow
-from app.core.security import hash_password, needs_rehash, new_session_token, token_hash, verify_password
+from app.core.security import hash_password, needs_rehash, new_session_token, password_problems, token_hash, verify_password
 from app.models import User, UserSession
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -30,6 +31,17 @@ class MeResponse(BaseModel):
     roles: list[str]
     permissions: list[str]
     session_expires_at: datetime
+    last_login_at: datetime | None = None
+
+
+class ProfileUpdate(BaseModel):
+    full_name: str | None = Field(None, min_length=1, max_length=120)
+    preferred_language: Literal["ar", "en"] | None = None
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=1, max_length=256)
 
 
 def me_payload(user: User, roles: list[str], perms: set[str], session: UserSession) -> MeResponse:
@@ -41,6 +53,7 @@ def me_payload(user: User, roles: list[str], perms: set[str], session: UserSessi
         roles=roles,
         permissions=sorted(perms),
         session_expires_at=session.expires_at,
+        last_login_at=user.last_login_at,
     )
 
 
@@ -140,3 +153,49 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)) 
 @router.get("/me", response_model=MeResponse, summary="The signed-in user, roles and permissions")
 def me(auth: AuthContext = Depends(get_auth)) -> MeResponse:
     return me_payload(auth.user, auth.roles, auth.permissions, auth.session)
+
+
+@router.patch("/me", response_model=MeResponse, summary="Update your name or preferred language")
+def update_me(
+    body: ProfileUpdate, request: Request, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+) -> MeResponse:
+    user = auth.user
+    changes: dict[str, list[str]] = {}
+    if body.full_name is not None and body.full_name.strip() and body.full_name.strip() != user.full_name:
+        changes["full_name"] = [user.full_name, body.full_name.strip()]
+        user.full_name = body.full_name.strip()
+    if body.preferred_language is not None and body.preferred_language != user.preferred_language:
+        changes["preferred_language"] = [user.preferred_language, body.preferred_language]
+        user.preferred_language = body.preferred_language
+    if changes:
+        audit.record(db, "user.profile_updated", request=request, user=user, entity_type="user", entity_id=user.id, details={"changes": changes})
+        db.commit()
+    return me_payload(user, auth.roles, auth.permissions, auth.session)
+
+
+@router.post("/change-password", status_code=204, summary="Change your password (signs out your other sessions)")
+def change_password(
+    body: PasswordChange, request: Request, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
+) -> Response:
+    user = auth.user
+    if not verify_password(body.current_password, user.password_hash):
+        audit.record(db, "user.password_change_failed", request=request, user=user, details={"reason": "wrong_current_password"})
+        db.commit()
+        raise HTTPException(status_code=400, detail={"code": "wrong_current_password", "message": "Current password is incorrect"})
+    problems = password_problems(body.new_password, user.email, user.full_name)
+    if body.new_password == body.current_password:
+        problems.append("must be different from the current password")
+    if problems:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "weak_password", "message": "New password " + "; ".join(problems) + ".", "problems": problems},
+        )
+    user.password_hash = hash_password(body.new_password)
+    db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == user.id, UserSession.id != auth.session.id, UserSession.revoked_at.is_(None))
+        .values(revoked_at=func.now())
+    )
+    audit.record(db, "user.password_changed", request=request, user=user, entity_type="user", entity_id=user.id, details={"other_sessions_revoked": True})
+    db.commit()
+    return Response(status_code=204)
