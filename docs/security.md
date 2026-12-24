@@ -25,7 +25,8 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 ## Permissions (RBAC)
 
 - Users have roles; roles have permissions (`database/seeds/roles.json`).
-- `ceo`: all 12 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `notifications.read`.
+- `ceo`: all 14 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `notifications.read`.
+- New permissions are added to existing databases by `db-init` (the seed inserts what is missing).
 - Every protected endpoint declares what it needs. No session → **401**; missing permission → **403** with the permission name, and the denial is audited.
 
 | Endpoint | Requires |
@@ -42,6 +43,8 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `GET /api/v1/users` | `users.read` |
 | `GET /api/v1/agents...` | `agents.read` |
 | `POST`, `PATCH`, `DELETE /api/v1/agents...` | `agents.manage` |
+| `GET /api/v1/clients...` | `clients.read` |
+| `POST`, `PATCH`, `DELETE /api/v1/clients...` | `clients.manage` |
 
 ## AI employee permissions
 
@@ -69,6 +72,8 @@ Append-only (database trigger). Phase 3 records:
 | `department.created`, `department.deleted` | with a snapshot of the department |
 | `department.updated`, `department.activated`, `department.deactivated` | with `changes: {field: [old, new]}` |
 | `agent.created`, `agent.deleted` | with a snapshot of the AI employee |
+| `client.created`, `client.deleted` | with a snapshot of the client (notes shortened to 200 characters) |
+| `client.updated`, `client.status_changed` | with `changes: {field: [old, new]}` |
 | `agent.updated`, `agent.status_changed`, `agent.moved` | with `changes: {field: [old, new]}`; a move also records `head_of_old_department_cleared` |
 
 Each entry stores the actor, IP address (when valid) and the request id that also appears in the API log.

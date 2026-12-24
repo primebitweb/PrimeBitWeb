@@ -10,7 +10,7 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | 2 | Database foundation (users, departments, agents, roles/permissions, audit logs, notifications + seeds) | ✅ Approved 2026-12-24 (tested on CEO PC) |
 | 3 | Authentication and security | ✅ Approved 2026-12-24 (tested on CEO PC) |
 | 4 | Basic frontend and dashboard | ✅ Approved 2026-12-24 |
-| 5 | Core company management (one module at a time) | In progress — 5.2 AI Employees management done, waiting for approval |
+| 5 | Core company management (one module at a time) | In progress — 5.3 Clients done, waiting for approval |
 | 6 | AI infrastructure (provider abstraction, real provider test) | Not started |
 | 7 | First AI employee: Executive Assistant | Not started |
 | 8 | Workflow engine | Not started |
@@ -44,8 +44,8 @@ Verified by running the existing code against PostgreSQL 16 (see `docs/phase-0-r
 | # | Module | Status |
 |---|---|---|
 | 5.1 | Departments | ✅ Approved 2026-12-24 |
-| 5.2 | AI Employees management | Done — waiting for approval |
-| 5.3 | Clients | Not started |
+| 5.2 | AI Employees management | ✅ Approved 2026-12-24 |
+| 5.3 | Clients | Done — waiting for approval |
 | 5.4 | CRM and Leads | Not started |
 | 5.5 | Projects | Not started |
 | 5.6 | Tasks and Subtasks | Not started |

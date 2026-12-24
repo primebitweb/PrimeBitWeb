@@ -72,6 +72,11 @@ Decisions:
 | POST | `/api/v1/agents` | `{name, job_title, department_key, name_ar?, job_title_ar?, key?, avatar_initials?, description?, responsibilities?, role_instructions?, permissions?}` → 201, always `draft`; `agents.manage` |
 | PATCH | `/api/v1/agents/{key}` | profile, department (move), responsibilities, role instructions, permissions, status; `agents.manage` |
 | DELETE | `/api/v1/agents/{key}` | only `draft` or `disabled` (else 409 `agent_in_use`); `agents.manage` |
+| GET | `/api/v1/clients` | `?q=&status=&source=&owner=<user id or none>&sort=name|recent&limit=1..100&offset=` → `{items, total, limit, offset}`; `clients.read` |
+| GET | `/api/v1/clients/{id}` | full client record with account manager and creator; `clients.read` |
+| POST | `/api/v1/clients` | `{name, contact_name?, email?, phone?, website?, country?, city?, industry?, source?, status?, preferred_language?, notes?, owner_user_id?}` → 201; `clients.manage` |
+| PATCH | `/api/v1/clients/{id}` | any of the fields above (null clears optional ones); `clients.manage` |
+| DELETE | `/api/v1/clients/{id}` | audited snapshot kept; `clients.manage` |
 | GET | `/api/v1/dashboard/summary` | departments, AI employees, users, unread notifications, security (7 days), recent activity — each only with the matching read permission |
 
 Security model: [security.md](security.md).

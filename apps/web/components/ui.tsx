@@ -134,12 +134,19 @@ export function useApiErrorText() {
 export function Dialog({ title, open, onClose, children, testId, wide }: { title: string; open: boolean; onClose: () => void; children: ReactNode; testId?: string; wide?: boolean }) {
   const { t } = usePrefs();
   const ref = useRef<HTMLDivElement>(null);
+  // Callers pass a new onClose on every render; keep the latest in a ref so the effect below
+  // runs only when the dialog opens or closes (otherwise focus would jump back to the first
+  // field whenever the page behind re-renders).
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
   useEffect(() => {
     if (!open) return;
     const previous = document.activeElement as HTMLElement | null;
     const first = ref.current?.querySelector<HTMLElement>("input, select, textarea, button:not([data-close])");
     first?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeRef.current();
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
@@ -147,7 +154,7 @@ export function Dialog({ title, open, onClose, children, testId, wide }: { title
       document.body.style.overflow = "";
       previous?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
