@@ -38,6 +38,7 @@ A real, tested PostgreSQL schema for users, departments, agents, roles and permi
 | 13 | Path with spaces `/tmp/sp/PrimeBitWeb AI Company OS`: `setup.ps1`, `db-init.ps1` (wrong password → clear error, exit 1; right password → created, migrated, seeded; second run → nothing new; `-Status`), `test.ps1` → "All checks passed" | PASS (PowerShell 7 on Linux) |
 | 14 | Browser from that folder: Backend + Database connected, schema "0001 (up to date)", departments 7, AI employees 5; mobile 390 px no overflow; PostgreSQL stopped → clear message | PASS |
 | 15 | ESLint, `tsc --noEmit`, `next build`, PowerShell parse of 5 scripts | PASS |
+| 16 | Fresh `git clone` of the pushed branch into `PrimeBitWeb AI Company OS`, empty PostgreSQL server: `setup.ps1` → `db-init.ps1` (created, migrated, seeded) → `test.ps1` | PASS — 37/37, "All checks passed" |
 
 Not tested on Windows itself: `db-init.ps1` and the Phase 2 page (the CEO's run is the Windows test). `dev.ps1` unchanged since Phase 1.
 
