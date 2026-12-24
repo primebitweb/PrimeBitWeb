@@ -42,7 +42,10 @@ Not changed: `alembic.ini`, `database/models.py`, `database/migrations/*` (rebui
 | 11 | PowerShell scripts parse (PowerShell 7.4) | PASS 4/4 |
 | 12 | Fresh clone of the pushed branch: pip + `npm ci`, pytest, tsc, lint, build, both servers, browser | **First run FAIL**: `tsc` → `Cannot find name 'LayoutProps'` (type only generated after first `next dev`). Fixed with an explicit type; re-run PASS, browser shows Backend + Database "Connected", no console errors |
 
-Not tested: running `setup.ps1` / `dev.ps1` on Windows itself (no Windows machine reachable). They are checked for syntax only; the CEO's local run is the Windows test.
+| 13 | CEO's Windows PC: `setup.ps1` + `dev.ps1`, page at localhost:3000 | PASS — Backend "Connected", Database "Unavailable" (PostgreSQL not installed yet, expected). Next.js showed 1 hydration warning |
+| 14 | Reproduced that warning with a simulated browser extension adding attributes to `<html>`/`<body>`: 1 warning → added `suppressHydrationWarning` on those two tags → 0 warnings (with and without the extension) | PASS |
+
+`setup.ps1` and `dev.ps1` were run by the CEO on Windows (test 13); `test.ps1` not yet run there.
 
 ## Known issues
 
