@@ -6,8 +6,8 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | Phase | Scope | Status |
 |---|---|---|
 | 0 | Environment and repository preparation | ✅ Approved 2026-12-24 |
-| 1 | Project foundation (structure, Next.js, FastAPI, settings, logging, DB config) | Report delivered, waiting for approval |
-| 2 | Database foundation (users, departments, agents, roles/permissions, audit logs, notifications + seeds) | Not started |
+| 1 | Project foundation (structure, Next.js, FastAPI, settings, logging, DB config) | ✅ Approved 2026-12-24 (tested on CEO PC) |
+| 2 | Database foundation (users, departments, agents, roles/permissions, audit logs, notifications + seeds) | In progress |
 | 3 | Authentication and security | Not started |
 | 4 | Basic frontend and dashboard | Not started |
 | 5 | Core company management (one module at a time) | Not started |
