@@ -44,6 +44,8 @@ Decisions:
 - **Explicit CORS origins.** `*` cannot be combined with credentials (needed for auth in Phase 3).
 - **Errors never leak internals.** Unhandled exceptions return `{"error": {"code": "internal_error", "request_id": ...}}`; details go to the log with the same request id.
 - **No placeholder endpoints.** Routes appear only with real storage and tests.
+- **AI employee instructions = role part + shared rules.** Only the role part is editable; the backend always appends the current `ai/prompts/_shared-rules.md` (and drops a pasted copy), so the honesty and approval rules cannot be removed (`app/ai/policy.py`).
+- **No fake activity.** An AI employee can be `draft`, `paused` or `disabled`; `active` returns 409 `model_not_configured` until a model is connected in Phase 6. There are no tools yet, so `tools` only accepts `[]`.
 
 ### API (implemented)
 
@@ -64,6 +66,12 @@ Decisions:
 | PATCH | `/api/v1/departments/{key}` | names, description, order, `is_active`, `manager_user_id`, `head_agent_id` (null clears); `departments.manage` |
 | DELETE | `/api/v1/departments/{key}` | only if it has no AI employees (else 409 `department_not_empty`); `departments.manage` |
 | GET | `/api/v1/users` | `?active_only=`; `users.read` |
+| GET | `/api/v1/agents` | `?q=&department=&status=`; `agents.read` |
+| GET | `/api/v1/agents/catalog` | permissions an AI employee can have (with `requires_approval`), tools (empty until Phase 6–7), statuses; `agents.read` |
+| GET | `/api/v1/agents/{key}` | profile, responsibilities, `role_instructions` (editable part), `shared_rules` (read-only), permissions, tools, model; `agents.read` |
+| POST | `/api/v1/agents` | `{name, job_title, department_key, name_ar?, job_title_ar?, key?, avatar_initials?, description?, responsibilities?, role_instructions?, permissions?}` → 201, always `draft`; `agents.manage` |
+| PATCH | `/api/v1/agents/{key}` | profile, department (move), responsibilities, role instructions, permissions, status; `agents.manage` |
+| DELETE | `/api/v1/agents/{key}` | only `draft` or `disabled` (else 409 `agent_in_use`); `agents.manage` |
 | GET | `/api/v1/dashboard/summary` | departments, AI employees, users, unread notifications, security (7 days), recent activity — each only with the matching read permission |
 
 Security model: [security.md](security.md).

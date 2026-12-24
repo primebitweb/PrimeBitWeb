@@ -40,6 +40,12 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `GET /api/v1/departments`, `GET /api/v1/departments/{key}` | `departments.read` |
 | `POST`, `PATCH`, `DELETE /api/v1/departments...` | `departments.manage` |
 | `GET /api/v1/users` | `users.read` |
+| `GET /api/v1/agents...` | `agents.read` |
+| `POST`, `PATCH`, `DELETE /api/v1/agents...` | `agents.manage` |
+
+## AI employee permissions
+
+Each AI employee stores which actions it may take (`app/ai/policy.py`): read (`company.read`, `audit.read`), prepare (`drafts.create`, `research.public`) and external (`email.send`, `client.contact`, `social.publish`, `proposal.send`, `payment.make`, `website.modify`, `data.delete`). External actions are marked `requires_approval`: even when granted they will always wait for the CEO's approval — the runtime that enforces this arrives with the AI provider in Phases 6–7. Until then no AI employee can be activated, so none of these permissions can be used.
 
 ## CSRF
 
@@ -62,6 +68,8 @@ Append-only (database trigger). Phase 3 records:
 | `database.seed` | seed data inserted |
 | `department.created`, `department.deleted` | with a snapshot of the department |
 | `department.updated`, `department.activated`, `department.deactivated` | with `changes: {field: [old, new]}` |
+| `agent.created`, `agent.deleted` | with a snapshot of the AI employee |
+| `agent.updated`, `agent.status_changed`, `agent.moved` | with `changes: {field: [old, new]}`; a move also records `head_of_old_department_cleared` |
 
 Each entry stores the actor, IP address (when valid) and the request id that also appears in the API log.
 
