@@ -5,8 +5,8 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 
 | Phase | Scope | Status |
 |---|---|---|
-| 0 | Environment and repository preparation | Report delivered, waiting for approval |
-| 1 | Project foundation (structure, Next.js, FastAPI, settings, logging, DB config) | Not started |
+| 0 | Environment and repository preparation | ✅ Approved 2026-12-24 |
+| 1 | Project foundation (structure, Next.js, FastAPI, settings, logging, DB config) | Report delivered, waiting for approval |
 | 2 | Database foundation (users, departments, agents, roles/permissions, audit logs, notifications + seeds) | Not started |
 | 3 | Authentication and security | Not started |
 | 4 | Basic frontend and dashboard | Not started |
@@ -22,18 +22,19 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 
 After every approved phase the app must run locally on Windows (PowerShell commands, local URLs, a test checklist, and a clear list of what works and what does not yet).
 
-## Phase 0 findings that Phase 1 and 2 must fix
+## Phase 0 findings (ticked = fixed and tested)
 
 Verified by running the existing code against PostgreSQL 16 (see `docs/phase-0-report.md`):
 
-- [ ] `apps/api/main.py` imports `api_router`, but `router.py` defines `router` → the API cannot start (ImportError).
-- [ ] Routes are double-prefixed: `/api/v1/v1/...`.
+- [x] `apps/api/main.py` imports `api_router`, but `router.py` defines `router` → the API cannot start (ImportError).
+- [x] Routes are double-prefixed: `/api/v1/v1/...`.
 - [ ] `database/migrations/env.py` has no `run_migrations_online/offline` → `alembic upgrade head` silently does nothing.
 - [ ] `alembic.ini` uses `postgresql+asyncpg` with no host/password; `[handler_console]` section missing; unknown key `source_url`.
 - [ ] Initial migration creates `tasks` (FK → `ai_employees`) before `ai_employees` → fails on PostgreSQL.
 - [ ] Migration file name contains a space (`initial migration.py`).
 - [ ] `models.py` and the migration disagree (no FKs/relationships in models; `unique` only in models).
-- [ ] CORS `allow_origins=["*"]` with `allow_credentials=True` is rejected by browsers.
-- [ ] README says `npm install` for every app; the API is Python.
-- [ ] Missing: `apps/web`, `ai/`, `database/seeds`, `.env.example`, `.gitignore`, Python dependency file, docs.
+- [x] CORS `allow_origins=["*"]` with `allow_credentials=True` is rejected by browsers.
+- [x] README says `npm install` for every app; the API is Python.
+- [x] Missing `apps/web`, `.env.example`, `.gitignore`, Python dependency file, docs (Phase 1).
+- [ ] Missing `ai/`, `database/seeds` — added in the phases that use them.
 - [ ] Current tables (projects, tasks, workflows…) are outside Phase 2 scope; Phase 2 starts with users, departments, agents, roles/permissions, audit logs, notifications.

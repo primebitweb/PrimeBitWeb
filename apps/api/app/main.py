@@ -1,0 +1,71 @@
+"""PrimeBitWeb AI Company OS - FastAPI application."""
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from app.api.v1.router import api_router
+from app.core.config import Settings, get_settings
+from app.core.logging import RequestLogMiddleware, configure_logging
+
+logger = logging.getLogger("app")
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    configure_logging(settings.log_level)
+
+    app = FastAPI(
+        title=f"{settings.app_name} API",
+        description="Company management platform with AI employees.",
+        version=settings.app_version,
+        docs_url="/api/docs",
+        redoc_url="/api/redoc",
+        openapi_url="/api/openapi.json",
+    )
+    app.state.settings = settings
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,  # explicit list: "*" is invalid with credentials
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        expose_headers=["X-Request-ID"],
+    )
+    app.add_middleware(RequestLogMiddleware)
+
+    @app.exception_handler(Exception)
+    async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", None)
+        logger.exception("Unhandled error on %s %s id=%s", request.method, request.url.path, request_id)
+        return JSONResponse(
+            status_code=500,
+            content={"error": {"code": "internal_error", "message": "Internal server error", "request_id": request_id}},
+        )
+
+    app.include_router(api_router, prefix=settings.api_prefix)
+
+    @app.get("/", tags=["root"], summary="Service information")
+    async def root() -> dict:
+        return {
+            "name": settings.app_name,
+            "version": settings.app_version,
+            "docs": "/api/docs",
+            "health": f"{settings.api_prefix}/health",
+        }
+
+    logger.info(
+        "Starting %s v%s (%s) | database=%s | cors=%s",
+        settings.app_name,
+        settings.app_version,
+        settings.app_env,
+        settings.database_url_safe,
+        ",".join(settings.cors_origins),
+    )
+    return app
+
+
+app = create_app()

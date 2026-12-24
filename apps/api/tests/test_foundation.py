@@ -1,0 +1,108 @@
+"""Phase 1 tests: startup, health, database check, CORS, request id, error handling.
+
+The "database up" test needs a reachable PostgreSQL at DATABASE_URL; it is skipped
+(not passed) when none is reachable.
+"""
+
+import os
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import Settings
+from app.core.database import check_database
+from app.main import create_app
+
+DB_URL = os.environ.get("DATABASE_URL", Settings().database_url)
+DOWN_URL = "postgresql+psycopg://postgres:not-a-real-secret@127.0.0.1:1/none"
+
+
+def make_client(**overrides) -> TestClient:
+    return TestClient(create_app(Settings(app_env="test", **overrides)), raise_server_exceptions=False)
+
+
+def db_reachable() -> bool:
+    return check_database(DB_URL, 3)[0]
+
+
+def test_root_info():
+    r = make_client().get("/")
+    assert r.status_code == 200
+    assert r.json()["health"] == "/api/v1/health"
+
+
+def test_only_real_routes_are_exposed():
+    paths = set(make_client().get("/api/openapi.json").json()["paths"])
+    assert paths == {"/", "/api/v1/health"}  # no placeholder endpoints, no /v1/v1
+
+
+@pytest.mark.skipif(not db_reachable(), reason="PostgreSQL not reachable at DATABASE_URL")
+def test_health_with_database_up():
+    r = make_client(database_url=DB_URL).get("/api/v1/health")
+    body = r.json()
+    assert r.status_code == 200
+    assert body["status"] == "ok"
+    assert body["database"] == {"status": "ok", "error": None}
+    assert body["environment"] == "test"
+
+
+def test_health_with_database_down_does_not_crash_or_leak():
+    r = make_client(database_url=DOWN_URL, db_connect_timeout=1).get("/api/v1/health")
+    body = r.json()
+    assert r.status_code == 200
+    assert body["status"] == "degraded"
+    assert body["database"]["status"] == "unavailable"
+    assert "not-a-real-secret" not in r.text and "postgresql" not in r.text
+
+
+def test_malformed_database_url_reports_unavailable():
+    r = make_client(database_url="not a url").get("/api/v1/health")
+    assert r.status_code == 200
+    assert r.json()["database"]["status"] == "unavailable"
+
+
+def test_password_hidden_in_safe_url():
+    s = Settings(database_url="postgresql+psycopg://u:topsecret@localhost:5432/db")
+    assert "topsecret" not in s.database_url_safe
+
+
+def test_cors_allows_frontend_origin():
+    r = make_client().options(
+        "/api/v1/health",
+        headers={"Origin": "http://localhost:3000", "Access-Control-Request-Method": "GET"},
+    )
+    assert r.status_code == 200
+    assert r.headers["access-control-allow-origin"] == "http://localhost:3000"
+
+
+def test_cors_rejects_unknown_origin():
+    r = make_client().get("/api/v1/health", headers={"Origin": "https://evil.example"})
+    assert "access-control-allow-origin" not in r.headers
+
+
+def test_cors_origins_from_comma_separated_env(monkeypatch):
+    monkeypatch.setenv("CORS_ORIGINS", "http://a.test, http://b.test/")
+    assert Settings().cors_origins == ["http://a.test", "http://b.test"]
+
+
+def test_request_id_header():
+    c = make_client()
+    assert c.get("/").headers.get("x-request-id")
+    assert c.get("/", headers={"X-Request-ID": "abc123"}).headers["x-request-id"] == "abc123"
+
+
+def test_unhandled_error_returns_safe_json():
+    app = create_app(Settings(app_env="test"))
+
+    @app.get("/boom")
+    async def boom():
+        raise RuntimeError("secret internals")
+
+    r = TestClient(app, raise_server_exceptions=False).get("/boom")
+    assert r.status_code == 500
+    assert r.json()["error"]["code"] == "internal_error"
+    assert "secret internals" not in r.text
+
+
+def test_unknown_route_404():
+    assert make_client().get("/api/v1/departments").status_code == 404
