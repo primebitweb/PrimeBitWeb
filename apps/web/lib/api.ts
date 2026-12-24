@@ -24,6 +24,38 @@ export type Me = {
   roles: string[];
   permissions: string[];
   session_expires_at: string;
+  last_login_at: string | null;
+};
+
+export type DashboardSummary = {
+  generated_at: string;
+  unread_notifications: number;
+  departments: { key: string; name_en: string; name_ar: string; is_active: boolean; agent_count: number }[] | null;
+  agents: {
+    total: number;
+    by_status: Record<string, number>;
+    items: {
+      key: string;
+      name: string;
+      name_ar: string | null;
+      job_title: string;
+      job_title_ar: string | null;
+      department_key: string;
+      avatar_initials: string;
+      status: string;
+      model_configured: boolean;
+    }[];
+  } | null;
+  users: { total: number; active: number } | null;
+  security: {
+    period_days: number;
+    sign_ins: number;
+    failed_sign_ins: number;
+    access_denied: number;
+    locked_accounts_now: number;
+    active_sessions: number;
+  } | null;
+  recent_activity: { id: string; occurred_at: string; actor_label: string | null; actor_type: string; action: string; details: Record<string, unknown> }[] | null;
 };
 
 export type AuditEntry = {
@@ -45,6 +77,7 @@ export class ApiError extends Error {
     message: string,
     public readonly status?: number,
     public readonly code?: string,
+    public readonly detail?: Record<string, unknown>,
   ) {
     super(message);
     this.name = "ApiError";
@@ -73,7 +106,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
           : code === "database_unavailable"
             ? "Database unavailable"
             : `API responded with ${res.status}`;
-      throw new ApiError(message, res.status, code);
+      throw new ApiError(message, res.status, code, typeof detail === "object" && detail ? detail : undefined);
     }
     return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
   } catch (err) {
@@ -96,6 +129,16 @@ export const getSystemOverview = () => apiGet<SystemOverview>("/system/overview"
 export const getMe = () => apiGet<Me>("/auth/me");
 export const login = (email: string, password: string) => apiPost<Me>("/auth/login", { email, password });
 export const logout = () => apiPost<void>("/auth/logout");
-export const getRecentAudit = () => apiGet<AuditPage>("/audit-logs?limit=15");
+export const getAuditPage = (cursor?: string | null, action?: string) => {
+  const q = new URLSearchParams({ limit: "25" });
+  if (cursor) q.set("cursor", cursor);
+  if (action) q.set("action", action);
+  return apiGet<AuditPage>(`/audit-logs?${q}`);
+};
+export const getDashboard = () => apiGet<DashboardSummary>("/dashboard/summary");
+export const updateMe = (body: { full_name?: string; preferred_language?: "ar" | "en" }) =>
+  apiFetch<Me>("/auth/me", { method: "PATCH", body: JSON.stringify(body) });
+export const changePassword = (current_password: string, new_password: string) =>
+  apiPost<void>("/auth/change-password", { current_password, new_password });
 
 export const isUnauthenticated = (err: unknown) => err instanceof ApiError && err.status === 401;

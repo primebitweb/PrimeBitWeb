@@ -8,8 +8,8 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | 0 | Environment and repository preparation | ✅ Approved 2026-12-24 |
 | 1 | Project foundation (structure, Next.js, FastAPI, settings, logging, DB config) | ✅ Approved 2026-12-24 (tested on CEO PC) |
 | 2 | Database foundation (users, departments, agents, roles/permissions, audit logs, notifications + seeds) | ✅ Approved 2026-12-24 (tested on CEO PC) |
-| 3 | Authentication and security | Report delivered, waiting for approval |
-| 4 | Basic frontend and dashboard | Not started |
+| 3 | Authentication and security | ✅ Approved 2026-12-24 (tested on CEO PC) |
+| 4 | Basic frontend and dashboard | Report delivered, waiting for approval |
 | 5 | Core company management (one module at a time) | Not started |
 | 6 | AI infrastructure (provider abstraction, real provider test) | Not started |
 | 7 | First AI employee: Executive Assistant | Not started |

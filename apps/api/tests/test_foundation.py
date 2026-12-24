@@ -36,6 +36,7 @@ def test_only_real_routes_are_exposed():
     assert paths == {  # no placeholders, no /v1/v1
         "/", "/api/v1/health", "/api/v1/system/overview",
         "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/me", "/api/v1/audit-logs",
+        "/api/v1/auth/change-password", "/api/v1/dashboard/summary",
     }
 
 

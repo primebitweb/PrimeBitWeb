@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Phase 3. Sections marked *planned* do not exist in code yet.
+Status: Phase 4. Sections marked *planned* do not exist in code yet.
 
 ## Overview
 
@@ -28,6 +28,7 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/api/v1/auth.py` | login, logout, me |
 | `app/api/v1/audit_logs.py` | `GET /api/v1/audit-logs` (cursor paging, action filter) |
 | `app/cli.py` | `create-user`, `set-password`, `list-users` |
+| `app/api/v1/dashboard.py` | `GET /api/v1/dashboard/summary` (real counts; blocks by permission) |
 | `app/api/v1/router.py` | Mounts all v1 routes |
 | `app/api/v1/health.py` | `GET /api/v1/health` |
 | `app/api/v1/system.py` | `GET /api/v1/system/overview` (schema revision, row counts) |
@@ -53,11 +54,16 @@ Decisions:
 | POST | `/api/v1/auth/logout` | revokes the session, clears the cookie (204) |
 | GET | `/api/v1/auth/me` | current user, roles, permissions, session expiry |
 | GET | `/api/v1/audit-logs` | `?limit=&cursor=&action=`; needs `audit.read` |
+| PATCH | `/api/v1/auth/me` | `{full_name?, preferred_language?}`; audited |
+| POST | `/api/v1/auth/change-password` | `{current_password, new_password}`; signs out other sessions; audited |
+| GET | `/api/v1/dashboard/summary` | departments, AI employees, users, unread notifications, security (7 days), recent activity — each only with the matching read permission |
 
 Security model: [security.md](security.md).
 | GET | `/api/docs` | Swagger UI |
 
 ## Frontend (`apps/web`)
+
+See [frontend.md](frontend.md) for identity, i18n, themes and page structure.
 
 | Folder | Content |
 |---|---|
@@ -76,5 +82,4 @@ See [database.md](database.md). Integrity rules live in PostgreSQL itself (check
 
 | Phase | Adds |
 |---|---|
-| 4 | dashboard layout, Arabic/RTL + English/LTR, dark/light themes |
 | 6+ | AI provider abstraction, agents, LangGraph workflows, approvals, global stop |

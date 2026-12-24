@@ -1,0 +1,240 @@
+"use client";
+
+import { Guard } from "@/components/shell/app-shell";
+import Link from "next/link";
+import { IconAlert, IconBell, IconBot, IconBuilding, IconShield, IconUsers } from "@/components/icons";
+import { Badge, Card, ErrorBox, PageHeader, Skeleton, useErrorMessage } from "@/components/ui";
+import { useApi } from "@/hooks/use-api";
+import { getDashboard, type DashboardSummary } from "@/lib/api";
+import { formatDate, formatNumber, formatRelative } from "@/lib/i18n";
+import { usePrefs } from "@/lib/prefs";
+import { useSession } from "@/lib/session";
+
+function Kpi({ label, value, sub, icon: Icon, tone = "primary", testId }: { label: string; value: string; sub?: string; icon: (p: { className?: string }) => React.ReactNode; tone?: "primary" | "accent" | "warn"; testId: string }) {
+  const toneClass = tone === "accent" ? "bg-accent-soft text-accent" : tone === "warn" ? "bg-warn-soft text-warn" : "bg-primary/10 text-primary";
+  return (
+    <div className="rounded-lg border border-border bg-surface p-4">
+      <div className="flex items-start justify-between gap-3">
+        <p className="label">{label}</p>
+        <span className={`grid h-8 w-8 place-items-center ${toneClass}`}>
+          <Icon className="h-4 w-4" />
+        </span>
+      </div>
+      <p className="mt-2 text-3xl font-semibold tabular-nums tracking-tight" data-testid={testId}>
+        {value}
+      </p>
+      {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
+    </div>
+  );
+}
+
+function greetingKey(h: number) {
+  return h < 12 ? "greetingMorning" : h < 17 ? "greetingAfternoon" : "greetingEvening";
+}
+
+function DashboardBody({ d }: { d: DashboardSummary }) {
+  const { t, td, lang } = usePrefs();
+  const n = (x: number) => formatNumber(lang, x);
+  const deptName = (key: string) => {
+    const dep = d.departments?.find((x) => x.key === key);
+    return dep ? (lang === "ar" ? dep.name_ar : dep.name_en) : key;
+  };
+  const maxAgents = Math.max(1, ...(d.departments ?? []).map((x) => x.agent_count));
+
+  return (
+    <>
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {d.agents && (
+          <Kpi testId="kpi-agents" icon={IconBot} label={t("kpiAgents")} value={n(d.agents.total)} sub={Object.entries(d.agents.by_status).map(([s, c]) => `${n(c)} ${td(`status_${s}`, s)}`).join(" · ")} />
+        )}
+        {d.departments && <Kpi testId="kpi-departments" icon={IconBuilding} label={t("kpiDepartments")} value={n(d.departments.filter((x) => x.is_active).length)} />}
+        {d.users && <Kpi testId="kpi-users" icon={IconUsers} tone="accent" label={t("kpiUsers")} value={n(d.users.active)} sub={t("ofTotal", { n: n(d.users.total) })} />}
+        <Kpi testId="kpi-notifications" icon={IconBell} tone="accent" label={t("kpiNotifications")} value={n(d.unread_notifications)} />
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        {d.agents && (
+          <Card title={t("agentsTitle")} id="agents-title" className="xl:col-span-2">
+            <p className="-mt-2 mb-4 text-sm text-muted">{t("agentsHint")}</p>
+            <div className="-mx-5 overflow-x-auto">
+              <table className="w-full min-w-[560px] text-sm" data-testid="agents-table">
+                <thead>
+                  <tr className="label border-y border-border bg-surface-2 text-start">
+                    <th className="px-5 py-2 text-start font-semibold">{t("colEmployee")}</th>
+                    <th className="px-3 py-2 text-start font-semibold">{t("colDepartment")}</th>
+                    <th className="px-3 py-2 text-start font-semibold">{t("colStatus")}</th>
+                    <th className="px-5 py-2 text-start font-semibold">{t("colModel")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.agents.items.map((a) => (
+                    <tr key={a.key} className="border-b border-border last:border-0">
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-sidebar text-xs font-bold text-mint">{a.avatar_initials}</span>
+                          <div>
+                            <p className="font-semibold">{lang === "ar" ? a.name_ar ?? a.name : a.name}</p>
+                            <p className="text-xs text-muted">{lang === "ar" ? a.job_title_ar ?? a.job_title : a.job_title}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3 text-muted">{deptName(a.department_key)}</td>
+                      <td className="px-3 py-3">
+                        <Badge tone={a.status === "active" ? "accent" : a.status === "paused" ? "warn" : "neutral"}>{td(`status_${a.status}`, a.status)}</Badge>
+                      </td>
+                      <td className="px-5 py-3 text-muted">{a.model_configured ? t("modelConnected") : t("modelNotConnected")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+
+        {d.departments && (
+          <Card title={t("departmentsTitle")} id="departments-title">
+            <ul className="grid gap-3" data-testid="departments-list">
+              {d.departments.map((x) => (
+                <li key={x.key}>
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="font-semibold">{lang === "ar" ? x.name_ar : x.name_en}</span>
+                    <span className="shrink-0 text-xs text-muted tabular-nums">{t("employeesCount", { n: n(x.agent_count) })}</span>
+                  </div>
+                  <div className="mt-1.5 h-1.5 rounded-full bg-surface-2">
+                    <div className="h-1.5 rounded-full bg-primary" style={{ width: `${(x.agent_count / maxAgents) * 100}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
+
+      <div className="mt-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
+        {d.security && (
+          <Card title={t("securityTitle")} id="security-title">
+            <dl className="grid grid-cols-2 gap-4">
+              {[
+                ["kpiSignIns", d.security.sign_ins, "sec-signins"],
+                ["kpiFailed", d.security.failed_sign_ins, "sec-failed"],
+                ["activeSessions", d.security.active_sessions, "sec-sessions"],
+                ["lockedAccounts", d.security.locked_accounts_now, "sec-locked"],
+              ].map(([k, v, id]) => (
+                <div key={k as string}>
+                  <dt className="label">{t(k as "kpiSignIns")}</dt>
+                  <dd className="mt-1 text-2xl font-semibold tabular-nums" data-testid={id as string}>
+                    {n(v as number)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {d.security.access_denied > 0 && (
+              <p className="mt-4 flex items-center gap-2 text-sm text-warn">
+                <IconAlert className="h-4 w-4" /> {t("accessDenied")}: {n(d.security.access_denied)}
+              </p>
+            )}
+          </Card>
+        )}
+
+        {d.recent_activity && (
+          <Card
+            title={t("activityTitle")}
+            id="recent-title"
+            className="xl:col-span-2"
+            action={
+              <Link href="/activity" className="text-sm font-semibold text-primary hover:underline">
+                {t("viewAll")}
+              </Link>
+            }
+          >
+            <ul className="divide-y divide-border text-sm" data-testid="recent-activity">
+              {d.recent_activity.map((e) => (
+                <li key={e.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5">
+                  <span className="flex items-center gap-2">
+                    <span className={`h-2 w-2 rounded-full ${e.action.includes("failed") || e.action.includes("denied") || e.action.includes("locked") ? "bg-danger" : "bg-accent"}`} aria-hidden="true" />
+                    <span className="font-semibold">{td(`act_${e.action}`, e.action)}</span>
+                    {typeof e.details.reason === "string" && <span className="text-muted">· {td(`reason_${e.details.reason}`, e.details.reason)}</span>}
+                  </span>
+                  <span className="text-muted">
+                    {e.actor_type === "system" && !e.actor_label ? t("actorSystem") : e.actor_label} · {formatRelative(lang, e.occurred_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </div>
+
+      <Card title={t("comingTitle")} id="coming-title" className="mt-6">
+        <p className="-mt-2 mb-4 text-sm text-muted">{t("comingHint")}</p>
+        <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3" data-testid="coming-list">
+          {(
+            [
+              ["modProjects", 5],
+              ["modClients", 5],
+              ["modApprovals", 5],
+              ["modAI", "6–7"],
+              ["modSales", "5, 9"],
+              ["modFinance", 10],
+            ] as const
+          ).map(([k, p]) => (
+            <li key={k} className="flex items-center justify-between gap-3 rounded-md border border-dashed border-border px-3 py-2.5">
+              <span>{t(k)}</span>
+              <Badge>
+                {t("phase")} {p}
+              </Badge>
+            </li>
+          ))}
+        </ul>
+      </Card>
+    </>
+  );
+}
+
+function DashboardPage() {
+  const { t, lang } = usePrefs();
+  const session = useSession();
+  const { state, reload } = useApi(getDashboard);
+  const errorMessage = useErrorMessage();
+  const name = session.status === "authenticated" ? session.me.full_name.split(" ")[0] : "";
+  const now = new Date();
+
+  return (
+    <>
+      <PageHeader
+        title={`${t(greetingKey(now.getHours()))}${lang === "ar" ? "،" : ","} ${name}`}
+        subtitle={
+          <>
+            {formatDate(lang, now)} · {t("dashboardSubtitle")}
+          </>
+        }
+        action={
+          <button type="button" onClick={() => void reload()} disabled={state.kind === "loading"} className="inline-flex h-9 items-center gap-2 rounded-md border border-border bg-surface px-3 text-sm font-semibold hover:bg-surface-2 disabled:opacity-50">
+            <IconShield className="h-4 w-4 text-accent" />
+            {t("refresh")}
+          </button>
+        }
+      />
+      {state.kind === "loading" && (
+        <div className="grid gap-4" aria-busy="true" data-testid="dashboard-loading">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} className="h-28 w-full" />
+            ))}
+          </div>
+          <Skeleton className="h-72 w-full" />
+        </div>
+      )}
+      {state.kind === "error" && <ErrorBox message={errorMessage(state)} onRetry={() => void reload()} />}
+      {state.kind === "ready" && <DashboardBody d={state.data} />}
+    </>
+  );
+}
+
+export default function Page() {
+  return (
+    <Guard>
+      <DashboardPage />
+    </Guard>
+  );
+}

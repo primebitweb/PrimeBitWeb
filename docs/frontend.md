@@ -1,0 +1,51 @@
+# Frontend
+
+Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4. Source: `apps/web`.
+
+## Identity
+
+Same rules as primebitweb.github.io (identity book v2.0):
+
+- Colours: navy `#010F2A`, blue `#1D56F8` (logo `#1C56F6`), mint `#36D5AA`, paper `#F1F3F1`, cards `#FFFFFF` / `#071233`.
+- Radius 0 and no shadows anywhere (enforced in `app/globals.css`).
+- The mint rule (`.rule`, 56×2 px, draws in 240 ms) is the only graphic device; it sits under every page title and marks the active menu item.
+- Small labels: `.label` (11 px, uppercase, 0.15em tracking; Arabic 13 px, no caps).
+- Fonts, self-hosted from npm: Barlow 400/600/700 (Latin), IBM Plex Sans Arabic 400/600 (Arabic). Arabic headings use line-height 1.34 and no letter-spacing.
+- Logos: `public/logo-on-dark.svg`, `public/logo-on-light.svg`; browser icon `app/icon.svg` (official files).
+
+## Structure
+
+| Path | Content |
+|---|---|
+| `app/layout.tsx` | fonts, theme/language init script, providers |
+| `app/login/page.tsx` | sign-in (bilingual, returns to `?next=` page; only same-site paths) |
+| `app/(app)/layout.tsx` | navigation shell (sidebar, header, user menu) |
+| `app/(app)/page.tsx` | Dashboard |
+| `app/(app)/activity`, `profile`, `settings`, `status` | Activity log, Profile, Settings, System status |
+| `components/shell/app-shell.tsx` | `AppShell`, `Guard` (per-page sign-in check), language and theme toggles |
+| `components/ui.tsx` | Card, PageHeader, Badge, Button, Skeleton, ErrorBox, error-text helpers |
+| `lib/i18n.ts` | all strings in Arabic and English (TypeScript checks both have every key), date/number formatting |
+| `lib/prefs.tsx` | language + theme (localStorage, applied before paint) |
+| `lib/session.tsx` | signed-in user; language synced with the account |
+| `lib/api.ts` | API client (cookie session, timeout, error codes) |
+
+## Language and direction
+
+- Arabic (RTL) is the default; English (LTR) via the header button or Settings.
+- The choice is applied before the first paint (no flash) and, when signed in, saved to the account (`preferred_language`). At sign-in the account's language wins.
+- Layout uses logical CSS (start/end), so RTL needs no separate styles. Numbers use Latin digits in both languages.
+- API error codes are translated (`err_<code>` keys); unknown errors fall back to the server message.
+
+## Theme
+
+Light, Dark or System (follows Windows). Stored in the browser; applied before paint.
+
+## Pages and data
+
+All numbers come from the API (`GET /api/v1/dashboard/summary`, `/audit-logs`, `/auth/me`, `/system/overview`). Blocks are shown only when the user's role allows them (e.g. security and activity need `audit.read`). Modules that do not exist yet are listed under "Coming in later phases" with their phase number, never as numbers.
+
+Each page has loading (skeleton), error (message + retry) and empty states. Signed-out visitors are sent to `/login?next=<page>`.
+
+## Next.js 16 note
+
+With Cache Components, a layout must always render `{children}`. The sign-in check therefore lives in each page (`<Guard>`), not in the layout.
