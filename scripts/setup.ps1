@@ -7,6 +7,7 @@
     powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 #>
 $ErrorActionPreference = 'Stop'
+$venvPy = if ($env:OS -eq 'Windows_NT') { 'Scripts\python.exe' } else { 'bin/python' }
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
@@ -18,6 +19,7 @@ Step 'Checking Python (3.11 or newer)'
 $py = $null
 if (Get-Command py -ErrorAction SilentlyContinue) { $py = @('py', '-3') }
 elseif (Get-Command python -ErrorAction SilentlyContinue) { $py = @('python') }
+elseif (Get-Command python3 -ErrorAction SilentlyContinue) { $py = @('python3') }
 else { Fail 'Python not found. Install it with:  winget install Python.Python.3.12  then open a new PowerShell window.' }
 $pyExe = $py[0]; $pyArgs = @($py | Select-Object -Skip 1)
 $ver = & $pyExe @pyArgs -c "import sys; print('%d.%d' % sys.version_info[:2])"
@@ -34,9 +36,10 @@ Write-Host "Node $nodeVer"
 # --- backend ---
 Step 'Backend: virtual environment and packages'
 $venv = Join-Path $root 'apps\api\.venv'
-if (-not (Test-Path (Join-Path $venv 'Scripts\python.exe'))) { & $pyExe @pyArgs -m venv $venv }
-$vpy = Join-Path $venv 'Scripts\python.exe'
+$vpy = Join-Path $venv $venvPy
+if (-not (Test-Path $vpy)) { & $pyExe @pyArgs -m venv $venv }
 & $vpy -m pip install --upgrade pip --quiet
+if ($LASTEXITCODE -ne 0) { Fail 'Could not create or use the virtual environment.' }
 & $vpy -m pip install -r (Join-Path $root 'apps\api\requirements-dev.txt') --quiet
 if ($LASTEXITCODE -ne 0) { Fail 'pip install failed (see messages above).' }
 Write-Host 'Backend packages installed.'
@@ -57,5 +60,6 @@ $webEnv = 'apps\web\.env.local'
 if (-not (Test-Path $webEnv)) { Copy-Item 'apps\web\.env.example' $webEnv; Write-Host "Created $webEnv" }
 else { Write-Host "$webEnv already exists (left unchanged)." }
 
-Write-Host "`nSetup complete. Start the app with:" -ForegroundColor Green
-Write-Host '  powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1'
+Write-Host "`nSetup complete. Next:" -ForegroundColor Green
+Write-Host '  1. Database (needs PostgreSQL): powershell -ExecutionPolicy Bypass -File .\scripts\db-init.ps1'
+Write-Host '  2. Start the app:               powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1'

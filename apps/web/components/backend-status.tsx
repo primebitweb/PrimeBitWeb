@@ -81,7 +81,7 @@ export function BackendStatus() {
       )}
       {state.kind === "ready" && state.data.database.status !== "ok" && (
         <p role="status" className="mt-4 rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-          The API is running but cannot reach PostgreSQL. Check DATABASE_URL in the root .env file. A database is not required until Phase 2.
+          The API is running but cannot reach PostgreSQL. Check that PostgreSQL is running and the password in DATABASE_URL (root .env file) is correct.
         </p>
       )}
       {state.kind !== "loading" && (

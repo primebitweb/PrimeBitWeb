@@ -1,0 +1,219 @@
+-- GENERATED from database/migrations by `python -m app.db.init --sql`. Do not edit by hand.
+
+BEGIN;
+
+CREATE TABLE alembic_version (
+    version_num VARCHAR(32) NOT NULL, 
+    CONSTRAINT alembic_version_pkc PRIMARY KEY (version_num)
+);
+
+-- Running upgrade  -> 0001
+
+CREATE TABLE departments (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    key VARCHAR(50) NOT NULL, 
+    name_en VARCHAR(100) NOT NULL, 
+    name_ar VARCHAR(100) NOT NULL, 
+    description TEXT, 
+    sort_order INTEGER DEFAULT '0' NOT NULL, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_departments PRIMARY KEY (id), 
+    CONSTRAINT ck_departments_key_format CHECK (key ~ '^[a-z][a-z0-9_.-]*$'), 
+    CONSTRAINT ck_departments_names_not_blank CHECK (length(trim(name_en)) > 0 AND length(trim(name_ar)) > 0), 
+    CONSTRAINT ck_departments_sort_order_positive CHECK (sort_order >= 0), 
+    CONSTRAINT uq_departments_key UNIQUE (key)
+);
+
+CREATE TABLE permissions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    key VARCHAR(100) NOT NULL, 
+    description TEXT, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_permissions PRIMARY KEY (id), 
+    CONSTRAINT ck_permissions_key_format CHECK (key ~ '^[a-z][a-z0-9_.-]*$'), 
+    CONSTRAINT uq_permissions_key UNIQUE (key)
+);
+
+CREATE TABLE roles (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    key VARCHAR(50) NOT NULL, 
+    name VARCHAR(100) NOT NULL, 
+    description TEXT, 
+    is_system BOOLEAN DEFAULT false NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_roles PRIMARY KEY (id), 
+    CONSTRAINT ck_roles_key_format CHECK (key ~ '^[a-z][a-z0-9_.-]*$'), 
+    CONSTRAINT uq_roles_key UNIQUE (key)
+);
+
+CREATE TABLE users (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    email VARCHAR(254) NOT NULL, 
+    full_name VARCHAR(120) NOT NULL, 
+    password_hash VARCHAR(255), 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    preferred_language VARCHAR(2) DEFAULT 'ar' NOT NULL, 
+    last_login_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_users PRIMARY KEY (id), 
+    CONSTRAINT ck_users_email_format CHECK (email = lower(email) AND position('@' in email) > 1), 
+    CONSTRAINT ck_users_preferred_language CHECK (preferred_language IN ('ar', 'en')), 
+    CONSTRAINT ck_users_full_name_not_blank CHECK (length(trim(full_name)) > 0), 
+    CONSTRAINT uq_users_email UNIQUE (email)
+);
+
+CREATE TABLE agents (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    key VARCHAR(50) NOT NULL, 
+    name VARCHAR(100) NOT NULL, 
+    name_ar VARCHAR(100), 
+    job_title VARCHAR(120) NOT NULL, 
+    job_title_ar VARCHAR(120), 
+    department_id UUID NOT NULL, 
+    avatar_initials VARCHAR(3) NOT NULL, 
+    description TEXT, 
+    responsibilities JSONB DEFAULT '[]'::jsonb NOT NULL, 
+    system_instructions TEXT, 
+    model_provider VARCHAR(50), 
+    model_name VARCHAR(100), 
+    tools JSONB DEFAULT '[]'::jsonb NOT NULL, 
+    permissions JSONB DEFAULT '[]'::jsonb NOT NULL, 
+    memory_config JSONB DEFAULT '{}'::jsonb NOT NULL, 
+    status VARCHAR(20) DEFAULT 'draft' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_agents PRIMARY KEY (id), 
+    CONSTRAINT ck_agents_memory_config_is_object CHECK (jsonb_typeof(memory_config) = 'object'), 
+    CONSTRAINT ck_agents_permissions_is_array CHECK (jsonb_typeof(permissions) = 'array'), 
+    CONSTRAINT ck_agents_responsibilities_is_array CHECK (jsonb_typeof(responsibilities) = 'array'), 
+    CONSTRAINT ck_agents_tools_is_array CHECK (jsonb_typeof(tools) = 'array'), 
+    CONSTRAINT ck_agents_key_format CHECK (key ~ '^[a-z][a-z0-9_.-]*$'), 
+    CONSTRAINT ck_agents_status CHECK (status IN ('draft', 'active', 'paused', 'disabled')), 
+    CONSTRAINT ck_agents_avatar_initials_length CHECK (length(avatar_initials) BETWEEN 1 AND 3), 
+    CONSTRAINT ck_agents_names_not_blank CHECK (length(trim(name)) > 0 AND length(trim(job_title)) > 0), 
+    CONSTRAINT fk_agents_department_id_departments FOREIGN KEY(department_id) REFERENCES departments (id) ON DELETE RESTRICT, 
+    CONSTRAINT uq_agents_key UNIQUE (key)
+);
+
+CREATE INDEX ix_agents_department_id ON agents (department_id);
+
+CREATE INDEX ix_agents_status ON agents (status);
+
+CREATE TABLE notifications (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    type VARCHAR(50) NOT NULL, 
+    severity VARCHAR(10) DEFAULT 'info' NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    body TEXT, 
+    link VARCHAR(500), 
+    read_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_notifications PRIMARY KEY (id), 
+    CONSTRAINT ck_notifications_severity CHECK (severity IN ('info', 'success', 'warning', 'error')), 
+    CONSTRAINT ck_notifications_title_not_blank CHECK (length(trim(title)) > 0), 
+    CONSTRAINT fk_notifications_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_notifications_user_id ON notifications (user_id);
+
+CREATE INDEX ix_notifications_user_unread ON notifications (user_id) WHERE read_at IS NULL;
+
+CREATE TABLE role_permissions (
+    role_id UUID NOT NULL, 
+    permission_id UUID NOT NULL, 
+    CONSTRAINT pk_role_permissions PRIMARY KEY (role_id, permission_id), 
+    CONSTRAINT fk_role_permissions_permission_id_permissions FOREIGN KEY(permission_id) REFERENCES permissions (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_role_permissions_role_id_roles FOREIGN KEY(role_id) REFERENCES roles (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_role_permissions_permission_id ON role_permissions (permission_id);
+
+CREATE TABLE user_roles (
+    user_id UUID NOT NULL, 
+    role_id UUID NOT NULL, 
+    CONSTRAINT pk_user_roles PRIMARY KEY (user_id, role_id), 
+    CONSTRAINT fk_user_roles_role_id_roles FOREIGN KEY(role_id) REFERENCES roles (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_user_roles_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_user_roles_role_id ON user_roles (role_id);
+
+CREATE TABLE audit_logs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    occurred_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    actor_type VARCHAR(10) NOT NULL, 
+    actor_user_id UUID, 
+    actor_agent_id UUID, 
+    actor_label VARCHAR(200), 
+    action VARCHAR(100) NOT NULL, 
+    entity_type VARCHAR(50), 
+    entity_id UUID, 
+    details JSONB DEFAULT '{}'::jsonb NOT NULL, 
+    ip_address INET, 
+    request_id VARCHAR(64), 
+    CONSTRAINT pk_audit_logs PRIMARY KEY (id), 
+    CONSTRAINT ck_audit_logs_actor_type CHECK (actor_type IN ('user', 'agent', 'system')), 
+    CONSTRAINT ck_audit_logs_action_not_blank CHECK (length(trim(action)) > 0), 
+    CONSTRAINT fk_audit_logs_actor_agent_id_agents FOREIGN KEY(actor_agent_id) REFERENCES agents (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_audit_logs_actor_user_id_users FOREIGN KEY(actor_user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_audit_logs_actor_agent_id ON audit_logs (actor_agent_id);
+
+CREATE INDEX ix_audit_logs_actor_user_id ON audit_logs (actor_user_id);
+
+CREATE INDEX ix_audit_logs_entity ON audit_logs (entity_type, entity_id);
+
+CREATE INDEX ix_audit_logs_occurred_at ON audit_logs (occurred_at);
+
+CREATE FUNCTION set_updated_at() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            NEW.updated_at = now();
+            RETURN NEW;
+        END $$;;
+
+CREATE TRIGGER trg_departments_updated_at BEFORE UPDATE ON departments FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_permissions_updated_at BEFORE UPDATE ON permissions FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_roles_updated_at BEFORE UPDATE ON roles FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_users_updated_at BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_agents_updated_at BEFORE UPDATE ON agents FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_notifications_updated_at BEFORE UPDATE ON notifications FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE FUNCTION audit_logs_append_only() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+            -- Allow only the FK "ON DELETE SET NULL" of the actor columns.
+            IF TG_OP = 'UPDATE'
+               AND (NEW.actor_user_id IS NOT DISTINCT FROM OLD.actor_user_id OR NEW.actor_user_id IS NULL)
+               AND (NEW.actor_agent_id IS NOT DISTINCT FROM OLD.actor_agent_id OR NEW.actor_agent_id IS NULL)
+               AND (NEW.id, NEW.occurred_at, NEW.actor_type, NEW.actor_label, NEW.action, NEW.entity_type,
+                    NEW.entity_id, NEW.details, NEW.ip_address, NEW.request_id)
+                   IS NOT DISTINCT FROM
+                   (OLD.id, OLD.occurred_at, OLD.actor_type, OLD.actor_label, OLD.action, OLD.entity_type,
+                    OLD.entity_id, OLD.details, OLD.ip_address, OLD.request_id)
+            THEN
+                RETURN NEW;
+            END IF;
+            RAISE EXCEPTION 'audit_logs is append-only: %% is not allowed', TG_OP
+                USING ERRCODE = 'insufficient_privilege';
+        END $$;;
+
+CREATE TRIGGER trg_audit_logs_append_only BEFORE UPDATE OR DELETE ON audit_logs FOR EACH ROW EXECUTE FUNCTION audit_logs_append_only();
+
+CREATE TRIGGER trg_audit_logs_no_truncate BEFORE TRUNCATE ON audit_logs FOR EACH STATEMENT EXECUTE FUNCTION audit_logs_append_only();
+
+INSERT INTO alembic_version (version_num) VALUES ('0001') RETURNING alembic_version.version_num;
+
+COMMIT;
+

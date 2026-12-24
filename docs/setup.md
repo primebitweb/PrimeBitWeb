@@ -21,8 +21,8 @@ The winget install runs unattended and, per EDB's guide, sets the `postgres` use
 ## 2. Get the code and install packages
 
 ```powershell
-git clone https://github.com/primebitweb/PrimeBitWeb.git
-cd PrimeBitWeb
+git clone https://github.com/primebitweb/PrimeBitWeb.git "PrimeBitWeb AI Company OS"
+cd "PrimeBitWeb AI Company OS"
 powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1
 ```
 
@@ -42,11 +42,17 @@ Root `.env` (backend):
 
 `apps\web\.env.local` (frontend): `NEXT_PUBLIC_API_URL=http://localhost:8000`. Restart `npm run dev` after changing it.
 
-Optional now, required in Phase 2 — create the database once:
+## 3b. Database (from Phase 2)
+
+1. Install PostgreSQL (step 1) and check the service is running: `Get-Service postgresql*` → `Running`.
+2. In `.env`, set the password in `DATABASE_URL` (`postgres` if installed with winget, unless you changed it).
+3. Create, migrate and seed:
 
 ```powershell
-& "C:\Program Files\PostgreSQL\16\bin\createdb.exe" -U postgres primebitweb
+powershell -ExecutionPolicy Bypass -File .\scripts\db-init.ps1
 ```
+
+Expected output ends with `Rows: departments=7, agents=5, ... Done.` Running it again is safe. Details: [database.md](database.md).
 
 ## 4. Run
 
@@ -77,7 +83,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
 |---|---|
 | "running scripts is disabled on this system" | Use the `powershell -ExecutionPolicy Bypass -File ...` form shown above. |
 | Page shows **Backend API: Not reachable** | The API window is closed or crashed; read its last lines, then run `dev.ps1 -Only api`. |
-| Page shows **Database: Unavailable** | PostgreSQL not running, wrong password in `DATABASE_URL`, or database `primebitweb` not created. Fine before Phase 2. |
+| Page shows **Database: Unavailable** | PostgreSQL not running (`Get-Service postgresql*`), or wrong password in `DATABASE_URL`. |
+| **Database contents** says the schema is not up to date / not created | Run `scripts\db-init.ps1`. |
+| `db-init` prints `password authentication failed` | Fix the password in `DATABASE_URL` in `.env`. |
 | Port 3000 or 8000 already in use | Close the old API/Web windows, or find the process: `Get-NetTCPConnection -LocalPort 8000`. |
 | `python` opens the Microsoft Store | Install Python with winget (above) and open a new window. |
 

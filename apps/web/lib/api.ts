@@ -9,6 +9,13 @@ export type HealthResponse = {
   time: string;
 };
 
+export type SystemOverview = {
+  schema_revision: string | null;
+  schema_head: string | null;
+  schema_up_to_date: boolean;
+  counts: Record<string, number>;
+};
+
 export class ApiError extends Error {
   constructor(message: string, public readonly status?: number) {
     super(message);
@@ -26,7 +33,11 @@ export async function apiGet<T>(path: string, timeoutMs = 6000): Promise<T> {
       headers: { Accept: "application/json" },
       cache: "no-store",
     });
-    if (!res.ok) throw new ApiError(`API responded with ${res.status}`, res.status);
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      const code = body?.detail?.code as string | undefined;
+      throw new ApiError(code === "database_unavailable" ? "Database unavailable" : `API responded with ${res.status}`, res.status);
+    }
     return (await res.json()) as T;
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -40,3 +51,4 @@ export async function apiGet<T>(path: string, timeoutMs = 6000): Promise<T> {
 }
 
 export const getHealth = () => apiGet<HealthResponse>("/health");
+export const getSystemOverview = () => apiGet<SystemOverview>("/system/overview");

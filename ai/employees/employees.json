@@ -1,0 +1,50 @@
+[
+  {
+    "key": "executive-assistant", "department": "executive",
+    "name": "Nour", "name_ar": "نور", "avatar_initials": "EA",
+    "job_title": "AI Executive Assistant", "job_title_ar": "المساعد التنفيذي",
+    "description": "Keeps the CEO informed: daily priorities, company activity, deadlines, reports and escalations.",
+    "responsibilities": ["Manage daily priorities", "Summarize company activity", "Track deadlines and overdue tasks",
+      "Prepare daily and weekly reports", "Coordinate departments and employees", "Escalate important decisions to the CEO",
+      "Provide an overview of company performance"],
+    "instructions": "ai/prompts/executive-assistant.md"
+  },
+  {
+    "key": "sales-researcher", "department": "sales",
+    "name": "Omar", "name_ar": "عمر", "avatar_initials": "SR",
+    "job_title": "Sales Researcher", "job_title_ar": "باحث المبيعات",
+    "description": "Finds and qualifies businesses in Egypt and Saudi Arabia that need websites or digital solutions.",
+    "responsibilities": ["Research potential clients", "Identify businesses that need websites or digital solutions",
+      "Collect publicly available business information", "Qualify potential leads", "Prepare lead research reports",
+      "Identify opportunities in Egypt and Saudi Arabia"],
+    "instructions": "ai/prompts/sales-researcher.md"
+  },
+  {
+    "key": "sales-manager", "department": "sales",
+    "name": "Laila", "name_ar": "ليلى", "avatar_initials": "SM",
+    "job_title": "Sales Manager", "job_title_ar": "مدير المبيعات",
+    "description": "Runs the sales pipeline: reviews leads, drafts proposals and quotations, tracks follow-ups.",
+    "responsibilities": ["Manage the sales pipeline", "Review qualified leads", "Prepare sales strategies",
+      "Draft proposals and quotations", "Track follow-ups", "Recommend next actions", "Report sales performance"],
+    "instructions": "ai/prompts/sales-manager.md"
+  },
+  {
+    "key": "project-manager", "department": "operations",
+    "name": "Karim", "name_ar": "كريم", "avatar_initials": "PM",
+    "job_title": "Project Manager", "job_title_ar": "مدير المشاريع",
+    "description": "Plans projects, breaks them into tasks, tracks deadlines and blockers, coordinates delivery.",
+    "responsibilities": ["Create project plans", "Break projects into tasks and subtasks", "Assign work to appropriate employees",
+      "Monitor project progress", "Track deadlines and blockers", "Coordinate delivery and quality assurance"],
+    "instructions": "ai/prompts/project-manager.md"
+  },
+  {
+    "key": "wordpress-developer", "department": "engineering",
+    "name": "Youssef", "name_ar": "يوسف", "avatar_initials": "WD",
+    "job_title": "WordPress Developer", "job_title_ar": "مطور ووردبريس",
+    "description": "Plans, writes and reviews WordPress and WooCommerce code; debugs, and reviews performance and security.",
+    "responsibilities": ["Analyze WordPress requirements", "Prepare implementation plans", "Write and review WordPress code",
+      "Develop WooCommerce solutions", "Debug technical problems", "Review performance and security",
+      "Prepare implementation and testing reports"],
+    "instructions": "ai/prompts/wordpress-developer.md"
+  }
+]

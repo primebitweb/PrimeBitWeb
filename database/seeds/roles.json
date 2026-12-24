@@ -1,0 +1,23 @@
+{
+  "permissions": [
+    {"key": "users.read", "description": "View users"},
+    {"key": "users.manage", "description": "Create, edit and deactivate users"},
+    {"key": "roles.manage", "description": "Edit roles and their permissions"},
+    {"key": "departments.read", "description": "View departments"},
+    {"key": "departments.manage", "description": "Create and edit departments"},
+    {"key": "agents.read", "description": "View AI employees"},
+    {"key": "agents.manage", "description": "Create and edit AI employees"},
+    {"key": "agents.control", "description": "Pause, resume and emergency-stop AI employees"},
+    {"key": "approvals.decide", "description": "Approve or reject actions that need CEO approval"},
+    {"key": "audit.read", "description": "View the audit log"},
+    {"key": "notifications.read", "description": "View own notifications"},
+    {"key": "settings.manage", "description": "Change company and system settings"}
+  ],
+  "roles": [
+    {"key": "ceo", "name": "CEO", "is_system": true,
+     "description": "Founder and CEO. Full access, final approver.", "permissions": "*"},
+    {"key": "viewer", "name": "Viewer", "is_system": true,
+     "description": "Read-only access to company data.",
+     "permissions": ["users.read", "departments.read", "agents.read", "notifications.read"]}
+  ]
+}

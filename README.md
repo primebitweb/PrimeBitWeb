@@ -2,7 +2,7 @@
 
 A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI employees that work under human supervision. Built phase by phase; each phase is tested and approved before the next one starts.
 
-**Current state: Phase 1 — project foundation.** See [docs/development-roadmap.md](docs/development-roadmap.md) for what exists and what is planned.
+**Current state: Phase 2 — database foundation.** See [docs/development-roadmap.md](docs/development-roadmap.md) for what exists and what is planned.
 
 ## Stack
 
@@ -15,13 +15,14 @@ A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI e
 
 ## Quick start (Windows PowerShell)
 
-Needs Python 3.11+, Node.js 20.9+, Git. PostgreSQL is optional until Phase 2. Full guide: [docs/setup.md](docs/setup.md).
+Needs Python 3.11+, Node.js 20.9+, Git and PostgreSQL 16. Full guide: [docs/setup.md](docs/setup.md).
 
 ```powershell
-git clone https://github.com/primebitweb/PrimeBitWeb.git
-cd PrimeBitWeb
-powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1   # once
-powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1     # every time
+git clone https://github.com/primebitweb/PrimeBitWeb.git "PrimeBitWeb AI Company OS"
+cd "PrimeBitWeb AI Company OS"
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1     # once: packages + .env
+powershell -ExecutionPolicy Bypass -File .\scripts\db-init.ps1   # once per schema change: create/migrate/seed DB
+powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1       # every time
 ```
 
 - App: http://localhost:3000
@@ -36,10 +37,12 @@ Run the automated checks: `powershell -ExecutionPolicy Bypass -File .\scripts\te
 apps/
   api/        FastAPI backend (app/core: settings, logging, database; app/api/v1: routes; tests/)
   web/        Next.js frontend (app/, components/, hooks/, lib/, public/)
-database/     Alembic config and models (rebuilt in Phase 2)
+  api/app/models   SQLAlchemy models;  api/app/db  init + seed
+database/     Alembic migrations, seeds (JSON), schema.sql (generated)
+ai/           AI employee definitions (employees/) and instructions (prompts/)
 docs/         setup, architecture, roadmap, phase reports
-scripts/      Windows PowerShell scripts: check-env, setup, dev, test
+scripts/      Windows PowerShell scripts: check-env, setup, db-init, dev, test
 .env.example  backend settings template (copy to .env)
 ```
 
-Folders for agents, workflows, AI prompts and seeds are added in the phase that needs them, not as empty placeholders.
+Folders for agents' runtime, workflows and model configuration are added in the phase that needs them, not as empty placeholders.

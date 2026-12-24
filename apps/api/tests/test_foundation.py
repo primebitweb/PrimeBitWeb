@@ -33,7 +33,7 @@ def test_root_info():
 
 def test_only_real_routes_are_exposed():
     paths = set(make_client().get("/api/openapi.json").json()["paths"])
-    assert paths == {"/", "/api/v1/health"}  # no placeholder endpoints, no /v1/v1
+    assert paths == {"/", "/api/v1/health", "/api/v1/system/overview"}  # no placeholders, no /v1/v1
 
 
 @pytest.mark.skipif(not db_reachable(), reason="PostgreSQL not reachable at DATABASE_URL")
@@ -106,3 +106,10 @@ def test_unhandled_error_returns_safe_json():
 
 def test_unknown_route_404():
     assert make_client().get("/api/v1/departments").status_code == 404
+
+
+def test_overview_database_down_returns_503_without_leak():
+    r = make_client(database_url=DOWN_URL, db_connect_timeout=1).get("/api/v1/system/overview")
+    assert r.status_code == 503
+    assert r.json()["detail"]["code"] == "database_unavailable"
+    assert "not-a-real-secret" not in r.text

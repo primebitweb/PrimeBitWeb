@@ -1,13 +1,13 @@
 """API v1 router.
 
-Phase 1 exposes only the health endpoint. The placeholder department, project,
-task, AI-employee and workflow endpoints were removed: they returned fake data.
-Each module is added back with real storage in its own phase.
+Only endpoints backed by real data are exposed. Business modules (departments,
+AI employees, projects, ...) get their endpoints in Phase 5, one module at a time.
 """
 
 from fastapi import APIRouter
 
-from app.api.v1 import health
+from app.api.v1 import health, system
 
 api_router = APIRouter()
 api_router.include_router(health.router)
+api_router.include_router(system.router)

@@ -1,0 +1,16 @@
+[
+  {"key": "executive", "sort_order": 1, "name_en": "Executive Management", "name_ar": "الإدارة التنفيذية",
+   "description": "Company direction, priorities, approvals and cross-department coordination."},
+  {"key": "sales", "sort_order": 2, "name_en": "Sales & Business Development", "name_ar": "المبيعات وتطوير الأعمال",
+   "description": "Lead research, qualification, proposals, pipeline and client acquisition in Egypt and Saudi Arabia."},
+  {"key": "operations", "sort_order": 3, "name_en": "Operations & Project Management", "name_ar": "العمليات وإدارة المشاريع",
+   "description": "Project planning, task breakdown, delivery tracking and quality assurance."},
+  {"key": "engineering", "sort_order": 4, "name_en": "Development & Engineering", "name_ar": "التطوير والهندسة",
+   "description": "WordPress and WooCommerce development, performance, security and technical reviews."},
+  {"key": "marketing", "sort_order": 5, "name_en": "Marketing", "name_ar": "التسويق",
+   "description": "Brand, content, social media and campaigns."},
+  {"key": "support", "sort_order": 6, "name_en": "Customer Support", "name_ar": "دعم العملاء",
+   "description": "Client requests, support tickets and maintenance follow-up."},
+  {"key": "finance-hr-admin", "sort_order": 7, "name_en": "Finance, HR & Administration", "name_ar": "المالية والموارد البشرية والإدارة",
+   "description": "Income, expenses, invoices, AI employee administration and company settings."}
+]

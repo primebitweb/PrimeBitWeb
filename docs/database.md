@@ -1,0 +1,63 @@
+# Database
+
+PostgreSQL 16, SQLAlchemy 2 models in `apps/api/app/models`, Alembic migrations in `database/migrations`.
+`database/schema.sql` is the full schema generated from the migrations (reference only; a test fails if it is stale).
+
+## Commands (Windows PowerShell, from the project folder)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\db-init.ps1           # create DB if missing, migrate, seed
+powershell -ExecutionPolicy Bypass -File .\scripts\db-init.ps1 -Status   # schema revision and row counts
+powershell -ExecutionPolicy Bypass -File .\scripts\db-init.ps1 -NoSeed   # migrate only
+```
+
+`db-init` is safe to repeat: it never deletes data, and seeds only insert rows whose `key` does not exist yet (edits made later in the app are kept).
+
+Developer commands (inside `apps\api`, with `.venv` active):
+
+```powershell
+python -m alembic -c ..\..\alembic.ini current          # current revision
+python -m alembic -c ..\..\alembic.ini revision --autogenerate -m "describe change"
+python -m app.db.init --sql                            # regenerate database/schema.sql
+```
+
+## Tables (Phase 2)
+
+All tables use UUID primary keys (`gen_random_uuid()`), and `created_at` / `updated_at` with time zone. A trigger keeps `updated_at` current on every update, including raw SQL.
+
+| Table | Purpose | Key rules |
+|---|---|---|
+| `users` | Human users (CEO first) | `email` unique, lower-case, must contain `@`; `preferred_language` ar/en; `password_hash` filled in Phase 3 |
+| `roles` | Role definitions (`ceo`, `viewer`) | `key` unique slug; `is_system` for seeded roles |
+| `permissions` | Permission keys (`departments.read`, …) | `key` unique slug |
+| `user_roles` | User ↔ role | composite PK; cascade on user/role delete |
+| `role_permissions` | Role ↔ permission | composite PK; cascade on role/permission delete |
+| `departments` | The 7 company departments | `key` unique slug; English + Arabic names; `sort_order ≥ 0` |
+| `agents` | AI employee profiles | `key` unique slug; `department_id` **RESTRICT** (a department with employees cannot be deleted); `status` draft/active/paused/disabled; JSON `responsibilities`, `tools`, `permissions` must be arrays, `memory_config` an object; initials 1–3 chars |
+| `audit_logs` | Who did what, when | **append-only**: UPDATE / DELETE / TRUNCATE rejected by a trigger; only the automatic `SET NULL` of a deleted actor is allowed, `actor_label` keeps the name |
+| `notifications` | Per-user notifications | cascade on user delete; `severity` info/success/warning/error; partial index for unread |
+
+Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles`, `Department.agents`, `Agent.department`.
+
+## Seed data
+
+| Source file | Content |
+|---|---|
+| `database/seeds/departments.json` | 7 departments (English + Arabic) |
+| `database/seeds/roles.json` | 12 permissions; roles `ceo` (all) and `viewer` (read-only) |
+| `ai/employees/employees.json` | 5 AI employees and their departments |
+| `ai/prompts/*.md` | Role instructions; `_shared-rules.md` (honesty + CEO approval rules) is appended to every employee |
+
+| Employee | Department |
+|---|---|
+| Nour — AI Executive Assistant | Executive Management |
+| Omar — Sales Researcher | Sales & Business Development |
+| Laila — Sales Manager | Sales & Business Development |
+| Karim — Project Manager | Operations & Project Management |
+| Youssef — WordPress Developer | Development & Engineering |
+
+All five start with `status = draft`, no AI model, no tools and no permissions. These are set in Phase 6/7 once a real provider and real tools are verified. Names are defaults and can be changed in Phase 5.
+
+## Not yet created (added by later phases through new migrations)
+
+clients, leads, deals, proposals, projects, tasks, subtasks, workflows, workflow_runs, agent_runs, agent_memory, approvals, knowledge_base, documents, support_tickets, invoices, expenses, transactions, agent_metrics.

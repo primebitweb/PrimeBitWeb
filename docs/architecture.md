@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Phase 1. Sections marked *planned* do not exist in code yet.
+Status: Phase 2. Sections marked *planned* do not exist in code yet.
 
 ## Overview
 
@@ -24,6 +24,9 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/core/database.py` | SQLAlchemy engine (psycopg 3), session factory, connection check |
 | `app/api/v1/router.py` | Mounts all v1 routes |
 | `app/api/v1/health.py` | `GET /api/v1/health` |
+| `app/api/v1/system.py` | `GET /api/v1/system/overview` (schema revision, row counts) |
+| `app/models/` | SQLAlchemy models: `identity` (users, roles, permissions), `organization` (departments, agents), `activity` (audit logs, notifications) |
+| `app/db/init.py`, `app/db/seed.py` | Create database, run migrations, seed; `--status`, `--sql` |
 
 Decisions:
 
@@ -39,6 +42,7 @@ Decisions:
 |---|---|---|
 | GET | `/` | Service name, version and links |
 | GET | `/api/v1/health` | `{status, service, version, environment, database: {status, error}, time}` |
+| GET | `/api/v1/system/overview` | `{schema_revision, schema_head, schema_up_to_date, counts}`; 503 if the database is down. Public until Phase 3 |
 | GET | `/api/docs` | Swagger UI |
 
 ## Frontend (`apps/web`)
@@ -54,13 +58,12 @@ The API address comes from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000
 
 ## Database (`database/`)
 
-Phase 1 only configures the connection. The existing `models.py` and the initial migration are kept unchanged for reference; they are replaced in Phase 2 because the migration fails on PostgreSQL and its tables are outside Phase 2 scope (see `docs/phase-0-report.md`).
+See [database.md](database.md). Integrity rules live in PostgreSQL itself (check constraints, foreign keys with RESTRICT/CASCADE/SET NULL, triggers for `updated_at` and the append-only audit log), so they hold even for writes that bypass the API. Pooled connections are closed on API shutdown.
 
 ## Planned
 
 | Phase | Adds |
 |---|---|
-| 2 | users, departments, agents, roles/permissions, audit logs, notifications; Alembic; seeds |
 | 3 | authentication, password hashing, RBAC, protected routes |
 | 4 | dashboard layout, Arabic/RTL + English/LTR, dark/light themes |
 | 6+ | AI provider abstraction, agents, LangGraph workflows, approvals, global stop |

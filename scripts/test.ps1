@@ -5,12 +5,13 @@
   Frontend: ESLint, TypeScript and a production build.
 #>
 $ErrorActionPreference = 'Stop'
+$venvPy = if ($env:OS -eq 'Windows_NT') { 'Scripts\python.exe' } else { 'bin/python' }
 $root = Split-Path -Parent $PSScriptRoot
 $failed = @()
 
 Write-Host "`n== Backend tests" -ForegroundColor Cyan
 Push-Location (Join-Path $root 'apps\api')
-.\.venv\Scripts\python.exe -m pytest -rA
+& (Join-Path '.venv' $venvPy) -m pytest -rA
 if ($LASTEXITCODE -ne 0) { $failed += 'backend tests' }
 Pop-Location
 

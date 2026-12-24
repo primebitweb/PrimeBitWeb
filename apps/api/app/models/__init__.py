@@ -1,0 +1,20 @@
+"""All ORM models. Importing this package registers every table on Base.metadata."""
+
+from app.models.activity import AuditLog, Notification
+from app.models.base import Base
+from app.models.identity import Permission, Role, User, role_permissions, user_roles
+from app.models.organization import AGENT_STATUSES, Agent, Department
+
+__all__ = [
+    "AGENT_STATUSES",
+    "Agent",
+    "AuditLog",
+    "Base",
+    "Department",
+    "Notification",
+    "Permission",
+    "Role",
+    "User",
+    "role_permissions",
+    "user_roles",
+]

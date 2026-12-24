@@ -1,31 +1,35 @@
 import { BackendStatus } from "@/components/backend-status";
+import { DatabaseOverview } from "@/components/database-overview";
 
 const now = [
-  "FastAPI backend with settings from .env, request logging and safe error responses",
-  "Health endpoint that checks the PostgreSQL connection",
-  "This Next.js frontend talking to the backend",
+  "FastAPI backend and this Next.js frontend talking to each other",
+  "PostgreSQL schema: users, roles, permissions, departments, AI employees, audit log, notifications",
+  "7 departments and 5 AI employee profiles (draft, no AI model connected yet)",
+  "Append-only audit log enforced by the database",
 ];
 
 const next = [
-  "Phase 2 — database: users, departments, agents, roles and permissions, audit logs, notifications",
-  "Phase 3 — sign-in and permissions",
+  "Phase 3 — sign-in, password hashing and permission checks",
   "Phase 4 — dashboard, Arabic/English and dark/light themes",
+  "Phase 5 — managing departments, AI employees, clients, projects, tasks",
+  "Phase 6+ — connecting a real AI provider",
 ];
 
 export default function Home() {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-16">
       <p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400">
-        Phase 1 · Project foundation
+        Phase 2 · Database foundation
       </p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">PrimeBitWeb AI Company OS</h1>
       <p className="mt-3 max-w-xl text-zinc-600 dark:text-zinc-400">
-        The foundation is running. This page confirms that the frontend can reach the backend and that the backend can
-        reach the database.
+        Technical status page. It confirms that the frontend reaches the backend, the backend reaches PostgreSQL, and the
+        database schema and starting data are in place.
       </p>
 
-      <div className="mt-10">
+      <div className="mt-10 grid gap-6">
         <BackendStatus />
+        <DatabaseOverview />
       </div>
 
       <div className="mt-10 grid gap-6 sm:grid-cols-2">

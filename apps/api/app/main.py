@@ -1,6 +1,8 @@
 """PrimeBitWeb AI Company OS - FastAPI application."""
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,9 +10,16 @@ from fastapi.responses import JSONResponse
 
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
+from app.core.database import dispose_engines
 from app.core.logging import RequestLogMiddleware, configure_logging
 
 logger = logging.getLogger("app")
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    yield
+    dispose_engines()  # close pooled database connections on shutdown
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -24,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url="/api/docs",
         redoc_url="/api/redoc",
         openapi_url="/api/openapi.json",
+        lifespan=lifespan,
     )
     app.state.settings = settings
 
