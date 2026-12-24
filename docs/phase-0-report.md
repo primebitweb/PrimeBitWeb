@@ -6,7 +6,7 @@ Date: 2026-12-24 · Branch: `phase-0/environment-check`
 
 | Environment | What was checked | Result |
 |---|---|---|
-| GitHub `primebitweb/PrimeBitWeb` | read, branches, history, write (push of this branch) | see Git status below |
+| GitHub `primebitweb/PrimeBitWeb` | read, branches, history, write (push of this branch) | read PASS, write PASS |
 | Cloud build workspace (Linux) | tools, PostgreSQL, running the existing code | all checks below were executed here |
 | CEO's Windows PC (8 GB RAM, 4 GB VRAM) | **not reachable from this session** | run `scripts/check-env.ps1` and send `scripts/env-report.txt` |
 
@@ -40,7 +40,7 @@ Date: 2026-12-24 · Branch: `phase-0/environment-check`
 | T5 | Run `upgrade()` of the initial migration directly on PostgreSQL 16 | **FAIL** — `relation "ai_employees" does not exist` |
 | T6 | `scripts/check-env.ps1` parse + dry run (PowerShell 7) | PASS — 0 parse errors; output checked |
 | T7 | GitHub read (`git ls-remote`, clone) | PASS |
-| T8 | GitHub write (push branch `phase-0/environment-check`) | see Git status |
+| T8 | GitHub write (push branch `phase-0/environment-check`) | PASS — branch pushed (commit bce44ea) |
 
 ## AI provider (FreeLLMAPI / Ollama)
 
