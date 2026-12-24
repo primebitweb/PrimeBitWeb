@@ -22,6 +22,7 @@ class AuditEntry(BaseModel):
     actor_label: str | None
     action: str
     entity_type: str | None
+    entity_id: str | None = None
     details: dict[str, Any]
     ip_address: str | None
     request_id: str | None
@@ -37,6 +38,8 @@ def list_audit_logs(
     limit: int = Query(50, ge=1, le=200),
     cursor: str | None = Query(None, max_length=100, description="next_cursor from the previous page"),
     action: str | None = Query(None, max_length=100, description="Filter by action prefix, e.g. 'auth.'"),
+    entity_type: str | None = Query(None, max_length=50, description="e.g. 'department'"),
+    entity_id: uuid.UUID | None = Query(None),
     _=Depends(require_permission("audit.read")),
     db: Session = Depends(get_db),
 ) -> AuditPage:
@@ -51,6 +54,10 @@ def list_audit_logs(
         q = q.where(tuple_(AuditLog.occurred_at, AuditLog.id) < key)
     if action:
         q = q.where(AuditLog.action.startswith(action, autoescape=True))
+    if entity_type:
+        q = q.where(AuditLog.entity_type == entity_type)
+    if entity_id:
+        q = q.where(AuditLog.entity_id == entity_id)
     rows = list(db.scalars(q))
     more = len(rows) > limit
     rows = rows[:limit]
@@ -63,6 +70,7 @@ def list_audit_logs(
                 actor_label=r.actor_label,
                 action=r.action,
                 entity_type=r.entity_type,
+                entity_id=str(r.entity_id) if r.entity_id else None,
                 details=r.details,
                 ip_address=str(r.ip_address) if r.ip_address is not None else None,
                 request_id=r.request_id,

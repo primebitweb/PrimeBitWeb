@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Phase 4. Sections marked *planned* do not exist in code yet.
+Status: Phase 5 — Departments module. Sections marked *planned* do not exist in code yet.
 
 ## Overview
 
@@ -29,6 +29,8 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/api/v1/audit_logs.py` | `GET /api/v1/audit-logs` (cursor paging, action filter) |
 | `app/cli.py` | `create-user`, `set-password`, `list-users` |
 | `app/api/v1/dashboard.py` | `GET /api/v1/dashboard/summary` (real counts; blocks by permission) |
+| `app/api/v1/departments.py` | Departments CRUD |
+| `app/api/v1/users.py` | `GET /api/v1/users` (read-only, for choosing a manager) |
 | `app/api/v1/router.py` | Mounts all v1 routes |
 | `app/api/v1/health.py` | `GET /api/v1/health` |
 | `app/api/v1/system.py` | `GET /api/v1/system/overview` (schema revision, row counts) |
@@ -53,9 +55,15 @@ Decisions:
 | POST | `/api/v1/auth/login` | `{email, password}` → sets session cookie, returns the user, roles and permissions |
 | POST | `/api/v1/auth/logout` | revokes the session, clears the cookie (204) |
 | GET | `/api/v1/auth/me` | current user, roles, permissions, session expiry |
-| GET | `/api/v1/audit-logs` | `?limit=&cursor=&action=`; needs `audit.read` |
+| GET | `/api/v1/audit-logs` | `?limit=&cursor=&action=&entity_type=&entity_id=`; needs `audit.read` |
 | PATCH | `/api/v1/auth/me` | `{full_name?, preferred_language?}`; audited |
 | POST | `/api/v1/auth/change-password` | `{current_password, new_password}`; signs out other sessions; audited |
+| GET | `/api/v1/departments` | `?q=&include_inactive=`; `departments.read` |
+| GET | `/api/v1/departments/{key}` | department + its AI employees; `departments.read` |
+| POST | `/api/v1/departments` | `{name_en, name_ar, key?, description?, sort_order?, manager_user_id?}` → 201; `departments.manage` |
+| PATCH | `/api/v1/departments/{key}` | names, description, order, `is_active`, `manager_user_id`, `head_agent_id` (null clears); `departments.manage` |
+| DELETE | `/api/v1/departments/{key}` | only if it has no AI employees (else 409 `department_not_empty`); `departments.manage` |
+| GET | `/api/v1/users` | `?active_only=`; `users.read` |
 | GET | `/api/v1/dashboard/summary` | departments, AI employees, users, unread notifications, security (7 days), recent activity — each only with the matching read permission |
 
 Security model: [security.md](security.md).

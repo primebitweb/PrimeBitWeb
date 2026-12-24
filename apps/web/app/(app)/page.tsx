@@ -92,12 +92,22 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
         )}
 
         {d.departments && (
-          <Card title={t("departmentsTitle")} id="departments-title">
+          <Card
+            title={t("departmentsTitle")}
+            id="departments-title"
+            action={
+              <Link href="/departments" className="text-sm font-semibold text-primary hover:underline">
+                {t("viewAll")}
+              </Link>
+            }
+          >
             <ul className="grid gap-3" data-testid="departments-list">
               {d.departments.map((x) => (
                 <li key={x.key}>
                   <div className="flex items-baseline justify-between gap-3 text-sm">
-                    <span className="font-semibold">{lang === "ar" ? x.name_ar : x.name_en}</span>
+                    <Link href={`/departments/${x.key}`} className={`font-semibold hover:text-primary ${x.is_active ? "" : "text-muted line-through"}`}>
+                      {lang === "ar" ? x.name_ar : x.name_en}
+                    </Link>
                     <span className="shrink-0 text-xs text-muted tabular-nums">{t("employeesCount", { n: n(x.agent_count) })}</span>
                   </div>
                   <div className="mt-1.5 h-1.5 rounded-full bg-surface-2">
@@ -170,6 +180,7 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
         <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3" data-testid="coming-list">
           {(
             [
+              ["modAgents", 5],
               ["modProjects", 5],
               ["modClients", 5],
               ["modApprovals", 5],

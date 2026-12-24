@@ -3,7 +3,7 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import CheckConstraint, ForeignKey, Integer, String, Text, Uuid, text
+from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, String, Text, Uuid, func, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -18,6 +18,9 @@ class Department(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint(f"key ~ '{KEY_PATTERN}'", name="key_format"),
         CheckConstraint("length(trim(name_en)) > 0 AND length(trim(name_ar)) > 0", name="names_not_blank"),
         CheckConstraint("sort_order >= 0", name="sort_order_positive"),
+        # Names are unique (case-insensitive), so two departments cannot look the same in the UI.
+        Index("uq_departments_name_en_lower", func.lower(text("name_en")), unique=True),
+        Index("uq_departments_name_ar", "name_ar", unique=True),
     )
 
     key: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
@@ -26,8 +29,18 @@ class Department(UUIDPrimaryKey, Timestamps, Base):
     description: Mapped[str | None] = mapped_column(Text)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     is_active: Mapped[bool] = mapped_column(nullable=False, server_default=text("true"))
+    # Human manager (a user) and the AI employee who leads the department. Both optional;
+    # SET NULL keeps the department if the user or agent is removed.
+    manager_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    head_agent_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("agents.id", ondelete="SET NULL", use_alter=True), index=True
+    )
 
-    agents: Mapped[list["Agent"]] = relationship(back_populates="department")
+    agents: Mapped[list["Agent"]] = relationship(back_populates="department", foreign_keys="Agent.department_id")
+    manager: Mapped["User | None"] = relationship(foreign_keys=[manager_user_id])  # noqa: F821
+    head_agent: Mapped["Agent | None"] = relationship(foreign_keys=[head_agent_id], post_update=True)
 
 
 class Agent(UUIDPrimaryKey, Timestamps, Base):
@@ -69,4 +82,4 @@ class Agent(UUIDPrimaryKey, Timestamps, Base):
     memory_config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="draft", index=True)
 
-    department: Mapped[Department] = relationship(back_populates="agents")
+    department: Mapped[Department] = relationship(back_populates="agents", foreign_keys=[department_id])

@@ -95,7 +95,7 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
 
     agents = None
     if auth.can("agents.read"):
-        rows = db.execute(select(Agent, Department.key).join(Department).order_by(Department.sort_order, Agent.name)).all()
+        rows = db.execute(select(Agent, Department.key).join(Department, Agent.department_id == Department.id).order_by(Department.sort_order, Agent.name)).all()
         by_status: dict[str, int] = {}
         items = []
         for a, dept_key in rows:

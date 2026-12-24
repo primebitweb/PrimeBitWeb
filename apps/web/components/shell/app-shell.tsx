@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  IconActivity, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
+  IconActivity, IconBuilding, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
 } from "@/components/icons";
 import { Skeleton } from "@/components/ui";
 import type { MessageKey } from "@/lib/i18n";
@@ -16,6 +16,7 @@ type NavItem = { href: string; label: MessageKey; icon: (p: { className?: string
 
 const NAV: NavItem[] = [
   { href: "/", label: "navDashboard", icon: IconDashboard },
+  { href: "/departments", label: "navDepartments", icon: IconBuilding, permission: "departments.read" },
   { href: "/activity", label: "navActivity", icon: IconActivity, permission: "audit.read" },
   { href: "/status", label: "navStatus", icon: IconStatus },
 ];
@@ -224,11 +225,12 @@ export function Guard({ children }: { children: React.ReactNode }) {
   const { t } = usePrefs();
   const session = useSession();
   const router = useRouter();
-  const path = usePathname();
 
+  // The current path is read in the browser only when redirecting, so Guard uses no
+  // URL hooks and pages with dynamic segments can still be prerendered (Next.js 16).
   useEffect(() => {
-    if (session.status === "anonymous") router.replace(`/login?next=${encodeURIComponent(path)}`);
-  }, [session.status, router, path]);
+    if (session.status === "anonymous") router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  }, [session.status, router]);
 
   if (session.status === "authenticated") return <>{children}</>;
 

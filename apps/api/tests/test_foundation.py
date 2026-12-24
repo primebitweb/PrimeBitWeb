@@ -37,6 +37,7 @@ def test_only_real_routes_are_exposed():
         "/", "/api/v1/health", "/api/v1/system/overview",
         "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/me", "/api/v1/audit-logs",
         "/api/v1/auth/change-password", "/api/v1/dashboard/summary",
+        "/api/v1/departments", "/api/v1/departments/{key}", "/api/v1/users",
     }
 
 
@@ -109,7 +110,7 @@ def test_unhandled_error_returns_safe_json():
 
 
 def test_unknown_route_404():
-    assert make_client().get("/api/v1/departments").status_code == 404
+    assert make_client().get("/api/v1/projects").status_code == 404
 
 
 def test_overview_requires_sign_in():

@@ -243,5 +243,25 @@ ALTER TABLE users ADD CONSTRAINT ck_users_failed_login_attempts_positive CHECK (
 
 UPDATE alembic_version SET version_num='0002' WHERE alembic_version.version_num = '0001';
 
+-- Running upgrade 0002 -> 0003
+
+ALTER TABLE departments ADD COLUMN manager_user_id UUID;
+
+ALTER TABLE departments ADD COLUMN head_agent_id UUID;
+
+CREATE INDEX ix_departments_head_agent_id ON departments (head_agent_id);
+
+CREATE INDEX ix_departments_manager_user_id ON departments (manager_user_id);
+
+CREATE UNIQUE INDEX uq_departments_name_ar ON departments (name_ar);
+
+CREATE UNIQUE INDEX uq_departments_name_en_lower ON departments (lower(name_en));
+
+ALTER TABLE departments ADD CONSTRAINT fk_departments_head_agent_id_agents FOREIGN KEY(head_agent_id) REFERENCES agents (id) ON DELETE SET NULL;
+
+ALTER TABLE departments ADD CONSTRAINT fk_departments_manager_user_id_users FOREIGN KEY(manager_user_id) REFERENCES users (id) ON DELETE SET NULL;
+
+UPDATE alembic_version SET version_num='0003' WHERE alembic_version.version_num = '0002';
+
 COMMIT;
 

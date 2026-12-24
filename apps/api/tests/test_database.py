@@ -224,7 +224,7 @@ def test_audit_log_cannot_be_changed(db, sql):
 
 def test_upgrade_existing_phase2_database_keeps_data():
     """The CEO's database is at 0001 with Phase 2 data; db-init must upgrade it without losing anything."""
-    from app.db.init import init_database
+    from app.db.init import head_revision, init_database
 
     url = url_for("test_upgrade")
     drop_database(url)
@@ -238,8 +238,8 @@ def test_upgrade_existing_phase2_database_keeps_data():
             # raw SQL: the 0001 schema has no lockout columns yet
             s.execute(text("INSERT INTO users (email, full_name) VALUES ('old@primebitweb.com', 'Phase Two User')"))
         init_database(url, log=lambda *_: None)  # what db-init.ps1 runs
-        with eng.connect() as c:
-            assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
+        with eng.connect() as c:  # noqa: SIM117
+            assert c.scalar(text("SELECT version_num FROM alembic_version")) == head_revision()
             assert c.scalar(text("SELECT count(*) FROM departments")) == 7
             assert c.scalar(text("SELECT count(*) FROM agents")) == 5
             row = c.execute(text("SELECT failed_login_attempts, locked_until FROM users WHERE email = 'old@primebitweb.com'")).one()
