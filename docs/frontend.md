@@ -23,10 +23,13 @@ Same rules as primebitweb.github.io (identity book v2.0):
 | `app/(app)/page.tsx` | Dashboard |
 | `app/(app)/departments` | Departments list (search, inactive filter, create) |
 | `app/(app)/departments/[key]` | Department detail (edit, activate/deactivate, delete, AI employees, history). Server page: the route param is read inside `<Suspense>` (Cache Components) |
+| `app/(app)/agents` | AI employees list (search, department and status filters, create) |
+| `app/(app)/agents/[key]` | AI employee profile: details, status control (`active` disabled until Phase 6), tools (empty state), responsibilities, instructions (role part editable, shared rules read-only), permissions checklist with approval badges, history |
 | `app/(app)/activity`, `profile`, `settings`, `status` | Activity log, Profile, Settings, System status |
 | `components/shell/app-shell.tsx` | `AppShell`, `Guard` (per-page sign-in check), language and theme toggles |
 | `components/ui.tsx` | Card, PageHeader, Badge, Button, Skeleton, ErrorBox, Dialog, ConfirmDialog, error-text helpers |
 | `components/departments/` | department form (create/edit) and detail |
+| `components/agents/` | AI employee forms (profile, instructions) and detail |
 | `lib/i18n.ts` | all strings in Arabic and English (TypeScript checks both have every key), date/number formatting |
 | `lib/prefs.tsx` | language + theme (localStorage, applied before paint) |
 | `lib/session.tsx` | signed-in user; language synced with the account |

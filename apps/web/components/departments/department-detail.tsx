@@ -210,7 +210,7 @@ export function DepartmentDetail({ deptKey }: { deptKey: string }) {
                   <span className="flex items-center gap-3">
                     <span className="grid h-9 w-9 shrink-0 place-items-center bg-navy text-xs font-bold text-mint">{a.avatar_initials}</span>
                     <span>
-                      <span className="block font-semibold">{lang === "ar" ? a.name_ar ?? a.name : a.name}</span>
+                      <Link href={`/agents/${a.key}`} className="block font-semibold hover:text-primary hover:underline">{lang === "ar" ? a.name_ar ?? a.name : a.name}</Link>
                       <span className="block text-xs text-muted">{lang === "ar" ? a.job_title_ar ?? a.job_title : a.job_title}</span>
                     </span>
                   </span>

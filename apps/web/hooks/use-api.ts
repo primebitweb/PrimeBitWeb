@@ -35,5 +35,8 @@ export function useApi<T>(load: () => Promise<T>) {
     void reload();
   }, [reload]);
 
-  return { state, reload };
+  /** Replace the loaded data without a loading flash (e.g. with the object a save returned). */
+  const setData = useCallback((data: T) => setState({ kind: "ready", data, latencyMs: 0, checkedAt: new Date() }), []);
+
+  return { state, reload, setData };
 }

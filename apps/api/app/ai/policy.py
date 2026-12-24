@@ -1,0 +1,56 @@
+"""What an AI employee may be allowed to do.
+
+These permissions are stored on each agent now and enforced by the agent runtime from
+Phase 7. Actions in the "external" group ALWAYS need the CEO's approval, whatever is
+granted here (master prompt section 8). No tools exist yet: they are added in Phase 6-7
+together with the code that runs them, so the tool catalog is empty on purpose.
+"""
+
+from pathlib import Path
+
+from app.core.config import ROOT_DIR
+
+AGENT_PERMISSIONS: list[dict] = [
+    # read company data
+    {"key": "company.read", "group": "read", "requires_approval": False},
+    {"key": "audit.read", "group": "read", "requires_approval": False},
+    # prepare work (stays inside the platform as drafts)
+    {"key": "drafts.create", "group": "prepare", "requires_approval": False},
+    {"key": "research.public", "group": "prepare", "requires_approval": False},
+    # external or irreversible actions: always need CEO approval
+    {"key": "email.send", "group": "external", "requires_approval": True},
+    {"key": "client.contact", "group": "external", "requires_approval": True},
+    {"key": "social.publish", "group": "external", "requires_approval": True},
+    {"key": "proposal.send", "group": "external", "requires_approval": True},
+    {"key": "payment.make", "group": "external", "requires_approval": True},
+    {"key": "website.modify", "group": "external", "requires_approval": True},
+    {"key": "data.delete", "group": "external", "requires_approval": True},
+]
+PERMISSION_KEYS = {p["key"] for p in AGENT_PERMISSIONS}
+
+TOOLS: list[dict] = []  # added in Phase 6-7 with their implementation
+TOOL_KEYS = {t["key"] for t in TOOLS}
+
+STATUSES = ("draft", "active", "paused", "disabled")
+
+SHARED_RULES_FILE: Path = ROOT_DIR / "ai" / "prompts" / "_shared-rules.md"
+SHARED_MARKER = "## Rules for every PrimeBitWeb AI employee"
+
+
+def shared_rules() -> str:
+    return SHARED_RULES_FILE.read_text(encoding="utf-8").strip()
+
+
+def split_instructions(full: str | None) -> str:
+    """The role-specific part of stored instructions (everything before the shared rules)."""
+    if not full:
+        return ""
+    idx = full.find(SHARED_MARKER)
+    return (full[:idx] if idx >= 0 else full).strip()
+
+
+def compose_instructions(role: str) -> str:
+    """Role instructions + the current shared rules. The shared rules cannot be removed,
+    and a pasted copy of them in the role text is dropped so they never appear twice."""
+    role = split_instructions(role)
+    return f"{role}\n\n{shared_rules()}\n" if role else f"{shared_rules()}\n"

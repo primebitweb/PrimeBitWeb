@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  IconActivity, IconBuilding, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
+  IconActivity, IconBot, IconBuilding, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
 } from "@/components/icons";
 import { Skeleton } from "@/components/ui";
 import type { MessageKey } from "@/lib/i18n";
@@ -17,6 +17,7 @@ type NavItem = { href: string; label: MessageKey; icon: (p: { className?: string
 const NAV: NavItem[] = [
   { href: "/", label: "navDashboard", icon: IconDashboard },
   { href: "/departments", label: "navDepartments", icon: IconBuilding, permission: "departments.read" },
+  { href: "/agents", label: "navAgents", icon: IconBot, permission: "agents.read" },
   { href: "/activity", label: "navActivity", icon: IconActivity, permission: "audit.read" },
   { href: "/status", label: "navStatus", icon: IconStatus },
 ];
