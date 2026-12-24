@@ -40,7 +40,7 @@ Not changed: `alembic.ini`, `database/models.py`, `database/migrations/*` (rebui
 | 9 | Browser: API stopped → "Check again" | PASS — "Not reachable" + clear message |
 | 10 | All dependencies have Windows wheels (Python 3.11/3.12/3.13, win_amd64) | PASS |
 | 11 | PowerShell scripts parse (PowerShell 7.4) | PASS 4/4 |
-| 12 | Fresh clone of the pushed branch: install + tests + build | see Git status |
+| 12 | Fresh clone of the pushed branch: pip + `npm ci`, pytest, tsc, lint, build, both servers, browser | **First run FAIL**: `tsc` → `Cannot find name 'LayoutProps'` (type only generated after first `next dev`). Fixed with an explicit type; re-run PASS, browser shows Backend + Database "Connected", no console errors |
 
 Not tested: running `setup.ps1` / `dev.ps1` on Windows itself (no Windows machine reachable). They are checked for syntax only; the CEO's local run is the Windows test.
 
