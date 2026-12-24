@@ -80,3 +80,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
 | Page shows **Database: Unavailable** | PostgreSQL not running, wrong password in `DATABASE_URL`, or database `primebitweb` not created. Fine before Phase 2. |
 | Port 3000 or 8000 already in use | Close the old API/Web windows, or find the process: `Get-NetTCPConnection -LocalPort 8000`. |
 | `python` opens the Microsoft Store | Install Python with winget (above) and open a new window. |
+
+## Working copy and GitHub
+
+GitHub (`primebitweb/PrimeBitWeb`) is the single source of truth.
+
+- Work only in the folder created with `git clone`. Check a folder with `git remote -v`: it must show `https://github.com/primebitweb/PrimeBitWeb.git`.
+- Any older copy made by downloading or uploading files is **not** linked to GitHub. Rename it (e.g. `PrimeBitWeb-old`) and keep it only as a backup.
+- Before testing a new phase: `git pull` (or `git fetch origin; git checkout <phase-branch>`).
+- Each phase is developed on its own branch (`phase-N/...`) and merged into `main` after approval.
+- Only one assistant/tool should change the code at a time, to avoid conflicts.
