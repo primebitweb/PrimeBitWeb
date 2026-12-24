@@ -37,12 +37,31 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://postgres:postgres@localhost:5432/primebitweb"
     db_connect_timeout: int = 3
 
+    # Sign-in sessions (HttpOnly cookie holding a random token).
+    session_cookie_name: str = "pbw_session"
+    session_ttl_hours: int = 12
+    # None = automatic: Secure cookies in production (HTTPS), plain in development (http://localhost).
+    session_cookie_secure: bool | None = None
+
+    # Brute-force protection.
+    login_max_attempts: int = 5
+    login_lock_minutes: int = 15
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [o.strip().rstrip("/") for o in value.split(",") if o.strip()]
         return value
+
+    @field_validator("session_cookie_secure", mode="before")
+    @classmethod
+    def _empty_is_auto(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @property
+    def cookie_secure(self) -> bool:
+        return self.app_env == "production" if self.session_cookie_secure is None else self.session_cookie_secure
 
     @property
     def database_url_safe(self) -> str:

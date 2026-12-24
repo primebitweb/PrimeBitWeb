@@ -1,0 +1,146 @@
+"""Account administration from the command line.
+
+    python -m app.cli create-user --email you@example.com --name "Your Name" --role ceo
+    python -m app.cli set-password --email you@example.com
+    python -m app.cli list-users
+
+Passwords are typed at a hidden prompt (never on the command line, never logged).
+For automation, --password-stdin reads the password from standard input instead.
+"""
+
+import argparse
+import getpass
+import sys
+
+from email_validator import EmailNotValidError, validate_email
+from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
+
+from app.core import audit
+from app.core.config import get_settings
+from app.core.database import get_engine
+from app.core.security import hash_password, password_problems
+from app.models import Role, User, UserSession
+
+
+class CliError(Exception):
+    pass
+
+
+def normalize_email(email: str) -> str:
+    try:
+        return validate_email(email.strip(), check_deliverability=False).normalized.lower()
+    except EmailNotValidError as exc:
+        raise CliError(f"Invalid email: {exc}") from None
+
+
+def check_password(password: str, email: str, name: str = "") -> None:
+    problems = password_problems(password, email, name)
+    if problems:
+        raise CliError("Password " + "; ".join(problems) + ".")
+
+
+def create_user(db: Session, email: str, name: str, password: str, roles: list[str], language: str = "ar") -> User:
+    email = normalize_email(email)
+    name = name.strip()
+    if not name:
+        raise CliError("Name is required.")
+    if db.scalar(select(User).where(User.email == email)):
+        raise CliError(f"A user with email {email} already exists. Use set-password to change the password.")
+    check_password(password, email, name)
+    role_rows = list(db.scalars(select(Role).where(Role.key.in_(roles))))
+    missing = set(roles) - {r.key for r in role_rows}
+    if missing:
+        raise CliError(f"Unknown role(s): {', '.join(sorted(missing))}. Run db-init first.")
+    user = User(email=email, full_name=name, password_hash=hash_password(password), preferred_language=language, roles=role_rows)
+    db.add(user)
+    db.flush()
+    audit.record(
+        db, "user.created", actor_type="system", actor_label="command line",
+        entity_type="user", entity_id=user.id, details={"email": email, "roles": sorted(roles)},
+    )
+    return user
+
+
+def set_password(db: Session, email: str, password: str) -> User:
+    email = normalize_email(email)
+    user = db.scalar(select(User).where(User.email == email))
+    if user is None:
+        raise CliError(f"No user with email {email}.")
+    check_password(password, email, user.full_name)
+    user.password_hash = hash_password(password)
+    user.failed_login_attempts = 0
+    user.locked_until = None
+    # Sign out every existing session.
+    db.execute(update(UserSession).where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None)).values(revoked_at=func.now()))
+    audit.record(
+        db, "user.password_changed", actor_type="system", actor_label="command line",
+        entity_type="user", entity_id=user.id, details={"email": email, "sessions_revoked": True},
+    )
+    return user
+
+
+def read_password(from_stdin: bool) -> str:
+    if from_stdin:
+        return sys.stdin.readline().rstrip("\r\n")
+    first = getpass.getpass("Password (min 12 characters, hidden): ")
+    second = getpass.getpass("Repeat password: ")
+    if first != second:
+        raise CliError("Passwords do not match.")
+    return first
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m app.cli", description="PrimeBitWeb account administration")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("create-user", help="create a user")
+    c.add_argument("--email", required=True)
+    c.add_argument("--name", required=True)
+    c.add_argument("--role", action="append", default=None, help="role key (repeatable), default: viewer")
+    c.add_argument("--language", choices=["ar", "en"], default="ar")
+    c.add_argument("--password-stdin", action="store_true")
+    s = sub.add_parser("set-password", help="set a new password, unlock the account and sign out all sessions")
+    s.add_argument("--email", required=True)
+    s.add_argument("--password-stdin", action="store_true")
+    sub.add_parser("list-users", help="list users and their roles")
+    args = parser.parse_args(argv)
+
+    settings = get_settings()
+    engine = get_engine(settings.database_url, settings.db_connect_timeout)
+    try:
+        with Session(engine) as db:
+            if args.cmd == "list-users":
+                users = list(db.scalars(select(User).order_by(User.created_at)))
+                if not users:
+                    print("No users yet. Create the CEO account with create-user (scripts\\create-admin.ps1).")
+                for u in users:
+                    state = "active" if u.is_active else "inactive"
+                    print(f"{u.email:40} {u.full_name:25} roles={','.join(r.key for r in u.roles) or '-'} {state}")
+                return 0
+            password = read_password(args.password_stdin)
+            if args.cmd == "create-user":
+                user = create_user(db, args.email, args.name, password, args.role or ["viewer"], args.language)
+                db.commit()
+                print(f"Created {user.email} with role(s): {', '.join(r.key for r in user.roles)}")
+            else:
+                user = set_password(db, args.email, password)
+                db.commit()
+                print(f"Password updated for {user.email}. The account is unlocked and all sessions were signed out.")
+            return 0
+    except CliError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+    except (EOFError, KeyboardInterrupt):
+        print("\nCancelled.", file=sys.stderr)
+        return 130
+    except Exception as exc:
+        first_line = (str(exc).splitlines() or [""])[0][:300]
+        print(f"FAILED: {type(exc).__name__}: {first_line}", file=sys.stderr)
+        print("Check that PostgreSQL is running, DATABASE_URL in .env is correct, and db-init has been run.", file=sys.stderr)
+        return 1
+    finally:
+        engine.dispose()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -38,9 +38,12 @@ export function DatabaseOverview() {
 
       {state.kind === "loading" && <p className="py-3 text-sm text-zinc-500">Loading…</p>}
 
-      {state.kind === "error" && (
+      {state.kind === "error" && state.status === 401 && (
+        <p className="mt-2 text-sm text-zinc-500">Sign in to see the database contents.</p>
+      )}
+      {state.kind === "error" && state.status !== 401 && (
         <p role="alert" className="mt-2 rounded-md bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-          {state.message}. Install PostgreSQL and run <code className="font-mono">scripts\db-init.ps1</code> (see docs/setup.md).
+          {state.message}. Check that PostgreSQL is running and run <code className="font-mono">scripts\db-init.ps1</code> (see docs/setup.md).
         </p>
       )}
 

@@ -54,6 +54,20 @@ powershell -ExecutionPolicy Bypass -File .\scripts\db-init.ps1
 
 Expected output ends with `Rows: departments=7, agents=5, ... Done.` Running it again is safe. Details: [database.md](database.md).
 
+## 3c. CEO account (from Phase 3)
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\create-admin.ps1
+```
+
+It asks for your email and name, then the password twice at a hidden prompt (at least 12 characters). Then open http://localhost:3000/login.
+
+- Forgot the password, or the account is locked: `powershell -ExecutionPolicy Bypass -File .\scripts\set-password.ps1`
+- A read-only user: `powershell -ExecutionPolicy Bypass -File .\scripts\create-admin.ps1 -Role viewer`
+- List users: `cd apps\api; .\.venv\Scripts\python.exe -m app.cli list-users`
+
+Security details: [security.md](security.md).
+
 ## 4. Run
 
 ```powershell
@@ -86,6 +100,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
 | Page shows **Database: Unavailable** | PostgreSQL not running (`Get-Service postgresql*`), or wrong password in `DATABASE_URL`. |
 | **Database contents** says the schema is not up to date / not created | Run `scripts\db-init.ps1`. |
 | `db-init` prints `password authentication failed` | Fix the password in `DATABASE_URL` in `.env`. |
+| Signed in, but the page still says **Sign in** | Open the app at `http://localhost:3000`, not `127.0.0.1:3000`. |
+| "Too many failed attempts" | Wait 15 minutes, or run `scripts\set-password.ps1`. |
 | Port 3000 or 8000 already in use | Close the old API/Web windows, or find the process: `Get-NetTCPConnection -LocalPort 8000`. |
 | `python` opens the Microsoft Store | Install Python with winget (above) and open a new window. |
 

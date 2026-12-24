@@ -48,3 +48,26 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
             logger.info("%s %s -> %s (%.1f ms) id=%s", request.method, request.url.path, status, ms, request_id)
         response.headers["X-Request-ID"] = request_id
         return response
+
+
+UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+class OriginCheckMiddleware(BaseHTTPMiddleware):
+    """CSRF defence for cookie sessions: browsers send an Origin header on cross-site
+    requests; state-changing requests from an origin that is not in CORS_ORIGINS are
+    rejected. Requests without Origin (curl, server-to-server) are allowed. Together
+    with SameSite=Lax cookies this blocks cross-site form posts."""
+
+    def __init__(self, app, allowed_origins: list[str]):
+        super().__init__(app)
+        self.allowed = set(allowed_origins)
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        origin = request.headers.get("origin")
+        if request.method in UNSAFE_METHODS and origin and origin.rstrip("/") not in self.allowed:
+            logging.getLogger("app.security").warning("Blocked %s %s from origin %s", request.method, request.url.path, origin)
+            from starlette.responses import JSONResponse
+
+            return JSONResponse(status_code=403, content={"detail": {"code": "origin_not_allowed", "message": "Origin not allowed"}})
+        return await call_next(request)

@@ -1,12 +1,10 @@
-"""System overview: schema version and row counts (no personal data).
+"""System overview: schema version and row counts. Requires a signed-in user."""
 
-Public until authentication arrives in Phase 3, which will protect it.
-"""
-
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from app.core.database import get_engine
+from app.core.deps import AuthContext, get_auth
 from app.db.init import current_revision, head_revision, row_counts
 
 router = APIRouter(prefix="/system", tags=["system"])
@@ -20,7 +18,7 @@ class SystemOverview(BaseModel):
 
 
 @router.get("/overview", response_model=SystemOverview, summary="Database schema version and row counts")
-def overview(request: Request) -> SystemOverview:
+def overview(request: Request, _: AuthContext = Depends(get_auth)) -> SystemOverview:
     settings = request.app.state.settings
     try:
         engine = get_engine(settings.database_url, settings.db_connect_timeout)

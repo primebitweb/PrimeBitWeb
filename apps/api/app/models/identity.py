@@ -5,7 +5,10 @@ Authentication (password hashing, sessions) and permission checks are Phase 3.
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, String, Table, Text, Uuid, text
+import uuid
+
+from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Table, Text, Uuid, func, text
+from sqlalchemy.dialects.postgresql import INET
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import KEY_PATTERN, Base, Timestamps, UUIDPrimaryKey
@@ -33,6 +36,7 @@ class User(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("email = lower(email) AND position('@' in email) > 1", name="email_format"),
         CheckConstraint("length(trim(full_name)) > 0", name="full_name_not_blank"),
         CheckConstraint("preferred_language IN ('ar', 'en')", name="preferred_language"),
+        CheckConstraint("failed_login_attempts >= 0", name="failed_login_attempts_positive"),
     )
 
     email: Mapped[str] = mapped_column(String(254), unique=True, nullable=False)
@@ -42,6 +46,9 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
     preferred_language: Mapped[str] = mapped_column(String(2), nullable=False, server_default="ar")
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Brute-force protection: consecutive failures; the account is locked until locked_until.
+    failed_login_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     roles: Mapped[list["Role"]] = relationship(secondary=user_roles, back_populates="users")
 
@@ -70,3 +77,28 @@ class Permission(UUIDPrimaryKey, Timestamps, Base):
     description: Mapped[str | None] = mapped_column(Text)
 
     roles: Mapped[list[Role]] = relationship(secondary=role_permissions, back_populates="permissions")
+
+
+class UserSession(UUIDPrimaryKey, Base):
+    """A signed-in browser session.
+
+    The browser holds a random token in an HttpOnly cookie; only its SHA-256 hash is
+    stored here, so a database leak does not expose usable sessions.
+    """
+
+    __tablename__ = "sessions"
+    __table_args__ = (
+        CheckConstraint("expires_at > created_at", name="expires_after_created"),
+        Index("ix_sessions_active_user", "user_id", postgresql_where=text("revoked_at IS NULL")),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ip_address: Mapped[str | None] = mapped_column(INET)
+    user_agent: Mapped[str | None] = mapped_column(String(300))
+
+    user: Mapped[User] = relationship()

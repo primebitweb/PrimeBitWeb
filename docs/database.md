@@ -21,13 +21,14 @@ python -m alembic -c ..\..\alembic.ini revision --autogenerate -m "describe chan
 python -m app.db.init --sql                            # regenerate database/schema.sql
 ```
 
-## Tables (Phase 2)
+## Tables
 
 All tables use UUID primary keys (`gen_random_uuid()`), and `created_at` / `updated_at` with time zone. A trigger keeps `updated_at` current on every update, including raw SQL.
 
 | Table | Purpose | Key rules |
 |---|---|---|
-| `users` | Human users (CEO first) | `email` unique, lower-case, must contain `@`; `preferred_language` ar/en; `password_hash` filled in Phase 3 |
+| `users` | Human users (CEO first) | `email` unique, lower-case, must contain `@`; `preferred_language` ar/en; Argon2id `password_hash`; `failed_login_attempts` ≥ 0 and `locked_until` for lockout (0002) |
+| `sessions` | Signed-in browsers (0002) | only the SHA-256 `token_hash` (unique); `expires_at > created_at`; `revoked_at` on sign-out; cascade on user delete |
 | `roles` | Role definitions (`ceo`, `viewer`) | `key` unique slug; `is_system` for seeded roles |
 | `permissions` | Permission keys (`departments.read`, …) | `key` unique slug |
 | `user_roles` | User ↔ role | composite PK; cascade on user/role delete |
