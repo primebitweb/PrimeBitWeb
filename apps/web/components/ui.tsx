@@ -131,7 +131,7 @@ export function useApiErrorText() {
 }
 
 /** Accessible modal: focus moves inside, Escape and the backdrop close it, focus returns afterwards. */
-export function Dialog({ title, open, onClose, children, testId }: { title: string; open: boolean; onClose: () => void; children: ReactNode; testId?: string }) {
+export function Dialog({ title, open, onClose, children, testId, wide }: { title: string; open: boolean; onClose: () => void; children: ReactNode; testId?: string; wide?: boolean }) {
   const { t } = usePrefs();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -152,7 +152,7 @@ export function Dialog({ title, open, onClose, children, testId }: { title: stri
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
       <button type="button" aria-label={t("close")} data-close className="absolute inset-0 bg-navy/60" onClick={onClose} />
-      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid={testId} className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto border border-border bg-surface p-6">
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid={testId} className={`relative max-h-[90vh] w-full ${wide ? "max-w-2xl" : "max-w-lg"} overflow-y-auto border border-border bg-surface p-6`}>
         <h2 id="dialog-title" className="text-lg font-semibold">
           {title}
         </h2>

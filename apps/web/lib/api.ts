@@ -195,3 +195,58 @@ export const updateDepartment = (key: string, body: DepartmentInput) =>
   apiFetch<DepartmentDetail>(`/departments/${encodeURIComponent(key)}`, { method: "PATCH", body: JSON.stringify(body) });
 export const deleteDepartment = (key: string) => apiFetch<void>(`/departments/${encodeURIComponent(key)}`, { method: "DELETE" });
 export const listUsers = () => apiGet<UserItem[]>("/users?active_only=true");
+
+// ---------- AI employees (Phase 5.2) ----------
+
+export type AgentItem = AgentRef & {
+  department: { key: string; name_en: string; name_ar: string; is_active: boolean };
+  is_department_head: boolean;
+  model_configured: boolean;
+  updated_at: string;
+};
+
+export type AgentDetail = AgentItem & {
+  description: string | null;
+  responsibilities: string[];
+  role_instructions: string;
+  shared_rules: string;
+  tools: string[];
+  permissions: string[];
+  memory_config: Record<string, unknown>;
+  model_provider: string | null;
+  model_name: string | null;
+  created_at: string;
+};
+
+export type AgentStatus = "draft" | "active" | "paused" | "disabled";
+
+export type AgentInput = {
+  key?: string;
+  name?: string;
+  name_ar?: string | null;
+  job_title?: string;
+  job_title_ar?: string | null;
+  department_key?: string;
+  avatar_initials?: string | null;
+  description?: string | null;
+  responsibilities?: string[];
+  role_instructions?: string;
+  permissions?: string[];
+  status?: AgentStatus;
+};
+
+export type AgentCatalog = {
+  permissions: { key: string; group: "read" | "prepare" | "external"; requires_approval: boolean }[];
+  tools: { key: string }[];
+  statuses: AgentStatus[];
+  activation_requires_model: boolean;
+};
+
+const agentPath = (key: string) => `/agents/${encodeURIComponent(key)}`;
+export const listAgents = () => apiGet<AgentItem[]>("/agents");
+export const getAgent = (key: string) => apiGet<AgentDetail>(agentPath(key));
+export const getAgentCatalog = () => apiGet<AgentCatalog>("/agents/catalog");
+export const createAgent = (body: AgentInput) => apiPost<AgentDetail>("/agents", body);
+export const updateAgent = (key: string, body: AgentInput) =>
+  apiFetch<AgentDetail>(agentPath(key), { method: "PATCH", body: JSON.stringify(body) });
+export const deleteAgent = (key: string) => apiFetch<void>(agentPath(key), { method: "DELETE" });

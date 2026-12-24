@@ -73,7 +73,7 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
                         <div className="flex items-center gap-3">
                           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-sidebar text-xs font-bold text-mint">{a.avatar_initials}</span>
                           <div>
-                            <p className="font-semibold">{lang === "ar" ? a.name_ar ?? a.name : a.name}</p>
+                            <Link href={`/agents/${a.key}`} className="font-semibold hover:text-primary hover:underline">{lang === "ar" ? a.name_ar ?? a.name : a.name}</Link>
                             <p className="text-xs text-muted">{lang === "ar" ? a.job_title_ar ?? a.job_title : a.job_title}</p>
                           </div>
                         </div>
@@ -180,7 +180,6 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
         <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3" data-testid="coming-list">
           {(
             [
-              ["modAgents", 5],
               ["modProjects", 5],
               ["modClients", 5],
               ["modApprovals", 5],
