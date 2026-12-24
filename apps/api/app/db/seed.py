@@ -37,10 +37,10 @@ def _load(path: Path):
 
 
 def build_instructions(relative_path: str) -> str:
-    """Shared rules + the role prompt, so every employee gets the same safety rules."""
-    shared = (AI_DIR / "prompts" / "_shared-rules.md").read_text(encoding="utf-8").strip()
-    role = (ROOT_DIR / relative_path).read_text(encoding="utf-8").strip()
-    return f"{role}\n\n{shared}\n"
+    """Role prompt + shared rules, so every employee gets the same safety rules."""
+    from app.ai.policy import compose_instructions
+
+    return compose_instructions((ROOT_DIR / relative_path).read_text(encoding="utf-8"))
 
 
 def _insert_missing(session: Session, model, rows: list[dict]) -> int:
