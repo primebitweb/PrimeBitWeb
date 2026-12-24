@@ -40,6 +40,7 @@ Docs: `docs/frontend.md` (new), architecture, security, README, roadmap.
 | 11 | Sign-out from the account menu; protected page afterwards → sign-in | PASS |
 | 12 | Backend stopped → clear Arabic error with retry (no blank page) | PASS |
 | 13 | Browser console: no errors (expected 4xx and connection-refused excluded) | PASS |
+| 14 | Fresh `git clone` into `PrimeBitWeb AI Company OS`: `setup.ps1` → `db-init.ps1` → `test.ps1` (64 passed, "All checks passed") → app opens in Arabic, sign-in, dashboard with official logo | PASS |
 
 Bugs found by the tests and fixed:
 - Mobile pages were 578 px wide (grid cards grew to fit the employees table) → cards can shrink; table scrolls inside.
