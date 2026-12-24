@@ -42,6 +42,7 @@ Real sign-in with secure password storage and sessions, role-based permission ch
 | 13 | Upgrade of an existing Phase 2 database (0001 + data) to 0002 keeps all data | PASS |
 | 14 | Browser: anonymous view, wrong password message, CEO sign-in with security events, sign-out (session revoked), viewer (no audit card, API 403), lockout message; cookie HttpOnly / Lax on localhost; no console errors | PASS |
 | 15 | Hidden password prompt in a real terminal: mismatch, too short, success, duplicate; password never echoed | PASS |
+| 16 | CEO's path: Phase 2 database (0001, seeded) → fresh `git clone` of `phase-3/auth` into `PrimeBitWeb AI Company OS` → `setup.ps1` → `db-init.ps1` (upgraded to 0002, data kept) → create CEO → `test.ps1` (58/58, All checks passed) → browser sign-in shows CEO, schema 0002, security events | PASS |
 
 Bugs found by the tests and fixed in this phase:
 - Login crashed when the client address was not a valid IP (stored in an INET column) → IP is validated, otherwise not recorded.
