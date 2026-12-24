@@ -46,6 +46,7 @@ Interface:
 | 12 | Browser (Arabic): list 7, search; create with duplicate name → Arabic error; create → detail + history; deactivate → activate; delete → back to list; edit Sales manager + lead (only Sales AI employees offered); delete Sales refused with explanation | PASS |
 | 13 | Browser: English detail; unknown department message; mobile 390 px Arabic and English, list and detail — no horizontal overflow | PASS |
 | 14 | Browser as viewer: no edit buttons, no history card, "Read only" label; API PATCH → 403; no console errors | PASS |
+| 15 | CEO's path: database at 0002 (Phase 4) → fresh `git clone` of `phase-5/departments` into `PrimeBitWeb AI Company OS` → `setup.ps1` → `db-init.ps1` (0002 → 0003) → `test.ps1` (90 passed, "All checks passed") → deep link `/departments/sales` → sign-in → back on the Sales page | PASS |
 
 Bugs found by the tests and fixed:
 - The dashboard query broke when departments got a second link to AI employees (ambiguous join) → explicit join.
