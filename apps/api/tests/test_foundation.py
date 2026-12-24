@@ -39,6 +39,7 @@ def test_only_real_routes_are_exposed():
         "/api/v1/auth/change-password", "/api/v1/dashboard/summary",
         "/api/v1/departments", "/api/v1/departments/{key}", "/api/v1/users",
         "/api/v1/agents", "/api/v1/agents/catalog", "/api/v1/agents/{key}",
+        "/api/v1/clients", "/api/v1/clients/{client_id}",
     }
 
 

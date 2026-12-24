@@ -2,6 +2,7 @@
 
 from app.models.activity import AuditLog, Notification
 from app.models.base import Base
+from app.models.clients import CLIENT_LANGUAGES, CLIENT_SOURCES, CLIENT_STATUSES, Client
 from app.models.identity import Permission, Role, User, UserSession, role_permissions, user_roles
 from app.models.organization import AGENT_STATUSES, Agent, Department
 
@@ -10,6 +11,10 @@ __all__ = [
     "Agent",
     "AuditLog",
     "Base",
+    "CLIENT_LANGUAGES",
+    "CLIENT_SOURCES",
+    "CLIENT_STATUSES",
+    "Client",
     "Department",
     "Notification",
     "Permission",

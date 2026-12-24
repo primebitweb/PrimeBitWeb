@@ -24,7 +24,7 @@ from tests.conftest import drop_database, needs_db, temp_database, url_for
 
 EXPECTED_TABLES = {
     "alembic_version", "users", "roles", "permissions", "user_roles", "role_permissions",
-    "departments", "agents", "audit_logs", "notifications", "sessions",
+    "departments", "agents", "audit_logs", "notifications", "sessions", "clients",
 }
 
 pytestmark = needs_db
@@ -121,9 +121,9 @@ def test_seed_agents_departments_and_safe_defaults(db):
 
 def test_roles_and_permissions(db):
     roles = {r.key: r for r in db.scalars(select(Role))}
-    assert len(roles["ceo"].permissions) == 12
+    assert len(roles["ceo"].permissions) == 14
     assert {p.key for p in roles["viewer"].permissions} == {
-        "users.read", "departments.read", "agents.read", "notifications.read",
+        "users.read", "departments.read", "agents.read", "clients.read", "notifications.read",
     }
 
 
