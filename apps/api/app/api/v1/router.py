@@ -6,7 +6,7 @@ AI employees, projects, ...) get their endpoints in Phase 5, one module at a tim
 
 from fastapi import APIRouter
 
-from app.api.v1 import audit_logs, auth, dashboard, health, system
+from app.api.v1 import audit_logs, auth, dashboard, departments, health, system, users
 
 api_router = APIRouter()
 api_router.include_router(health.router)
@@ -14,3 +14,5 @@ api_router.include_router(system.router)
 api_router.include_router(auth.router)
 api_router.include_router(audit_logs.router)
 api_router.include_router(dashboard.router)
+api_router.include_router(departments.router)
+api_router.include_router(users.router)

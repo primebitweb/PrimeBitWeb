@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import { usePrefs } from "@/lib/prefs";
 import type { ApiState } from "@/hooks/use-api";
 import { ApiError } from "@/lib/api";
@@ -128,4 +128,53 @@ export function useApiErrorText() {
     if (err.code) return td(`err_${err.code}`, err.message || t("errGeneric"));
     return err.message || t("errGeneric");
   };
+}
+
+/** Accessible modal: focus moves inside, Escape and the backdrop close it, focus returns afterwards. */
+export function Dialog({ title, open, onClose, children, testId }: { title: string; open: boolean; onClose: () => void; children: ReactNode; testId?: string }) {
+  const { t } = usePrefs();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const first = ref.current?.querySelector<HTMLElement>("input, select, textarea, button:not([data-close])");
+    first?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = "";
+      previous?.focus?.();
+    };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4">
+      <button type="button" aria-label={t("close")} data-close className="absolute inset-0 bg-navy/60" onClick={onClose} />
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby="dialog-title" data-testid={testId} className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto border border-border bg-surface p-6">
+        <h2 id="dialog-title" className="text-lg font-semibold">
+          {title}
+        </h2>
+        <span className="rule mt-3" aria-hidden="true" />
+        <div className="mt-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Yes/No confirmation using Dialog. */
+export function ConfirmDialog({ open, title, message, confirmLabel, danger, busy, onConfirm, onClose }: { open: boolean; title: string; message: string; confirmLabel: string; danger?: boolean; busy?: boolean; onConfirm: () => void; onClose: () => void }) {
+  const { t } = usePrefs();
+  return (
+    <Dialog title={title} open={open} onClose={onClose} testId="confirm-dialog">
+      <p className="text-sm text-muted">{message}</p>
+      <div className="mt-6 flex justify-end gap-2">
+        <Button onClick={onClose}>{t("cancel")}</Button>
+        <Button variant="primary" disabled={busy} onClick={onConfirm} className={danger ? "!bg-danger !text-white hover:!opacity-90" : ""} data-testid="confirm-ok">
+          {busy ? t("saving") : confirmLabel}
+        </Button>
+      </div>
+    </Dialog>
+  );
 }

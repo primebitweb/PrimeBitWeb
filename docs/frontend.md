@@ -21,9 +21,12 @@ Same rules as primebitweb.github.io (identity book v2.0):
 | `app/login/page.tsx` | sign-in (bilingual, returns to `?next=` page; only same-site paths) |
 | `app/(app)/layout.tsx` | navigation shell (sidebar, header, user menu) |
 | `app/(app)/page.tsx` | Dashboard |
+| `app/(app)/departments` | Departments list (search, inactive filter, create) |
+| `app/(app)/departments/[key]` | Department detail (edit, activate/deactivate, delete, AI employees, history). Server page: the route param is read inside `<Suspense>` (Cache Components) |
 | `app/(app)/activity`, `profile`, `settings`, `status` | Activity log, Profile, Settings, System status |
 | `components/shell/app-shell.tsx` | `AppShell`, `Guard` (per-page sign-in check), language and theme toggles |
-| `components/ui.tsx` | Card, PageHeader, Badge, Button, Skeleton, ErrorBox, error-text helpers |
+| `components/ui.tsx` | Card, PageHeader, Badge, Button, Skeleton, ErrorBox, Dialog, ConfirmDialog, error-text helpers |
+| `components/departments/` | department form (create/edit) and detail |
 | `lib/i18n.ts` | all strings in Arabic and English (TypeScript checks both have every key), date/number formatting |
 | `lib/prefs.tsx` | language + theme (localStorage, applied before paint) |
 | `lib/session.tsx` | signed-in user; language synced with the account |
@@ -48,4 +51,4 @@ Each page has loading (skeleton), error (message + retry) and empty states. Sign
 
 ## Next.js 16 note
 
-With Cache Components, a layout must always render `{children}`. The sign-in check therefore lives in each page (`<Guard>`), not in the layout.
+With Cache Components, a layout must always render `{children}`. The sign-in check therefore lives in each page (`<Guard>`), not in the layout. `Guard` uses no URL hooks (it reads `window.location` only when redirecting), so pages with dynamic segments can be prerendered.

@@ -2,7 +2,7 @@
 
 A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI employees that work under human supervision. Built phase by phase; each phase is tested and approved before the next one starts.
 
-**Current state: Phase 4 — dashboard, Arabic/English, light/dark.** See [docs/development-roadmap.md](docs/development-roadmap.md) for what exists and what is planned.
+**Current state: Phase 5 — core company management, module 1: Departments.** See [docs/development-roadmap.md](docs/development-roadmap.md) for what exists and what is planned.
 
 ## Stack
 

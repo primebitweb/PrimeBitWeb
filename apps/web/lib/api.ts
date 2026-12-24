@@ -72,6 +72,47 @@ export type AuditEntry = {
 
 export type AuditPage = { items: AuditEntry[]; next_cursor: string | null };
 
+export type AgentRef = {
+  id: string;
+  key: string;
+  name: string;
+  name_ar: string | null;
+  job_title: string;
+  job_title_ar: string | null;
+  avatar_initials: string;
+  status: string;
+};
+
+export type Department = {
+  id: string;
+  key: string;
+  name_en: string;
+  name_ar: string;
+  description: string | null;
+  sort_order: number;
+  is_active: boolean;
+  manager: { id: string; full_name: string; email: string } | null;
+  head_agent: AgentRef | null;
+  agent_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DepartmentDetail = Department & { agents: AgentRef[] };
+
+export type DepartmentInput = {
+  key?: string;
+  name_en?: string;
+  name_ar?: string;
+  description?: string | null;
+  sort_order?: number;
+  is_active?: boolean;
+  manager_user_id?: string | null;
+  head_agent_id?: string | null;
+};
+
+export type UserItem = { id: string; full_name: string; email: string; is_active: boolean; roles: string[] };
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -129,10 +170,14 @@ export const getSystemOverview = () => apiGet<SystemOverview>("/system/overview"
 export const getMe = () => apiGet<Me>("/auth/me");
 export const login = (email: string, password: string) => apiPost<Me>("/auth/login", { email, password });
 export const logout = () => apiPost<void>("/auth/logout");
-export const getAuditPage = (cursor?: string | null, action?: string) => {
+export const getAuditPage = (cursor?: string | null, action?: string, entity?: { type: string; id: string }) => {
   const q = new URLSearchParams({ limit: "25" });
   if (cursor) q.set("cursor", cursor);
   if (action) q.set("action", action);
+  if (entity) {
+    q.set("entity_type", entity.type);
+    q.set("entity_id", entity.id);
+  }
   return apiGet<AuditPage>(`/audit-logs?${q}`);
 };
 export const getDashboard = () => apiGet<DashboardSummary>("/dashboard/summary");
@@ -142,3 +187,11 @@ export const changePassword = (current_password: string, new_password: string) =
   apiPost<void>("/auth/change-password", { current_password, new_password });
 
 export const isUnauthenticated = (err: unknown) => err instanceof ApiError && err.status === 401;
+
+export const listDepartments = () => apiGet<Department[]>("/departments");
+export const getDepartment = (key: string) => apiGet<DepartmentDetail>(`/departments/${encodeURIComponent(key)}`);
+export const createDepartment = (body: DepartmentInput) => apiPost<DepartmentDetail>("/departments", body);
+export const updateDepartment = (key: string, body: DepartmentInput) =>
+  apiFetch<DepartmentDetail>(`/departments/${encodeURIComponent(key)}`, { method: "PATCH", body: JSON.stringify(body) });
+export const deleteDepartment = (key: string) => apiFetch<void>(`/departments/${encodeURIComponent(key)}`, { method: "DELETE" });
+export const listUsers = () => apiGet<UserItem[]>("/users?active_only=true");

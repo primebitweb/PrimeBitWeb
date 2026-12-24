@@ -1,6 +1,6 @@
 # Security
 
-Status: Phase 4. What is implemented and how it works.
+Status: Phase 5 — Departments module. What is implemented and how it works.
 
 ## Sign-in
 
@@ -37,6 +37,9 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `GET /api/v1/audit-logs` | `audit.read` |
 | `PATCH /api/v1/auth/me`, `POST /api/v1/auth/change-password` | signed in (own account only) |
 | `GET /api/v1/dashboard/summary` | signed in; each block needs its read permission |
+| `GET /api/v1/departments`, `GET /api/v1/departments/{key}` | `departments.read` |
+| `POST`, `PATCH`, `DELETE /api/v1/departments...` | `departments.manage` |
+| `GET /api/v1/users` | `users.read` |
 
 ## CSRF
 
@@ -57,6 +60,8 @@ Append-only (database trigger). Phase 3 records:
 | `user.password_change_failed` | wrong current password on the Profile page |
 | `user.profile_updated` | name or language changed, with old and new values |
 | `database.seed` | seed data inserted |
+| `department.created`, `department.deleted` | with a snapshot of the department |
+| `department.updated`, `department.activated`, `department.deactivated` | with `changes: {field: [old, new]}` |
 
 Each entry stores the actor, IP address (when valid) and the request id that also appears in the API log.
 

@@ -33,7 +33,7 @@ All tables use UUID primary keys (`gen_random_uuid()`), and `created_at` / `upda
 | `permissions` | Permission keys (`departments.read`, …) | `key` unique slug |
 | `user_roles` | User ↔ role | composite PK; cascade on user/role delete |
 | `role_permissions` | Role ↔ permission | composite PK; cascade on role/permission delete |
-| `departments` | The 7 company departments | `key` unique slug; English + Arabic names; `sort_order ≥ 0` |
+| `departments` | Company departments | `key` unique slug (cannot change); English + Arabic names, each unique (English case-insensitive) (0003); `sort_order ≥ 0`; optional `manager_user_id` → users and `head_agent_id` → agents, both SET NULL (0003) |
 | `agents` | AI employee profiles | `key` unique slug; `department_id` **RESTRICT** (a department with employees cannot be deleted); `status` draft/active/paused/disabled; JSON `responsibilities`, `tools`, `permissions` must be arrays, `memory_config` an object; initials 1–3 chars |
 | `audit_logs` | Who did what, when | **append-only**: UPDATE / DELETE / TRUNCATE rejected by a trigger; only the automatic `SET NULL` of a deleted actor is allowed, `actor_label` keeps the name |
 | `notifications` | Per-user notifications | cascade on user delete; `severity` info/success/warning/error; partial index for unread |
