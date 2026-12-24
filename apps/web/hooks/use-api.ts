@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { ApiError } from "@/lib/api";
 
 export type ApiState<T> =
   | { kind: "loading" }
   | { kind: "ready"; data: T; latencyMs: number; checkedAt: Date }
-  | { kind: "error"; message: string; checkedAt: Date };
+  | { kind: "error"; message: string; status?: number; code?: string; checkedAt: Date };
 
 /** Load an API resource on mount, with a reload function. */
 export function useApi<T>(load: () => Promise<T>) {
@@ -18,7 +19,13 @@ export function useApi<T>(load: () => Promise<T>) {
       const data = await load();
       setState({ kind: "ready", data, latencyMs: Math.round(performance.now() - started), checkedAt: new Date() });
     } catch (err) {
-      setState({ kind: "error", message: err instanceof Error ? err.message : "Unknown error", checkedAt: new Date() });
+      setState({
+        kind: "error",
+        message: err instanceof Error ? err.message : "Unknown error",
+        status: err instanceof ApiError ? err.status : undefined,
+        code: err instanceof ApiError ? err.code : undefined,
+        checkedAt: new Date(),
+      });
     }
   }, [load]);
 

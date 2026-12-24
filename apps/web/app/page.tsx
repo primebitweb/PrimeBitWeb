@@ -1,16 +1,16 @@
 import { BackendStatus } from "@/components/backend-status";
-import { DatabaseOverview } from "@/components/database-overview";
+import { SignedInArea } from "@/components/signed-in-area";
 
 const now = [
-  "FastAPI backend and this Next.js frontend talking to each other",
-  "PostgreSQL schema: users, roles, permissions, departments, AI employees, audit log, notifications",
-  "7 departments and 5 AI employee profiles (draft, no AI model connected yet)",
-  "Append-only audit log enforced by the database",
+  "Sign-in with email and password (Argon2 hashing, HttpOnly session cookie, 12-hour sessions)",
+  "Account lock after 5 failed sign-ins (15 minutes)",
+  "Role permissions checked on every protected API endpoint (CEO, Viewer)",
+  "Every sign-in, failure, lock and denied access written to the append-only audit log",
+  "PostgreSQL schema with 7 departments and 5 AI employee profiles (draft, no AI model yet)",
 ];
 
 const next = [
-  "Phase 3 — sign-in, password hashing and permission checks",
-  "Phase 4 — dashboard, Arabic/English and dark/light themes",
+  "Phase 4 — dashboard layout, Arabic/English and dark/light themes",
   "Phase 5 — managing departments, AI employees, clients, projects, tasks",
   "Phase 6+ — connecting a real AI provider",
 ];
@@ -19,17 +19,18 @@ export default function Home() {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-16">
       <p className="text-xs font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400">
-        Phase 2 · Database foundation
+        Phase 3 · Authentication and security
       </p>
       <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">PrimeBitWeb AI Company OS</h1>
       <p className="mt-3 max-w-xl text-zinc-600 dark:text-zinc-400">
-        Technical status page. It confirms that the frontend reaches the backend, the backend reaches PostgreSQL, and the
-        database schema and starting data are in place.
+        Technical status page. Sign in to see the database contents and the security events recorded by the
+        system.
       </p>
 
-      <div className="mt-10 grid gap-6">
-        <BackendStatus />
-        <DatabaseOverview />
+      <div className="mt-8">
+        <SignedInArea>
+          <BackendStatus />
+        </SignedInArea>
       </div>
 
       <div className="mt-10 grid gap-6 sm:grid-cols-2">

@@ -1,0 +1,63 @@
+# Security
+
+Status: Phase 3. What is implemented and how it works.
+
+## Sign-in
+
+- Email + password. Email is case-insensitive (stored lower-case).
+- Passwords are hashed with **Argon2id** (`argon2-cffi`, recommended parameters); hashes are upgraded automatically on sign-in if parameters change. Plain passwords are never stored or logged.
+- Password policy for new passwords: at least 12 characters, at least 5 different characters, not a common password, must not contain the email name or the person's name.
+- A wrong password and an unknown email return the **same** answer (`invalid_credentials`) and take the same time, so emails cannot be discovered.
+
+## Sessions
+
+- On success the API sets an **HttpOnly** cookie `pbw_session` (SameSite=Lax, Secure when `APP_ENV=production`) holding a 256-bit random token. JavaScript cannot read it.
+- Only the **SHA-256 hash** of the token is stored (`sessions` table), so a database copy does not contain usable sessions.
+- Sessions expire after `SESSION_TTL_HOURS` (12 by default). Sign-out revokes the session in the database; a replayed cookie is rejected.
+- A session stops working immediately if the user is deactivated or the password is changed (`set-password` signs out every session).
+
+## Brute-force protection
+
+After `LOGIN_MAX_ATTEMPTS` (5) consecutive failures the account is locked for `LOGIN_LOCK_MINUTES` (15). While locked, even the correct password is refused with `account_locked` (HTTP 429). `scripts\set-password.ps1` unlocks it.
+
+Not yet: limiting attempts per IP address across many emails (planned before any internet deployment).
+
+## Permissions (RBAC)
+
+- Users have roles; roles have permissions (`database/seeds/roles.json`).
+- `ceo`: all 12 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `notifications.read`.
+- Every protected endpoint declares what it needs. No session → **401**; missing permission → **403** with the permission name, and the denial is audited.
+
+| Endpoint | Requires |
+|---|---|
+| `GET /api/v1/health`, `GET /` | public |
+| `POST /api/v1/auth/login`, `POST /api/v1/auth/logout` | public |
+| `GET /api/v1/auth/me` | signed in |
+| `GET /api/v1/system/overview` | signed in |
+| `GET /api/v1/audit-logs` | `audit.read` |
+
+## CSRF
+
+Cookies are SameSite=Lax, and state-changing requests (POST/PUT/PATCH/DELETE) whose `Origin` header is not in `CORS_ORIGINS` are rejected with 403 `origin_not_allowed`.
+
+## Audit log
+
+Append-only (database trigger). Phase 3 records:
+
+| Action | When |
+|---|---|
+| `auth.login` | successful sign-in |
+| `auth.login_failed` | failed sign-in, with `reason`: `wrong_password`, `unknown_email`, `account_inactive`, `account_locked` |
+| `auth.account_locked` | account locked after too many failures |
+| `auth.logout` | sign-out |
+| `auth.permission_denied` | 403, with the permission and path |
+| `user.created`, `user.password_changed` | account changes from the command line |
+| `database.seed` | seed data inserted |
+
+Each entry stores the actor, IP address (when valid) and the request id that also appears in the API log.
+
+## Other
+
+- Errors never return stack traces or connection strings; a database outage returns 503 `database_unavailable`.
+- Secrets live only in `.env` (git-ignored). The repository contains no credentials.
+- Use `http://localhost:3000` (not `127.0.0.1`) so the browser sends the session cookie to `http://localhost:8000`.

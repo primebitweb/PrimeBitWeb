@@ -130,7 +130,8 @@ def main(argv: list[str] | None = None) -> int:
         print("Done.")
         return 0
     except Exception as exc:  # show a clear message, not a stack trace with the URL
-        print(f"FAILED: {type(exc).__name__}: {str(exc).splitlines()[0][:300]}", file=sys.stderr)
+        first_line = (str(exc).splitlines() or [""])[0][:300]
+        print(f"FAILED: {type(exc).__name__}: {first_line}", file=sys.stderr)
         print("Check that PostgreSQL is running and DATABASE_URL in .env is correct.", file=sys.stderr)
         return 1
 

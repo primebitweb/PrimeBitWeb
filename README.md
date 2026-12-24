@@ -2,7 +2,7 @@
 
 A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI employees that work under human supervision. Built phase by phase; each phase is tested and approved before the next one starts.
 
-**Current state: Phase 2 — database foundation.** See [docs/development-roadmap.md](docs/development-roadmap.md) for what exists and what is planned.
+**Current state: Phase 3 — authentication and security.** See [docs/development-roadmap.md](docs/development-roadmap.md) for what exists and what is planned.
 
 ## Stack
 
@@ -22,10 +22,11 @@ git clone https://github.com/primebitweb/PrimeBitWeb.git "PrimeBitWeb AI Company
 cd "PrimeBitWeb AI Company OS"
 powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1     # once: packages + .env
 powershell -ExecutionPolicy Bypass -File .\scripts\db-init.ps1   # once per schema change: create/migrate/seed DB
+powershell -ExecutionPolicy Bypass -File .\scripts\create-admin.ps1  # once: the CEO account
 powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1       # every time
 ```
 
-- App: http://localhost:3000
+- App: http://localhost:3000 (sign in at /login)
 - API docs: http://localhost:8000/api/docs
 - Health: http://localhost:8000/api/v1/health
 
@@ -41,7 +42,7 @@ apps/
 database/     Alembic migrations, seeds (JSON), schema.sql (generated)
 ai/           AI employee definitions (employees/) and instructions (prompts/)
 docs/         setup, architecture, roadmap, phase reports
-scripts/      Windows PowerShell scripts: check-env, setup, db-init, dev, test
+scripts/      Windows PowerShell scripts: check-env, setup, db-init, create-admin, set-password, dev, test
 .env.example  backend settings template (copy to .env)
 ```
 

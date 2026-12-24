@@ -33,7 +33,10 @@ def test_root_info():
 
 def test_only_real_routes_are_exposed():
     paths = set(make_client().get("/api/openapi.json").json()["paths"])
-    assert paths == {"/", "/api/v1/health", "/api/v1/system/overview"}  # no placeholders, no /v1/v1
+    assert paths == {  # no placeholders, no /v1/v1
+        "/", "/api/v1/health", "/api/v1/system/overview",
+        "/api/v1/auth/login", "/api/v1/auth/logout", "/api/v1/auth/me", "/api/v1/audit-logs",
+    }
 
 
 @pytest.mark.skipif(not db_reachable(), reason="PostgreSQL not reachable at DATABASE_URL")
@@ -108,8 +111,23 @@ def test_unknown_route_404():
     assert make_client().get("/api/v1/departments").status_code == 404
 
 
-def test_overview_database_down_returns_503_without_leak():
-    r = make_client(database_url=DOWN_URL, db_connect_timeout=1).get("/api/v1/system/overview")
+def test_overview_requires_sign_in():
+    assert make_client().get("/api/v1/system/overview").status_code == 401
+
+
+def test_signed_in_request_with_database_down_returns_503_without_leak():
+    c = make_client(database_url=DOWN_URL, db_connect_timeout=1)
+    c.cookies.set("pbw_session", "some-token")
+    r = c.get("/api/v1/auth/me")
     assert r.status_code == 503
     assert r.json()["detail"]["code"] == "database_unavailable"
     assert "not-a-real-secret" not in r.text
+
+
+def test_env_example_loads_and_empty_secure_flag_means_auto(monkeypatch):
+    from app.core.config import ROOT_DIR
+
+    s = Settings(_env_file=ROOT_DIR / ".env.example")
+    assert s.session_ttl_hours == 12 and s.login_max_attempts == 5 and s.cookie_secure is False
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "")
+    assert Settings(app_env="production").cookie_secure is True

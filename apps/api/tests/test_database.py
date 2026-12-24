@@ -6,7 +6,6 @@ Two throw-away databases are created next to the one in DATABASE_URL:
 Both are dropped at the end. Tests are skipped (not passed) when PostgreSQL is unreachable.
 """
 
-import os
 import uuid
 
 import pytest
@@ -14,48 +13,29 @@ from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
 from sqlalchemy import create_engine, inspect, select, text
-from sqlalchemy.engine import make_url
 from sqlalchemy.exc import DBAPIError, IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.core.database import check_database, dispose_engines
-from app.db.init import alembic_config, ensure_database, init_database
+from app.db.init import alembic_config, ensure_database
 from app.db.seed import seed
 from app.models import Agent, AuditLog, Base, Department, Notification, Role, User
+from tests.conftest import drop_database, needs_db, temp_database, url_for
 
-BASE_URL = os.environ.get("DATABASE_URL", Settings().database_url)
 EXPECTED_TABLES = {
     "alembic_version", "users", "roles", "permissions", "user_roles", "role_permissions",
-    "departments", "agents", "audit_logs", "notifications",
+    "departments", "agents", "audit_logs", "notifications", "sessions",
 }
 
-pytestmark = pytest.mark.skipif(not check_database(BASE_URL, 3)[0], reason="PostgreSQL not reachable at DATABASE_URL")
-
-
-def _url_for(suffix: str) -> str:
-    u = make_url(BASE_URL)
-    return u.set(database=f"{u.database}_{suffix}").render_as_string(hide_password=False)
-
-
-def _drop(url: str) -> None:
-    u = make_url(url)
-    admin = create_engine(u.set(database="postgres"), isolation_level="AUTOCOMMIT")
-    with admin.connect() as c:
-        c.execute(text(f'DROP DATABASE IF EXISTS "{u.database}" WITH (FORCE)'))
-    admin.dispose()
+pytestmark = needs_db
 
 
 @pytest.fixture(scope="module")
 def engine():
-    url = _url_for("test")
-    _drop(url)
-    init_database(url, log=lambda *_: None)
-    eng = create_engine(url)
-    yield eng
-    eng.dispose()
-    dispose_engines()
-    _drop(url)
+    with temp_database("test") as url:
+        eng = create_engine(url)
+        yield eng
+        eng.dispose()
 
 
 @pytest.fixture
@@ -92,8 +72,8 @@ def test_models_match_migration(engine):
 
 
 def test_downgrade_and_upgrade_again():
-    url = _url_for("test_mig")
-    _drop(url)
+    url = url_for("test_mig")
+    drop_database(url)
     try:
         ensure_database(url)
         cfg = alembic_config(url)
@@ -107,7 +87,7 @@ def test_downgrade_and_upgrade_again():
         assert set(inspect(eng).get_table_names()) == EXPECTED_TABLES
         eng.dispose()
     finally:
-        _drop(url)
+        drop_database(url)
 
 
 # ---------- seeds ----------
@@ -242,33 +222,28 @@ def test_audit_log_cannot_be_changed(db, sql):
     expect_db_error(db, DBAPIError, lambda: db.execute(text(sql)))
 
 
-# ---------- API ----------
+def test_upgrade_existing_phase2_database_keeps_data():
+    """The CEO's database is at 0001 with Phase 2 data; db-init must upgrade it without losing anything."""
+    from app.db.init import init_database
 
-def test_overview_endpoint_reports_schema_and_counts(engine):
-    from fastapi.testclient import TestClient
-
-    from app.main import create_app
-
-    url = engine.url.render_as_string(hide_password=False)
-    r = TestClient(create_app(Settings(app_env="test", database_url=url))).get("/api/v1/system/overview")
-    body = r.json()
-    assert r.status_code == 200
-    assert body["schema_revision"] == "0001" and body["schema_up_to_date"] is True
-    assert body["counts"]["departments"] == 7 and body["counts"]["agents"] == 5
-
-
-def test_overview_on_empty_database_says_not_migrated():
-    from fastapi.testclient import TestClient
-
-    from app.main import create_app
-
-    url = _url_for("test_empty")
-    _drop(url)
+    url = url_for("test_upgrade")
+    drop_database(url)
     try:
         ensure_database(url)
-        r = TestClient(create_app(Settings(app_env="test", database_url=url))).get("/api/v1/system/overview")
-        assert r.status_code == 200
-        assert r.json()["schema_revision"] is None and r.json()["schema_up_to_date"] is False
+        cfg = alembic_config(url)
+        command.upgrade(cfg, "0001")
+        eng = create_engine(url)
+        with Session(eng) as s, s.begin():
+            seed(s)
+            # raw SQL: the 0001 schema has no lockout columns yet
+            s.execute(text("INSERT INTO users (email, full_name) VALUES ('old@primebitweb.com', 'Phase Two User')"))
+        init_database(url, log=lambda *_: None)  # what db-init.ps1 runs
+        with eng.connect() as c:
+            assert c.scalar(text("SELECT version_num FROM alembic_version")) == "0002"
+            assert c.scalar(text("SELECT count(*) FROM departments")) == 7
+            assert c.scalar(text("SELECT count(*) FROM agents")) == 5
+            row = c.execute(text("SELECT failed_login_attempts, locked_until FROM users WHERE email = 'old@primebitweb.com'")).one()
+            assert row.failed_login_attempts == 0 and row.locked_until is None
+        eng.dispose()
     finally:
-        dispose_engines()
-        _drop(url)
+        drop_database(url)

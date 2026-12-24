@@ -7,11 +7,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DBAPIError, OperationalError
 
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.database import dispose_engines
-from app.core.logging import RequestLogMiddleware, configure_logging
+from app.core.logging import OriginCheckMiddleware, RequestLogMiddleware, configure_logging
 
 logger = logging.getLogger("app")
 
@@ -45,7 +46,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID"],
     )
+    app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.cors_origins)
     app.add_middleware(RequestLogMiddleware)
+
+    @app.exception_handler(OperationalError)
+    async def database_unavailable(request: Request, exc: OperationalError) -> JSONResponse:
+        if isinstance(exc, DBAPIError) and not exc.connection_invalidated and "connect" not in str(exc).lower():
+            return await unhandled_error(request, exc)
+        logger.warning("Database unavailable on %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=503, content={"detail": {"code": "database_unavailable", "message": "Database unavailable"}})
 
     @app.exception_handler(Exception)
     async def unhandled_error(request: Request, exc: Exception) -> JSONResponse:

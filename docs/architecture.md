@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Phase 2. Sections marked *planned* do not exist in code yet.
+Status: Phase 3. Sections marked *planned* do not exist in code yet.
 
 ## Overview
 
@@ -21,7 +21,13 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/main.py` | `create_app()` factory: CORS, request logging, JSON error handler, routers |
 | `app/core/config.py` | Settings from environment variables and the root `.env` (pydantic-settings) |
 | `app/core/logging.py` | Log format; middleware that logs every request with duration and an `X-Request-ID` |
-| `app/core/database.py` | SQLAlchemy engine (psycopg 3), session factory, connection check |
+| `app/core/database.py` | SQLAlchemy engine registry (psycopg 3), session factory, connection check |
+| `app/core/security.py` | Argon2id hashing, password policy, session tokens |
+| `app/core/deps.py` | `get_db`, `get_auth` (session cookie → user, roles, permissions), `require_permission(...)` |
+| `app/core/audit.py` | Writes audit entries with actor, IP and request id |
+| `app/api/v1/auth.py` | login, logout, me |
+| `app/api/v1/audit_logs.py` | `GET /api/v1/audit-logs` (cursor paging, action filter) |
+| `app/cli.py` | `create-user`, `set-password`, `list-users` |
 | `app/api/v1/router.py` | Mounts all v1 routes |
 | `app/api/v1/health.py` | `GET /api/v1/health` |
 | `app/api/v1/system.py` | `GET /api/v1/system/overview` (schema revision, row counts) |
@@ -42,7 +48,13 @@ Decisions:
 |---|---|---|
 | GET | `/` | Service name, version and links |
 | GET | `/api/v1/health` | `{status, service, version, environment, database: {status, error}, time}` |
-| GET | `/api/v1/system/overview` | `{schema_revision, schema_head, schema_up_to_date, counts}`; 503 if the database is down. Public until Phase 3 |
+| GET | `/api/v1/system/overview` | `{schema_revision, schema_head, schema_up_to_date, counts}`; signed in |
+| POST | `/api/v1/auth/login` | `{email, password}` → sets session cookie, returns the user, roles and permissions |
+| POST | `/api/v1/auth/logout` | revokes the session, clears the cookie (204) |
+| GET | `/api/v1/auth/me` | current user, roles, permissions, session expiry |
+| GET | `/api/v1/audit-logs` | `?limit=&cursor=&action=`; needs `audit.read` |
+
+Security model: [security.md](security.md).
 | GET | `/api/docs` | Swagger UI |
 
 ## Frontend (`apps/web`)
@@ -64,6 +76,5 @@ See [database.md](database.md). Integrity rules live in PostgreSQL itself (check
 
 | Phase | Adds |
 |---|---|
-| 3 | authentication, password hashing, RBAC, protected routes |
 | 4 | dashboard layout, Arabic/RTL + English/LTR, dark/light themes |
 | 6+ | AI provider abstraction, agents, LangGraph workflows, approvals, global stop |

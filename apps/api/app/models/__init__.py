@@ -2,7 +2,7 @@
 
 from app.models.activity import AuditLog, Notification
 from app.models.base import Base
-from app.models.identity import Permission, Role, User, role_permissions, user_roles
+from app.models.identity import Permission, Role, User, UserSession, role_permissions, user_roles
 from app.models.organization import AGENT_STATUSES, Agent, Department
 
 __all__ = [
@@ -15,6 +15,7 @@ __all__ = [
     "Permission",
     "Role",
     "User",
+    "UserSession",
     "role_permissions",
     "user_roles",
 ]
