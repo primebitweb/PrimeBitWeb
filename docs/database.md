@@ -37,6 +37,8 @@ All tables use UUID primary keys (`gen_random_uuid()`), and `created_at` / `upda
 | `agents` | AI employee profiles | `key` unique slug; `department_id` **RESTRICT** (a department with employees cannot be deleted); `status` draft/active/paused/disabled; JSON `responsibilities`, `tools`, `permissions` must be arrays, `memory_config` an object; initials 1–3 chars |
 | `audit_logs` | Who did what, when | **append-only**: UPDATE / DELETE / TRUNCATE rejected by a trigger; only the automatic `SET NULL` of a deleted actor is allowed, `actor_label` keeps the name |
 | `clients` | Client companies (0004) | `name` not blank and unique (case-insensitive); `email` unique when present (case-insensitive, stored lower-case); `status` active/on_hold/former; `source` referral/website/social_media/freelance_platform/outreach/event/other; `preferred_language` ar/en; `phone` only in international E.164 form, e.g. `+201001234567` (0005); `owner_user_id` and `created_by_user_id` → users, SET NULL |
+| `leads` | Potential clients (0006) | `stage` new/contacted/qualified/proposal/won/lost (lost needs `lost_reason`); `estimated_value` ≥ 0 with `currency` EGP/USD/EUR/SAR/AED/KWD/QAR/GBP; `phone` E.164; `next_follow_up_at` + note; `converted_client_id` → clients SET NULL (a link needs `converted_at`); owner/creator → users SET NULL |
+| `lead_activities` | Calls, WhatsApp, emails, meetings, notes on a lead (0006) | `kind` checked; `body` not blank; `occurred_at`; cascade with the lead; creator → users SET NULL |
 | `notifications` | Per-user notifications | cascade on user delete; `severity` info/success/warning/error; partial index for unread |
 
 Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles`, `Department.agents`, `Agent.department`.
@@ -46,7 +48,7 @@ Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles
 | Source file | Content |
 |---|---|
 | `database/seeds/departments.json` | 7 departments (English + Arabic) |
-| `database/seeds/roles.json` | 14 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
+| `database/seeds/roles.json` | 16 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
 | `ai/employees/employees.json` | 5 AI employees and their departments |
 | `ai/prompts/*.md` | Role instructions; `_shared-rules.md` (honesty + CEO approval rules) is appended to every employee |
 
@@ -62,4 +64,4 @@ All five start with `status = draft`, no AI model, no tools and no permissions. 
 
 ## Not yet created (added by later phases through new migrations)
 
-leads, deals, proposals, projects, tasks, subtasks, workflows, workflow_runs, agent_runs, agent_memory, approvals, knowledge_base, documents, support_tickets, invoices, expenses, transactions, agent_metrics.
+deals, proposals, projects, tasks, subtasks, workflows, workflow_runs, agent_runs, agent_memory, approvals, knowledge_base, documents, support_tickets, invoices, expenses, transactions, agent_metrics.
