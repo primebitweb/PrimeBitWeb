@@ -13,6 +13,8 @@
     {"key": "clients.manage", "description": "Create, edit and delete clients"},
     {"key": "leads.read", "description": "View leads and the sales pipeline"},
     {"key": "leads.manage", "description": "Create, edit, convert and delete leads"},
+    {"key": "projects.read", "description": "View projects"},
+    {"key": "projects.manage", "description": "Create, edit and delete projects and milestones"},
     {"key": "audit.read", "description": "View the audit log"},
     {"key": "notifications.read", "description": "View own notifications"},
     {"key": "settings.manage", "description": "Change company and system settings"}
@@ -22,6 +24,6 @@
      "description": "Founder and CEO. Full access, final approver.", "permissions": "*"},
     {"key": "viewer", "name": "Viewer", "is_system": true,
      "description": "Read-only access to company data.",
-     "permissions": ["users.read", "departments.read", "agents.read", "clients.read", "leads.read", "notifications.read"]}
+     "permissions": ["users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "notifications.read"]}
   ]
 }

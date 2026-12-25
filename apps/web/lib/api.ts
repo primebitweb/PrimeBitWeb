@@ -54,6 +54,13 @@ export type DashboardSummary = {
     follow_ups_today: number;
     due: { id: string; name: string; stage: LeadStage; next_follow_up_at: string; next_follow_up_note: string | null }[];
   } | null;
+  projects: {
+    active: number;
+    by_status: Record<string, number>;
+    overdue: number;
+    due_this_week: number;
+    due_soon: ProjectItem[];
+  } | null;
   users: { total: number; active: number } | null;
   security: {
     period_days: number;
@@ -417,3 +424,81 @@ export const addLeadActivity = (id: string, body: { kind: ActivityKind; body: st
 export const deleteLeadActivity = (id: string, activityId: string) =>
   apiFetch<void>(`${leadPath(id)}/activities/${encodeURIComponent(activityId)}`, { method: "DELETE" });
 export const convertLead = (id: string, clientId?: string) => apiPost<LeadDetail>(`${leadPath(id)}/convert`, clientId ? { client_id: clientId } : {});
+
+// ---------- Projects (Phase 5.5) ----------
+
+export type ProjectStatus = "planning" | "in_progress" | "on_hold" | "review" | "completed" | "cancelled";
+export const PROJECT_STATUSES: ProjectStatus[] = ["planning", "in_progress", "on_hold", "review", "completed", "cancelled"];
+export type ProjectType = "website" | "online_store" | "redesign" | "landing_page" | "maintenance" | "custom_development" | "seo" | "other";
+export const PROJECT_TYPES: ProjectType[] = ["website", "online_store", "redesign", "landing_page", "maintenance", "custom_development", "seo", "other"];
+export type ProjectPriority = "low" | "normal" | "high" | "urgent";
+export const PROJECT_PRIORITIES: ProjectPriority[] = ["urgent", "high", "normal", "low"];
+
+export type Milestone = { id: string; title: string; due_date: string | null; done: boolean; done_at: string | null; position: number; overdue: boolean };
+
+export type ProjectItem = {
+  id: string;
+  code: string;
+  name: string;
+  client: { id: string; name: string } | null;
+  type: ProjectType;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  start_date: string | null;
+  due_date: string | null;
+  overdue: boolean;
+  budget: string | null;
+  currency: Currency;
+  manager: UserRef | null;
+  milestones_total: number;
+  milestones_done: number;
+  progress: number | null;
+  updated_at: string;
+};
+
+export type ProjectDetail = ProjectItem & {
+  description: string | null;
+  department: { key: string; name_en: string; name_ar: string } | null;
+  completed_at: string | null;
+  created_by: UserRef | null;
+  created_at: string;
+  milestones: Milestone[];
+};
+
+export type ProjectPage = { items: ProjectItem[]; total: number; limit: number; offset: number };
+export type ProjectSummary = { by_status: Record<string, number>; active: number; overdue: number; due_this_week: number; due_soon: ProjectItem[]; today: string };
+
+export type ProjectInput = Partial<{
+  name: string;
+  client_id: string | null;
+  type: ProjectType;
+  status: ProjectStatus;
+  priority: ProjectPriority;
+  description: string | null;
+  start_date: string | null;
+  due_date: string | null;
+  budget: string | null;
+  currency: Currency;
+  manager_user_id: string | null;
+  department_key: string | null;
+  milestones: string[];
+}>;
+
+export type ProjectQuery = { q?: string; status?: string; client_id?: string; manager?: string; type?: string; due?: string; sort?: "due" | "recent" | "name" | "priority"; limit?: number; offset?: number };
+
+const projectPath = (id: string) => `/projects/${encodeURIComponent(id)}`;
+export function listProjects(query: ProjectQuery = {}) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "") params.set(k, String(v));
+  const qs = params.toString();
+  return apiGet<ProjectPage>(`/projects${qs ? `?${qs}` : ""}`);
+}
+export const getProjectSummary = () => apiGet<ProjectSummary>("/projects/summary");
+export const getProject = (id: string) => apiGet<ProjectDetail>(projectPath(id));
+export const createProject = (body: ProjectInput) => apiPost<ProjectDetail>("/projects", body);
+export const updateProject = (id: string, body: ProjectInput) => apiFetch<ProjectDetail>(projectPath(id), { method: "PATCH", body: JSON.stringify(body) });
+export const deleteProject = (id: string) => apiFetch<void>(projectPath(id), { method: "DELETE" });
+export const addMilestone = (id: string, body: { title: string; due_date?: string | null }) => apiPost<ProjectDetail>(`${projectPath(id)}/milestones`, body);
+export const updateMilestone = (id: string, mid: string, body: { title?: string; due_date?: string | null; done?: boolean; move?: "up" | "down" }) =>
+  apiFetch<ProjectDetail>(`${projectPath(id)}/milestones/${encodeURIComponent(mid)}`, { method: "PATCH", body: JSON.stringify(body) });
+export const deleteMilestone = (id: string, mid: string) => apiFetch<ProjectDetail>(`${projectPath(id)}/milestones/${encodeURIComponent(mid)}`, { method: "DELETE" });

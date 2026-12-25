@@ -63,6 +63,21 @@ export function FollowUpChip({ iso, testId }: { iso: string | null; testId?: str
   );
 }
 
+/**
+ * Keep only a money amount while typing: digits and one decimal point, at most 2 decimals and
+ * 10 whole digits. Arabic-Indic digits (٠١٢…) become 0-9; commas, letters and spaces are dropped.
+ */
+export function cleanAmount(text: string): string {
+  const latin = text
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\u066B/g, ".");
+  const kept = latin.replace(/[^\d.]/g, "");
+  const [whole, ...rest] = kept.split(".");
+  const intPart = whole.replace(/^0+(?=\d)/, "").slice(0, 10);
+  return rest.length ? `${intPart || "0"}.${rest.join("").slice(0, 2)}` : intPart;
+}
+
 const TEXT_FIELDS = ["name", "contact_name", "email", "website", "country", "city", "service", "notes"] as const;
 
 /** Create (no `initial`) or edit a lead's details. Stage, follow-up and conversion are changed on the lead page. */
@@ -79,7 +94,7 @@ export function LeadForm({ initial, onSaved, onCancel }: { initial?: LeadDetail;
     service: initial?.service ?? "",
     notes: initial?.notes ?? "",
     source: (initial?.source ?? "other") as ClientSource,
-    estimated_value: initial?.estimated_value ?? "",
+    estimated_value: (initial?.estimated_value ?? "").replace(/\.00$/, ""),
     currency: (initial?.currency ?? "EGP") as Currency,
     owner_user_id: initial?.owner?.id ?? "",
     next_follow_up_at: "",
@@ -173,10 +188,15 @@ export function LeadForm({ initial, onSaved, onCancel }: { initial?: LeadDetail;
               dir="ltr"
               placeholder="0"
               value={form.estimated_value}
-              onChange={set("estimated_value")}
-              className={`${inputClass} min-w-0 flex-1${!valueOk ? " !border-danger" : ""}${invalid("estimated_value")}`}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, estimated_value: cleanAmount(e.target.value) }));
+                setError(null);
+              }}
+              onBlur={() => setForm((f) => ({ ...f, estimated_value: f.estimated_value.replace(/\.$/, "") }))}
+              autoComplete="off"
+              className={`${inputClass} min-w-0 flex-1 tabular-nums${!valueOk ? " !border-danger" : ""}${invalid("estimated_value")}`}
             />
-            <select name="currency" aria-label={t("ldCurrency")} value={form.currency} onChange={set("currency")} className={`${inputClass} w-24 shrink-0 border-s-0`}>
+            <select name="currency" aria-label={t("ldCurrency")} value={form.currency} onChange={set("currency")} className={`${inputClass} !w-[5.5rem] shrink-0 border-s-0 px-2`}>
               {CURRENCIES.map((c) => (
                 <option key={c} value={c}>
                   {c}

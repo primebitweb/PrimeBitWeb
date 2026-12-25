@@ -330,6 +330,13 @@ def update_client(client_id: str, body: ClientUpdate, request: Request, auth: Au
 @router.delete("/{client_id}", status_code=204, summary="Delete a client")
 def delete_client(client_id: str, request: Request, auth: AuthContext = Depends(MANAGE), db: Session = Depends(get_db)) -> Response:
     c = get_or_404(db, client_id)
+    from app.models import Project  # local import: projects build on clients
+
+    n = db.scalar(select(func.count()).select_from(Project).where(Project.client_id == c.id)) or 0
+    if n:
+        exc = problem(409, "client_has_projects", "This client has projects. Set its status to “former” instead of deleting it.")
+        exc.detail["projects"] = n
+        raise exc
     audit.record(db, "client.deleted", request=request, user=auth.user, entity_type="client", entity_id=c.id, details=snapshot(c))
     db.flush()
     db.delete(c)

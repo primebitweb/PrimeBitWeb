@@ -29,12 +29,15 @@ Same rules as primebitweb.github.io (identity book v2.0):
 | `app/(app)/clients/[id]` | Client page: contact (mail/phone/website links), status buttons, details, notes, history; edit and delete dialogs |
 | `app/(app)/leads` | Leads: pipeline board (a column per open stage with count and value, won/lost totals) or list (search, stage, follow-up, source filters, sort, paging); new-lead dialog |
 | `app/(app)/leads/[id]` | Lead page: stage buttons, "Won — make client" (offers linking when the client already exists), mark lost (reason required) / reopen, next follow-up (quick picks), contact, details, activity log (add/remove), history |
+| `app/(app)/projects` | Projects list (active by default; search by name, client or PRJ number; status, deadline, type, internal filters; sort; paging); new-project dialog |
+| `app/(app)/projects/[id]` | Project page: status buttons (completing with open milestones asks first), details, milestones (tick instantly, add with due date, move up/down, remove) with progress bar, description, history |
 | `app/(app)/activity`, `profile`, `settings`, `status` | Activity log, Profile, Settings, System status |
 | `components/shell/app-shell.tsx` | `AppShell`, `Guard` (per-page sign-in check), language and theme toggles |
 | `components/ui.tsx` | Card, PageHeader, Badge, Button, Skeleton, ErrorBox, Dialog, ConfirmDialog, error-text helpers |
 | `components/departments/` | department form (create/edit) and detail |
 | `components/agents/` | AI employee forms (profile, instructions) and detail |
 | `components/clients/` | client form (create/edit) and detail |
+| `components/projects/` | project form (client search that works with any number of clients, budget numbers only), progress bar, due date, project detail |
 | `components/leads/` | lead form, follow-up chip, date helpers and lead detail |
 | `lib/i18n.ts` | all strings in Arabic and English (TypeScript checks both have every key), date/number formatting |
 | `lib/prefs.tsx` | language + theme (localStorage, applied before paint) |

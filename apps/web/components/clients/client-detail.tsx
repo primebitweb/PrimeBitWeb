@@ -7,9 +7,10 @@ import { ClientForm, clientStatusTone } from "@/components/clients/client-form";
 import { IconChevron } from "@/components/icons";
 import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorBox, PageHeader, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
-import { type AuditEntry, CLIENT_STATUSES, type ClientDetail as Client, type ClientStatus, deleteClient, getAuditPage, getClient, updateClient } from "@/lib/api";
+import { type AuditEntry, CLIENT_STATUSES, type ClientDetail as Client, type ClientStatus, deleteClient, getAuditPage, getClient, listProjects, type ProjectItem, updateClient } from "@/lib/api";
 import { formatDateTime } from "@/lib/i18n";
 import { formatPhone, whatsappLink } from "@/lib/phone";
+import { ProgressBar, ProjectForm, projectStatusTone } from "@/components/projects/project-form";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
 
@@ -66,6 +67,67 @@ function History({ client, version }: { client: Client; version: number }) {
           {all ? t("showLess") : t("showMore")}
         </button>
       )}
+    </Card>
+  );
+}
+
+function ClientProjects({ client }: { client: Client }) {
+  const { t, td } = usePrefs();
+  const session = useSession();
+  const router = useRouter();
+  const [items, setItems] = useState<ProjectItem[] | null>(null);
+  const [creating, setCreating] = useState(false);
+  useEffect(() => {
+    if (!session.can("projects.read")) return;
+    listProjects({ client_id: client.id, sort: "due", limit: 50 })
+      .then((p) => setItems(p.items))
+      .catch(() => setItems([]));
+  }, [client.id, session]);
+  if (!session.can("projects.read")) return null;
+  return (
+    <Card
+      title={t("pjClientProjects")}
+      id="client-projects-title"
+      action={
+        session.can("projects.manage") && (
+          <Button onClick={() => setCreating(true)} data-testid="client-new-project">
+            + {t("pjNew")}
+          </Button>
+        )
+      }
+    >
+      {items === null && <Skeleton className="h-12 w-full" />}
+      {items?.length === 0 && <p className="text-sm text-muted">{t("pjClientNoProjects")}</p>}
+      {items && items.length > 0 && (
+        <ul className="divide-y divide-border text-sm" data-testid="client-projects">
+          {items.map((p) => (
+            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+              <span className="min-w-0">
+                <Link href={`/projects/${p.id}`} dir="auto" className="font-semibold hover:text-primary hover:underline">
+                  {p.name}
+                </Link>
+                <span className="ms-2 text-xs text-muted">
+                  <bdi className="font-mono">{p.code}</bdi>
+                </span>
+              </span>
+              <span className="flex items-center gap-3">
+                <Badge tone={projectStatusTone(p.status)}>{td(`pstatus_${p.status}`, p.status)}</Badge>
+                <ProgressBar value={p.progress} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Dialog title={t("pjNew")} open={creating} onClose={() => setCreating(false)} testId="project-dialog" wide>
+        <ProjectForm
+          presetClient={{ id: client.id, name: client.name }}
+          onCancel={() => setCreating(false)}
+          onSaved={(p) => {
+            setCreating(false);
+            router.push(`/projects/${p.id}`);
+          }}
+        />
+      </Dialog>
     </Card>
   );
 }
@@ -274,6 +336,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
             )}
           </Card>
 
+          <ClientProjects client={c} />
           <p className="border border-dashed border-border p-3 text-sm text-muted">{t("clComingLinks")}</p>
         </div>
       </div>

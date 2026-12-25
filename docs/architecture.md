@@ -48,6 +48,8 @@ Decisions:
 - **Phone numbers** (`app/core/phone.py`): validated with Google's libphonenumber rules for the chosen country (length and prefix), stored as E.164 (`+201001234567`). The API accepts `+…`/`00…` numbers, or a national number with `phone_country` (e.g. `EG`). The browser uses the same rules (`libphonenumber-js/max`) for instant feedback; the API decides.
 - **Leads never contact anyone.** The activity log is what a person records after doing it. Sending emails or messages by AI employees comes in later phases, behind CEO approval.
 - **"Today" is the company's day** (`COMPANY_TIMEZONE`, default Africa/Cairo; `tzdata` ships the time-zone data Windows lacks).
+- **Project progress is measured, not typed**: the share of milestones marked done (no milestones → no progress shown). Project numbers (`PRJ-0001`) come from a database sequence and are never reused.
+- **Clients with projects cannot be deleted** (database RESTRICT + 409 `client_has_projects`); their status is set to "former" instead.
 - **No fake activity.** An AI employee can be `draft`, `paused` or `disabled`; `active` returns 409 `model_not_configured` until a model is connected in Phase 6. There are no tools yet, so `tools` only accepts `[]`.
 
 ### API (implemented)
@@ -88,6 +90,14 @@ Decisions:
 | DELETE | `/api/v1/leads/{id}` | with its activities; `leads.manage` |
 | GET / POST | `/api/v1/leads/{id}/activities` | log of calls, WhatsApp, emails, meetings, notes (newest first); a new entry cannot be dated in the future; read: `leads.read`, add: `leads.manage` |
 | DELETE | `/api/v1/leads/{id}/activities/{activity_id}` | remove an entry recorded by mistake; `leads.manage` |
+| GET | `/api/v1/projects` | `?q=<name, client name or PRJ-0001>&status=<one, several, or active>&client_id=<id or none>&manager=&type=&due=overdue|week&sort=due|priority|recent|name&limit=1..200&offset=`; `projects.read` |
+| GET | `/api/v1/projects/summary` | count per status, active, overdue, due in 7 days, next 5 deadlines (company time zone); `projects.read` |
+| GET | `/api/v1/projects/{id}` | project with milestones, progress, client, manager, department; `projects.read` |
+| POST | `/api/v1/projects` | `{name, client_id?, type?, status?, priority?, description?, start_date?, due_date?, budget?, currency?, manager_user_id?, department_key?, milestones?: [titles]}`; `projects.manage` |
+| PATCH | `/api/v1/projects/{id}` | any field; completed sets `completed_at`; `projects.manage` |
+| DELETE | `/api/v1/projects/{id}` | only planning or cancelled (else 409 `project_in_use`); `projects.manage` |
+| POST | `/api/v1/projects/{id}/milestones` | `{title, due_date?}` added at the end (max 50); `projects.manage` |
+| PATCH / DELETE | `/api/v1/projects/{id}/milestones/{milestone_id}` | `{title?, due_date?, done?, move?: up|down}` / remove (positions closed up); `projects.manage` |
 | POST | `/api/v1/leads/{id}/convert` | `{client_id?}`: create a client from the lead (409 `name_taken` / `email_taken` with the existing client so the UI can offer linking) or link an existing one; stage becomes won; `leads.manage` + `clients.manage` |
 | GET | `/api/v1/dashboard/summary` | departments, AI employees, users, unread notifications, security (7 days), recent activity — each only with the matching read permission |
 

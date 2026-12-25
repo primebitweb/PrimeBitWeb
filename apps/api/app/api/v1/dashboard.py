@@ -1,13 +1,13 @@
 """Executive dashboard summary built only from real database data.
 
 Each block is included only if the signed-in user has the matching read permission;
-otherwise it is null (the UI hides it). Modules that do not exist yet (projects, tasks,
-finance) are not reported here at all.
+otherwise it is null (the UI hides it). Modules that do not exist yet (tasks, finance) are not reported here at all.
 """
 
 from datetime import datetime, timedelta
 from typing import Any
 
+from fastapi.encoders import jsonable_encoder
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import func, select
@@ -59,6 +59,14 @@ class LeadsBlock(BaseModel):
     due: list[dict]
 
 
+class ProjectsBlock(BaseModel):
+    active: int
+    by_status: dict[str, int]
+    overdue: int
+    due_this_week: int
+    due_soon: list[dict]
+
+
 class UsersBlock(BaseModel):
     total: int
     active: int
@@ -89,6 +97,7 @@ class DashboardSummary(BaseModel):
     agents: AgentsBlock | None
     clients: ClientsBlock | None
     leads: LeadsBlock | None
+    projects: ProjectsBlock | None
     users: UsersBlock | None
     security: SecurityBlock | None
     recent_activity: list[ActivityItem] | None
@@ -142,6 +151,14 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
         leads = LeadsBlock(open=p["open"], open_value=p["open_value"], follow_ups_overdue=p["follow_ups_overdue"],
                            follow_ups_today=p["follow_ups_today"], due=p["due"])
 
+    projects = None
+    if auth.can("projects.read"):
+        from app.api.v1.projects import summary_data
+
+        ps = summary_data(db)
+        projects = ProjectsBlock(active=ps["active"], by_status=ps["by_status"], overdue=ps["overdue"],
+                                 due_this_week=ps["due_this_week"], due_soon=[jsonable_encoder(x) for x in ps["due_soon"]])
+
     users = None
     if auth.can("users.read"):
         total, active = db.execute(select(func.count(), func.count().filter(User.is_active))).one()
@@ -177,6 +194,7 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
         agents=agents,
         clients=clients,
         leads=leads,
+        projects=projects,
         users=users,
         security=security,
         recent_activity=activity,
