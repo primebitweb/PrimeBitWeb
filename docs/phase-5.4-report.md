@@ -52,3 +52,10 @@ Interface:
 - No reminders by email or notification yet: overdue and today's follow-ups show on the dashboard and in the list filters. Notifications come with the notifications work in a later phase.
 - Exchange rates are not converted: pipeline value is shown per currency.
 - This branch contains the phone work of PR #8; merging #8 first keeps the history tidy, merging this one alone includes it.
+
+## Follow-up (2026-12-25) — estimated value field
+
+Reported after testing on the CEO's PC: the currency list took the whole width and the amount box was a tiny square.
+- Cause: the shared input style sets full width, which overrode the currency list's width. The currency list is now fixed at 88 px and the amount box takes the rest (measured in the browser: 215 px on desktop, 220 px on a 390 px phone; a 9-character amount is fully visible).
+- The amount box now accepts numbers only, as requested: letters, spaces and commas are dropped while typing or pasting, Arabic-Indic digits (١٢٣) become 0-9, one decimal point with at most 2 decimals, at most 10 whole digits, leading zeros removed, a trailing point removed when leaving the field. The API still validates the value.
+- Tested in the browser (typing letters, "12,500", "45000.759", "١٢٥٠٠٠٫٥", "1.2.3", "00042", 14 digits, "7.", pasted "EGP 9,999.99", save → "15,000.50 USD") and the full leads browser test again (all steps pass, no console errors).
