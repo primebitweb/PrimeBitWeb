@@ -304,5 +304,13 @@ CREATE TRIGGER trg_clients_updated_at BEFORE UPDATE ON clients FOR EACH ROW EXEC
 
 UPDATE alembic_version SET version_num='0004' WHERE alembic_version.version_num = '0003';
 
+-- Running upgrade 0004 -> 0005
+
+ALTER TABLE clients ALTER COLUMN phone TYPE VARCHAR(16);
+
+ALTER TABLE clients ADD CONSTRAINT ck_clients_phone_e164 CHECK (phone ~ '^\+[1-9][0-9]{6,14}$');
+
+UPDATE alembic_version SET version_num='0005' WHERE alembic_version.version_num = '0004';
+
 COMMIT;
 
