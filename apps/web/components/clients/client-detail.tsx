@@ -9,6 +9,7 @@ import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorBox, PageHeader, Skele
 import { useApi } from "@/hooks/use-api";
 import { type AuditEntry, CLIENT_STATUSES, type ClientDetail as Client, type ClientStatus, deleteClient, getAuditPage, getClient, updateClient } from "@/lib/api";
 import { formatDateTime } from "@/lib/i18n";
+import { formatPhone, whatsappLink } from "@/lib/phone";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
 
@@ -199,9 +200,14 @@ export function ClientDetail({ clientId }: { clientId: string }) {
               </Row>
               <Row label={t("clPhone")} testId="client-phone">
                 {c.phone ? (
-                  <a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} dir="ltr" className="text-primary hover:underline">
-                    {c.phone}
-                  </a>
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <a href={`tel:${c.phone}`} dir="ltr" className="text-primary hover:underline">
+                      {formatPhone(c.phone)}
+                    </a>
+                    <a href={whatsappLink(c.phone)} target="_blank" rel="noopener noreferrer" className="text-xs font-semibold text-accent hover:underline" data-testid="client-whatsapp">
+                      {t("clWhatsapp")} ↗
+                    </a>
+                  </span>
                 ) : (
                   dash
                 )}

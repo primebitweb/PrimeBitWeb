@@ -291,6 +291,7 @@ export type ClientInput = Partial<{
   contact_name: string | null;
   email: string | null;
   phone: string | null;
+  phone_country: string;
   website: string | null;
   country: string | null;
   city: string | null;

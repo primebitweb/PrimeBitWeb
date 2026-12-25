@@ -59,3 +59,14 @@ Fixes to shared parts found while testing this module:
 - Country is free text (no fixed list yet).
 - A client can be deleted at any time for now; when projects and invoices exist (5.5, 10), deleting a client that has them will be blocked and "Former" status should be used instead.
 - Importing clients from a spreadsheet is not part of this module.
+
+## Follow-up (2026-12-25) — phone numbers by country
+
+Requested after testing: the phone field accepted any digits. Now:
+- The form has a country list (Arabic or English names, Egypt and Arab countries first) and a number box. The number is checked live against the chosen country's rules (length and starting digits); an invalid number shows the reason and an example, and Save stays disabled. Pasting a full `+966…` number switches the country.
+- The API checks again with the same rules (Python `phonenumbers` 9.0.46; browser `libphonenumber-js` 1.13.19, both Google libphonenumber data) and stores the number in one international format (`+201001234567`). The database only accepts that format.
+- Migration `0005` converts existing numbers (numbers without a country code are read as Egyptian). A number that is not valid is removed from the phone field and kept at the end of the client's notes so nothing is lost.
+- Search finds numbers however they are typed (`0100 123`, `+20 100`, `0020…`).
+- The client page shows `+20 100 123 4567` (the usual Egyptian grouping) with a WhatsApp link.
+
+Tests: 157 backend tests (16 new: valid and invalid numbers for Egypt, Saudi Arabia, UAE, USA, landlines, national numbers with country, update, search); migration tested on a copy of real data (valid, national and invalid numbers), the constraint, downgrade and upgrade; browser test (letters, too short, wrong country, pasted +966, display, WhatsApp link, edit form, search) run in Arabic/English, mobile and as viewer; the direction of numbers inside Arabic text was measured in the browser.

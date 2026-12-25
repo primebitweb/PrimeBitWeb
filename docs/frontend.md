@@ -47,6 +47,8 @@ Same rules as primebitweb.github.io (identity book v2.0):
 
 Mixed-direction text (emails, phone numbers, dates inside Arabic lines) is isolated with `<bdi>` so its order is not scrambled.
 
+Phone fields (`components/phone-input.tsx`, `lib/phone.ts`): a country list (names in the UI language, Arab countries first) and a number box checked live against that country's rules; pasting `+966…` switches the country; Save stays disabled while the number is invalid. Numbers are shown as `+20 100 123 4567` with a WhatsApp link.
+
 Dialogs focus their first field only when they open; a re-render of the page behind them never moves the cursor.
 
 ## Theme

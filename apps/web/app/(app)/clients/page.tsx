@@ -9,6 +9,7 @@ import { Badge, Button, Card, Dialog, ErrorBox, PageHeader, Skeleton, useErrorMe
 import { useApi } from "@/hooks/use-api";
 import { CLIENT_SOURCES, CLIENT_STATUSES, type ClientPage, type ClientQuery, listClients, listUsers, type UserItem } from "@/lib/api";
 import { formatNumber } from "@/lib/i18n";
+import { formatPhone } from "@/lib/phone";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
 
@@ -143,7 +144,7 @@ function ClientsPage() {
                         <td className="px-4 py-3">
                           {c.contact_name && <p dir="auto">{c.contact_name}</p>}
                           <p className="text-xs text-muted">
-                            {c.email || c.phone ? <bdi dir="ltr">{[c.email, c.phone].filter(Boolean).join(" · ")}</bdi> : "—"}
+                            {c.email || c.phone ? <bdi dir="ltr">{[c.email, c.phone && formatPhone(c.phone)].filter(Boolean).join(" · ")}</bdi> : "—"}
                           </p>
                         </td>
                         <td className="px-4 py-3" dir="auto">
