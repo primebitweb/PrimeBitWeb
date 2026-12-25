@@ -36,6 +36,7 @@ All tables use UUID primary keys (`gen_random_uuid()`), and `created_at` / `upda
 | `departments` | Company departments | `key` unique slug (cannot change); English + Arabic names, each unique (English case-insensitive) (0003); `sort_order ≥ 0`; optional `manager_user_id` → users and `head_agent_id` → agents, both SET NULL (0003) |
 | `agents` | AI employee profiles | `key` unique slug; `department_id` **RESTRICT** (a department with employees cannot be deleted); `status` draft/active/paused/disabled; JSON `responsibilities`, `tools`, `permissions` must be arrays, `memory_config` an object; initials 1–3 chars |
 | `audit_logs` | Who did what, when | **append-only**: UPDATE / DELETE / TRUNCATE rejected by a trigger; only the automatic `SET NULL` of a deleted actor is allowed, `actor_label` keeps the name |
+| `clients` | Client companies (0004) | `name` not blank and unique (case-insensitive); `email` unique when present (case-insensitive, stored lower-case); `status` active/on_hold/former; `source` referral/website/social_media/freelance_platform/outreach/event/other; `preferred_language` ar/en; `owner_user_id` and `created_by_user_id` → users, SET NULL |
 | `notifications` | Per-user notifications | cascade on user delete; `severity` info/success/warning/error; partial index for unread |
 
 Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles`, `Department.agents`, `Agent.department`.
@@ -45,7 +46,7 @@ Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles
 | Source file | Content |
 |---|---|
 | `database/seeds/departments.json` | 7 departments (English + Arabic) |
-| `database/seeds/roles.json` | 12 permissions; roles `ceo` (all) and `viewer` (read-only) |
+| `database/seeds/roles.json` | 14 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
 | `ai/employees/employees.json` | 5 AI employees and their departments |
 | `ai/prompts/*.md` | Role instructions; `_shared-rules.md` (honesty + CEO approval rules) is appended to every employee |
 
@@ -57,8 +58,8 @@ Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles
 | Karim — Project Manager | Operations & Project Management |
 | Youssef — WordPress Developer | Development & Engineering |
 
-All five start with `status = draft`, no AI model, no tools and no permissions. These are set in Phase 6/7 once a real provider and real tools are verified. Names are defaults and can be changed in Phase 5.
+All five start with `status = draft`, no AI model, no tools and no permissions. Profiles, instructions and permissions are edited on the AI employees page (5.2); a model and tools come in Phase 6/7.
 
 ## Not yet created (added by later phases through new migrations)
 
-clients, leads, deals, proposals, projects, tasks, subtasks, workflows, workflow_runs, agent_runs, agent_memory, approvals, knowledge_base, documents, support_tickets, invoices, expenses, transactions, agent_metrics.
+leads, deals, proposals, projects, tasks, subtasks, workflows, workflow_runs, agent_runs, agent_memory, approvals, knowledge_base, documents, support_tickets, invoices, expenses, transactions, agent_metrics.

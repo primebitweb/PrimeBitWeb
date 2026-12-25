@@ -46,6 +46,7 @@ export type DashboardSummary = {
       model_configured: boolean;
     }[];
   } | null;
+  clients: { total: number; by_status: Record<string, number>; new_last_30_days: number } | null;
   users: { total: number; active: number } | null;
   security: {
     period_days: number;
@@ -250,3 +251,68 @@ export const createAgent = (body: AgentInput) => apiPost<AgentDetail>("/agents",
 export const updateAgent = (key: string, body: AgentInput) =>
   apiFetch<AgentDetail>(agentPath(key), { method: "PATCH", body: JSON.stringify(body) });
 export const deleteAgent = (key: string) => apiFetch<void>(agentPath(key), { method: "DELETE" });
+
+// ---------- Clients (Phase 5.3) ----------
+
+export type ClientStatus = "active" | "on_hold" | "former";
+export type ClientSource = "referral" | "website" | "social_media" | "freelance_platform" | "outreach" | "event" | "other";
+export const CLIENT_STATUSES: ClientStatus[] = ["active", "on_hold", "former"];
+export const CLIENT_SOURCES: ClientSource[] = ["referral", "website", "social_media", "freelance_platform", "outreach", "event", "other"];
+
+type UserRef = { id: string; full_name: string; email: string };
+
+export type ClientItem = {
+  id: string;
+  name: string;
+  contact_name: string | null;
+  email: string | null;
+  phone: string | null;
+  country: string | null;
+  city: string | null;
+  source: ClientSource;
+  status: ClientStatus;
+  owner: UserRef | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ClientDetail = ClientItem & {
+  website: string | null;
+  industry: string | null;
+  preferred_language: "ar" | "en";
+  notes: string | null;
+  created_by: UserRef | null;
+};
+
+export type ClientPage = { items: ClientItem[]; total: number; limit: number; offset: number };
+
+export type ClientInput = Partial<{
+  name: string;
+  contact_name: string | null;
+  email: string | null;
+  phone: string | null;
+  website: string | null;
+  country: string | null;
+  city: string | null;
+  industry: string | null;
+  source: ClientSource;
+  status: ClientStatus;
+  preferred_language: "ar" | "en";
+  notes: string | null;
+  owner_user_id: string | null;
+}>;
+
+export type ClientQuery = { q?: string; status?: string; source?: string; owner?: string; sort?: "name" | "recent"; limit?: number; offset?: number };
+
+const clientPath = (id: string) => `/clients/${encodeURIComponent(id)}`;
+export function listClients(query: ClientQuery = {}) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "") params.set(k, String(v));
+  const qs = params.toString();
+  return apiGet<ClientPage>(`/clients${qs ? `?${qs}` : ""}`);
+}
+export const getClient = (id: string) => apiGet<ClientDetail>(clientPath(id));
+export const createClient = (body: ClientInput) => apiPost<ClientDetail>("/clients", body);
+export const updateClient = (id: string, body: ClientInput) =>
+  apiFetch<ClientDetail>(clientPath(id), { method: "PATCH", body: JSON.stringify(body) });
+export const deleteClient = (id: string) => apiFetch<void>(clientPath(id), { method: "DELETE" });

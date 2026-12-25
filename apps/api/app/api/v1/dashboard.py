@@ -2,7 +2,7 @@
 
 Each block is included only if the signed-in user has the matching read permission;
 otherwise it is null (the UI hides it). Modules that do not exist yet (projects, tasks,
-clients, sales, finance) are not reported here at all.
+sales, finance) are not reported here at all.
 """
 
 from datetime import datetime, timedelta
@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.deps import AuthContext, get_auth, get_db, utcnow
-from app.models import Agent, AuditLog, Department, Notification, User, UserSession
+from app.models import Agent, AuditLog, Client, Department, Notification, User, UserSession
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -45,6 +45,12 @@ class AgentsBlock(BaseModel):
     items: list[AgentItem]
 
 
+class ClientsBlock(BaseModel):
+    total: int
+    by_status: dict[str, int]
+    new_last_30_days: int
+
+
 class UsersBlock(BaseModel):
     total: int
     active: int
@@ -73,6 +79,7 @@ class DashboardSummary(BaseModel):
     unread_notifications: int
     departments: list[DepartmentItem] | None
     agents: AgentsBlock | None
+    clients: ClientsBlock | None
     users: UsersBlock | None
     security: SecurityBlock | None
     recent_activity: list[ActivityItem] | None
@@ -109,6 +116,15 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
             )
         agents = AgentsBlock(total=len(items), by_status=by_status, items=items)
 
+    clients = None
+    if auth.can("clients.read"):
+        by = dict(db.execute(select(Client.status, func.count()).group_by(Client.status)).all())
+        clients = ClientsBlock(
+            total=sum(by.values()),
+            by_status=by,
+            new_last_30_days=db.scalar(select(func.count()).select_from(Client).where(Client.created_at >= now - timedelta(days=30))) or 0,
+        )
+
     users = None
     if auth.can("users.read"):
         total, active = db.execute(select(func.count(), func.count().filter(User.is_active))).one()
@@ -142,6 +158,7 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
         unread_notifications=unread,
         departments=departments,
         agents=agents,
+        clients=clients,
         users=users,
         security=security,
         recent_activity=activity,

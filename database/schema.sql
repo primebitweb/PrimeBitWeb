@@ -263,5 +263,46 @@ ALTER TABLE departments ADD CONSTRAINT fk_departments_manager_user_id_users FORE
 
 UPDATE alembic_version SET version_num='0003' WHERE alembic_version.version_num = '0002';
 
+-- Running upgrade 0003 -> 0004
+
+CREATE TABLE clients (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(200) NOT NULL, 
+    contact_name VARCHAR(120), 
+    email VARCHAR(254), 
+    phone VARCHAR(30), 
+    website VARCHAR(255), 
+    country VARCHAR(80), 
+    city VARCHAR(80), 
+    industry VARCHAR(100), 
+    source VARCHAR(30) DEFAULT 'other' NOT NULL, 
+    status VARCHAR(20) DEFAULT 'active' NOT NULL, 
+    preferred_language VARCHAR(2) DEFAULT 'ar' NOT NULL, 
+    notes TEXT, 
+    owner_user_id UUID, 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_clients PRIMARY KEY (id), 
+    CONSTRAINT ck_clients_language_valid CHECK (preferred_language IN ('ar', 'en')), 
+    CONSTRAINT ck_clients_source_valid CHECK (source IN ('referral', 'website', 'social_media', 'freelance_platform', 'outreach', 'event', 'other')), 
+    CONSTRAINT ck_clients_status_valid CHECK (status IN ('active', 'on_hold', 'former')), 
+    CONSTRAINT ck_clients_name_not_blank CHECK (length(trim(name)) > 0), 
+    CONSTRAINT fk_clients_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_clients_owner_user_id_users FOREIGN KEY(owner_user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_clients_owner_user_id ON clients (owner_user_id);
+
+CREATE INDEX ix_clients_status ON clients (status);
+
+CREATE UNIQUE INDEX uq_clients_email_lower ON clients (lower(email)) WHERE email IS NOT NULL;
+
+CREATE UNIQUE INDEX uq_clients_name_lower ON clients (lower(name));
+
+CREATE TRIGGER trg_clients_updated_at BEFORE UPDATE ON clients FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0004' WHERE alembic_version.version_num = '0003';
+
 COMMIT;
 

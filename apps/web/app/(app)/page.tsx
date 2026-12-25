@@ -2,7 +2,7 @@
 
 import { Guard } from "@/components/shell/app-shell";
 import Link from "next/link";
-import { IconAlert, IconBell, IconBot, IconBuilding, IconShield, IconUsers } from "@/components/icons";
+import { IconAlert, IconBell, IconBot, IconBriefcase, IconBuilding, IconShield, IconUsers } from "@/components/icons";
 import { Badge, Card, ErrorBox, PageHeader, Skeleton, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
 import { getDashboard, type DashboardSummary } from "@/lib/api";
@@ -43,9 +43,12 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
         {d.agents && (
           <Kpi testId="kpi-agents" icon={IconBot} label={t("kpiAgents")} value={n(d.agents.total)} sub={Object.entries(d.agents.by_status).map(([s, c]) => `${n(c)} ${td(`status_${s}`, s)}`).join(" · ")} />
+        )}
+        {d.clients && (
+          <Kpi testId="kpi-clients" tone="accent" icon={IconBriefcase} label={t("kpiClients")} value={n(d.clients.by_status.active ?? 0)} sub={`${t("ofTotal", { n: n(d.clients.total) })} · ${t("clNew30", { n: n(d.clients.new_last_30_days) })}`} />
         )}
         {d.departments && <Kpi testId="kpi-departments" icon={IconBuilding} label={t("kpiDepartments")} value={n(d.departments.filter((x) => x.is_active).length)} />}
         {d.users && <Kpi testId="kpi-users" icon={IconUsers} tone="accent" label={t("kpiUsers")} value={n(d.users.active)} sub={t("ofTotal", { n: n(d.users.total) })} />}
@@ -166,7 +169,7 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
                     {typeof e.details.reason === "string" && <span className="text-muted">· {td(`reason_${e.details.reason}`, e.details.reason)}</span>}
                   </span>
                   <span className="text-muted">
-                    {e.actor_type === "system" && !e.actor_label ? t("actorSystem") : e.actor_label} · {formatRelative(lang, e.occurred_at)}
+                    <bdi>{e.actor_type === "system" && !e.actor_label ? t("actorSystem") : e.actor_label}</bdi> · {formatRelative(lang, e.occurred_at)}
                   </span>
                 </li>
               ))}
@@ -181,7 +184,6 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
           {(
             [
               ["modProjects", 5],
-              ["modClients", 5],
               ["modApprovals", 5],
               ["modAI", "6–7"],
               ["modSales", "5, 9"],
@@ -227,7 +229,7 @@ function DashboardPage() {
       />
       {state.kind === "loading" && (
         <div className="grid gap-4" aria-busy="true" data-testid="dashboard-loading">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-28 w-full" />
             ))}

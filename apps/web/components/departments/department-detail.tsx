@@ -36,7 +36,7 @@ function History({ dept, version }: { dept: Dept; version: number }) {
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-semibold">{td(`act_${e.action}`, e.action)}</span>
                   <span className="text-xs text-muted">
-                    {e.actor_label} · {formatDateTime(lang, e.occurred_at)}
+                    <bdi>{e.actor_label}</bdi> · <bdi>{formatDateTime(lang, e.occurred_at)}</bdi>
                   </span>
                 </div>
                 {Object.keys(changes).length > 0 && (
