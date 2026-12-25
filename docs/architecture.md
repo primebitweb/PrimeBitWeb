@@ -50,6 +50,7 @@ Decisions:
 - **"Today" is the company's day** (`COMPANY_TIMEZONE`, default Africa/Cairo; `tzdata` ships the time-zone data Windows lacks).
 - **Project progress is measured, not typed**: the share of milestones marked done (no milestones → no progress shown). Project numbers (`PRJ-0001`) come from a database sequence and are never reused.
 - **Clients with projects cannot be deleted** (database RESTRICT + 409 `client_has_projects`); their status is set to "former" instead.
+- **Tasks have one level of subtasks.** A subtask always lives in its parent's project; tasks of a deleted project are deleted with it. Assignees are people for now; AI employees get tasks once they can work (Phase 7+). Changing a task needs `tasks.manage` (no "own task only" rule yet).
 - **No fake activity.** An AI employee can be `draft`, `paused` or `disabled`; `active` returns 409 `model_not_configured` until a model is connected in Phase 6. There are no tools yet, so `tools` only accepts `[]`.
 
 ### API (implemented)
@@ -98,6 +99,12 @@ Decisions:
 | DELETE | `/api/v1/projects/{id}` | only planning or cancelled (else 409 `project_in_use`); `projects.manage` |
 | POST | `/api/v1/projects/{id}/milestones` | `{title, due_date?}` added at the end (max 50); `projects.manage` |
 | PATCH / DELETE | `/api/v1/projects/{id}/milestones/{milestone_id}` | `{title?, due_date?, done?, move?: up|down}` / remove (positions closed up); `projects.manage` |
+| GET | `/api/v1/tasks` | top-level tasks (`include_subtasks=true` for all); `?q=<title or TSK-0001>&status=<one, several, or open>&project_id=<id or none>&assignee=<id, me or none>&priority=&due=overdue|today|week&sort=due|priority|recent|title&limit=1..200&offset=`; `tasks.read` |
+| GET | `/api/v1/tasks/summary` | per status, open, overdue, due today, next 5; `?mine=true` for tasks assigned to the caller; `tasks.read` |
+| GET | `/api/v1/tasks/{id}` | task with project, parent, assignee and subtasks; `tasks.read` |
+| POST | `/api/v1/tasks` | `{title, description?, project_id?, parent_task_id?, assignee_user_id?, status?, priority?, due_date?}`; a subtask takes its parent's project; `tasks.manage` |
+| PATCH | `/api/v1/tasks/{id}` | any field; moving a task to another project moves its subtasks; a subtask cannot change project; `tasks.manage` |
+| DELETE | `/api/v1/tasks/{id}` | with its subtasks; `tasks.manage` |
 | POST | `/api/v1/leads/{id}/convert` | `{client_id?}`: create a client from the lead (409 `name_taken` / `email_taken` with the existing client so the UI can offer linking) or link an existing one; stage becomes won; `leads.manage` + `clients.manage` |
 | GET | `/api/v1/dashboard/summary` | departments, AI employees, users, unread notifications, security (7 days), recent activity — each only with the matching read permission |
 
