@@ -169,7 +169,7 @@ export function ProjectForm({
     priority: (initial?.priority ?? "normal") as ProjectPriority,
     start_date: initial?.start_date ?? "",
     due_date: initial?.due_date ?? "",
-    budget: initial?.budget ?? "",
+    budget: (initial?.budget ?? "").replace(/\.00$/, ""),
     currency: (initial?.currency ?? "EGP") as Currency,
     manager_user_id: initial?.manager?.id ?? "",
     department_key: initial?.department?.key ?? "",

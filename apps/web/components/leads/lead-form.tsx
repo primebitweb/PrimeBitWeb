@@ -94,7 +94,7 @@ export function LeadForm({ initial, onSaved, onCancel }: { initial?: LeadDetail;
     service: initial?.service ?? "",
     notes: initial?.notes ?? "",
     source: (initial?.source ?? "other") as ClientSource,
-    estimated_value: initial?.estimated_value ?? "",
+    estimated_value: (initial?.estimated_value ?? "").replace(/\.00$/, ""),
     currency: (initial?.currency ?? "EGP") as Currency,
     owner_user_id: initial?.owner?.id ?? "",
     next_follow_up_at: "",

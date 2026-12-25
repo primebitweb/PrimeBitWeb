@@ -106,6 +106,18 @@ function Milestones({ project, canManage, onSaved }: { project: Project; canMana
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<Milestone | null>(null);
+  // Show a tick immediately; the saved project replaces it (or it is undone if saving fails).
+  const [ticking, setTicking] = useState<Record<string, boolean>>({});
+
+  async function toggle(m: Milestone) {
+    setTicking((x) => ({ ...x, [m.id]: !m.done }));
+    await run(() => updateMilestone(project.id, m.id, { done: !m.done }));
+    setTicking((x) => {
+      const next = { ...x };
+      delete next[m.id];
+      return next;
+    });
+  }
 
   async function run(fn: () => Promise<Project>) {
     setBusy(true);
@@ -148,14 +160,14 @@ function Milestones({ project, canManage, onSaved }: { project: Project; canMana
             <li key={m.id} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
               <input
                 type="checkbox"
-                checked={m.done}
-                disabled={!canManage || busy}
-                onChange={() => void run(() => updateMilestone(project.id, m.id, { done: !m.done }))}
+                checked={ticking[m.id] ?? m.done}
+                disabled={!canManage || (busy && !(m.id in ticking))}
+                onChange={() => void toggle(m)}
                 aria-label={m.title}
                 className="h-4 w-4 shrink-0 accent-[#1d56f8]"
                 data-testid="milestone-done"
               />
-              <span className={`min-w-0 flex-1 text-sm ${m.done ? "text-muted line-through" : "font-semibold"}`} dir="auto">
+              <span className={`min-w-0 flex-1 text-sm ${(ticking[m.id] ?? m.done) ? "text-muted line-through" : "font-semibold"}`} dir="auto">
                 {m.title}
               </span>
               {m.due_date && <DueDate iso={m.due_date} overdue={m.overdue} />}
