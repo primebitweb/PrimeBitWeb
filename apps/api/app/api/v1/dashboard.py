@@ -2,7 +2,7 @@
 
 Each block is included only if the signed-in user has the matching read permission;
 otherwise it is null (the UI hides it). Modules that do not exist yet (projects, tasks,
-sales, finance) are not reported here at all.
+finance) are not reported here at all.
 """
 
 from datetime import datetime, timedelta
@@ -51,6 +51,14 @@ class ClientsBlock(BaseModel):
     new_last_30_days: int
 
 
+class LeadsBlock(BaseModel):
+    open: int
+    open_value: dict[str, str]
+    follow_ups_overdue: int
+    follow_ups_today: int
+    due: list[dict]
+
+
 class UsersBlock(BaseModel):
     total: int
     active: int
@@ -80,6 +88,7 @@ class DashboardSummary(BaseModel):
     departments: list[DepartmentItem] | None
     agents: AgentsBlock | None
     clients: ClientsBlock | None
+    leads: LeadsBlock | None
     users: UsersBlock | None
     security: SecurityBlock | None
     recent_activity: list[ActivityItem] | None
@@ -125,6 +134,14 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
             new_last_30_days=db.scalar(select(func.count()).select_from(Client).where(Client.created_at >= now - timedelta(days=30))) or 0,
         )
 
+    leads = None
+    if auth.can("leads.read"):
+        from app.api.v1.leads import pipeline_summary
+
+        p = pipeline_summary(db)
+        leads = LeadsBlock(open=p["open"], open_value=p["open_value"], follow_ups_overdue=p["follow_ups_overdue"],
+                           follow_ups_today=p["follow_ups_today"], due=p["due"])
+
     users = None
     if auth.can("users.read"):
         total, active = db.execute(select(func.count(), func.count().filter(User.is_active))).one()
@@ -159,6 +176,7 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
         departments=departments,
         agents=agents,
         clients=clients,
+        leads=leads,
         users=users,
         security=security,
         recent_activity=activity,

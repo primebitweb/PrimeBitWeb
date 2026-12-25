@@ -45,6 +45,9 @@ Decisions:
 - **Errors never leak internals.** Unhandled exceptions return `{"error": {"code": "internal_error", "request_id": ...}}`; details go to the log with the same request id.
 - **No placeholder endpoints.** Routes appear only with real storage and tests.
 - **AI employee instructions = role part + shared rules.** Only the role part is editable; the backend always appends the current `ai/prompts/_shared-rules.md` (and drops a pasted copy), so the honesty and approval rules cannot be removed (`app/ai/policy.py`).
+- **Phone numbers** (`app/core/phone.py`): validated with Google's libphonenumber rules for the chosen country (length and prefix), stored as E.164 (`+201001234567`). The API accepts `+…`/`00…` numbers, or a national number with `phone_country` (e.g. `EG`). The browser uses the same rules (`libphonenumber-js/max`) for instant feedback; the API decides.
+- **Leads never contact anyone.** The activity log is what a person records after doing it. Sending emails or messages by AI employees comes in later phases, behind CEO approval.
+- **"Today" is the company's day** (`COMPANY_TIMEZONE`, default Africa/Cairo; `tzdata` ships the time-zone data Windows lacks).
 - **No fake activity.** An AI employee can be `draft`, `paused` or `disabled`; `active` returns 409 `model_not_configured` until a model is connected in Phase 6. There are no tools yet, so `tools` only accepts `[]`.
 
 ### API (implemented)
@@ -74,9 +77,18 @@ Decisions:
 | DELETE | `/api/v1/agents/{key}` | only `draft` or `disabled` (else 409 `agent_in_use`); `agents.manage` |
 | GET | `/api/v1/clients` | `?q=&status=&source=&owner=<user id or none>&sort=name|recent&limit=1..100&offset=` → `{items, total, limit, offset}`; `clients.read` |
 | GET | `/api/v1/clients/{id}` | full client record with account manager and creator; `clients.read` |
-| POST | `/api/v1/clients` | `{name, contact_name?, email?, phone?, website?, country?, city?, industry?, source?, status?, preferred_language?, notes?, owner_user_id?}` → 201; `clients.manage` |
+| POST | `/api/v1/clients` | `{name, contact_name?, email?, phone?, phone_country?, website?, country?, city?, industry?, source?, status?, preferred_language?, notes?, owner_user_id?}` → 201; `clients.manage` |
 | PATCH | `/api/v1/clients/{id}` | any of the fields above (null clears optional ones); `clients.manage` |
 | DELETE | `/api/v1/clients/{id}` | audited snapshot kept; `clients.manage` |
+| GET | `/api/v1/leads` | `?q=&stage=<one, several comma-separated, or open>&source=&owner=&follow_up=overdue|today|week|none&sort=recent|follow_up|value|name&limit=1..200&offset=`; `leads.read` |
+| GET | `/api/v1/leads/summary` | count and value (per currency) for each stage, open total, follow-ups overdue / due today (company time zone), next 5 due; `leads.read` |
+| GET | `/api/v1/leads/{id}` | full lead with account manager, creator, converted client, activity count; `leads.read` |
+| POST | `/api/v1/leads` | `{name, contact_name?, email?, phone?, phone_country?, website?, country?, city?, service?, source?, stage? (not won), estimated_value?, currency?, lost_reason?, notes?, next_follow_up_at? (with time zone), next_follow_up_note?, owner_user_id?}`; `leads.manage` |
+| PATCH | `/api/v1/leads/{id}` | any field; lost needs `lost_reason`; won/lost clears the follow-up; a converted lead stays won; `leads.manage` |
+| DELETE | `/api/v1/leads/{id}` | with its activities; `leads.manage` |
+| GET / POST | `/api/v1/leads/{id}/activities` | log of calls, WhatsApp, emails, meetings, notes (newest first); a new entry cannot be dated in the future; read: `leads.read`, add: `leads.manage` |
+| DELETE | `/api/v1/leads/{id}/activities/{activity_id}` | remove an entry recorded by mistake; `leads.manage` |
+| POST | `/api/v1/leads/{id}/convert` | `{client_id?}`: create a client from the lead (409 `name_taken` / `email_taken` with the existing client so the UI can offer linking) or link an existing one; stage becomes won; `leads.manage` + `clients.manage` |
 | GET | `/api/v1/dashboard/summary` | departments, AI employees, users, unread notifications, security (7 days), recent activity — each only with the matching read permission |
 
 Security model: [security.md](security.md).

@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useState } from "react";
+import { PhoneInput, type PhoneValue } from "@/components/phone-input";
 import { Button, Field, inputClass, useApiErrorText } from "@/components/ui";
 import {
   ApiError,
@@ -15,11 +16,12 @@ import {
   updateClient,
   type UserItem,
 } from "@/lib/api";
+import { checkPhone, splitPhone } from "@/lib/phone";
 import { usePrefs } from "@/lib/prefs";
 
 export const clientStatusTone = (s: string) => (s === "active" ? "accent" : s === "on_hold" ? "warn" : "neutral") as "accent" | "warn" | "neutral";
 
-const FIELDS = ["name", "contact_name", "email", "phone", "website", "country", "city", "industry", "notes"] as const;
+const FIELDS = ["name", "contact_name", "email", "website", "country", "city", "industry", "notes"] as const;
 
 /** Create (no `initial`) or edit a client. */
 export function ClientForm({ initial, onSaved, onCancel }: { initial?: ClientDetail; onSaved: (c: ClientDetail) => void; onCancel: () => void }) {
@@ -29,7 +31,6 @@ export function ClientForm({ initial, onSaved, onCancel }: { initial?: ClientDet
     name: initial?.name ?? "",
     contact_name: initial?.contact_name ?? "",
     email: initial?.email ?? "",
-    phone: initial?.phone ?? "",
     website: initial?.website ?? "",
     country: initial?.country ?? "",
     city: initial?.city ?? "",
@@ -40,6 +41,8 @@ export function ClientForm({ initial, onSaved, onCancel }: { initial?: ClientDet
     preferred_language: initial?.preferred_language ?? "ar",
     owner_user_id: initial?.owner?.id ?? "",
   });
+  const [phone, setPhone] = useState<PhoneValue>(() => splitPhone(initial?.phone));
+  const phoneOk = checkPhone(phone.national, phone.country).valid;
   const [users, setUsers] = useState<UserItem[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; field?: string } | null>(null);
@@ -63,6 +66,9 @@ export function ClientForm({ initial, onSaved, onCancel }: { initial?: ClientDet
     const body: ClientInput = { source: form.source, status: form.status, preferred_language: form.preferred_language as "ar" | "en", owner_user_id: form.owner_user_id || null };
     const fields = body as Record<string, string | null>;
     for (const f of FIELDS) fields[f] = f === "name" ? form.name.trim() : form[f].trim() || null;
+    // The server checks the number again with the same rules and stores it as +201001234567.
+    body.phone = phone.national.trim() || null;
+    if (body.phone) body.phone_country = phone.country;
     try {
       onSaved(initial ? await updateClient(initial.id, body) : await createClient(body));
     } catch (err) {
@@ -94,9 +100,6 @@ export function ClientForm({ initial, onSaved, onCancel }: { initial?: ClientDet
         </Field>
         <Field label={t("clEmail")}>
           <input name="email" type="email" dir="ltr" maxLength={254} value={form.email} onChange={set("email")} className={inputClass + invalid("email")} />
-        </Field>
-        <Field label={t("clPhone")} hint={t("clPhoneHint")}>
-          <input name="phone" type="tel" dir="ltr" maxLength={30} value={form.phone} onChange={set("phone")} className={inputClass + invalid("phone")} />
         </Field>
         <Field label={t("clWebsite")}>
           <input name="website" dir="ltr" maxLength={255} placeholder="example.com" value={form.website} onChange={set("website")} className={inputClass + invalid("website")} />
@@ -135,6 +138,15 @@ export function ClientForm({ initial, onSaved, onCancel }: { initial?: ClientDet
           </select>
         </Field>
       </div>
+      <PhoneInput
+        label={t("clPhone")}
+        value={phone}
+        serverError={error?.field === "phone"}
+        onChange={(v) => {
+          setPhone(v);
+          setError(null);
+        }}
+      />
       <Field label={t("clOwner")}>
         <select name="owner_user_id" value={form.owner_user_id} onChange={set("owner_user_id")} className={inputClass + invalid("owner_user_id")} disabled={users === null}>
           <option value="">—</option>
@@ -155,7 +167,7 @@ export function ClientForm({ initial, onSaved, onCancel }: { initial?: ClientDet
       )}
       <div className="flex justify-end gap-2">
         <Button onClick={onCancel}>{t("cancel")}</Button>
-        <Button type="submit" variant="primary" disabled={busy || !form.name.trim()} data-testid="client-save">
+        <Button type="submit" variant="primary" disabled={busy || !form.name.trim() || !phoneOk} data-testid="client-save">
           {busy ? t("saving") : t("save")}
         </Button>
       </div>

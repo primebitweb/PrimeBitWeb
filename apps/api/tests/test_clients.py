@@ -77,7 +77,7 @@ def test_create_full_client(ceo, db):
     e = last(db, "client.created")
     assert e.details["name"] == "Nile Pharma" and str(e.entity_id) == c["id"]
     got = ceo.get(f"{BASE}/{c['id']}").json()
-    assert got["phone"] == "+20 100 123 4567" and got["industry"] == "Healthcare"
+    assert got["phone"] == "+201001234567" and got["industry"] == "Healthcare"  # stored in international format
 
 
 def test_create_minimal_defaults(ceo):
@@ -93,6 +93,13 @@ def test_create_minimal_defaults(ceo):
         ({"name": "X", "email": "not-an-email"}, 422, None),
         ({"name": "X", "phone": "call me"}, 422, "invalid_phone"),
         ({"name": "X", "phone": "+1-2"}, 422, "invalid_phone"),
+        ({"name": "X", "phone": "+20 123"}, 422, "invalid_phone"),  # too short for Egypt
+        ({"name": "X", "phone": "+20 100 123 4567 89"}, 422, "invalid_phone"),  # too long
+        ({"name": "X", "phone": "+20 190 123 4567"}, 422, "invalid_phone"),  # no Egyptian mobile starts with 19
+        ({"name": "X", "phone": "+966 10 123 4567"}, 422, "invalid_phone"),  # not a valid Saudi number
+        ({"name": "X", "phone": "0100 123 4567"}, 422, "invalid_phone"),  # national number without country
+        ({"name": "X", "phone": "123456789", "phone_country": "EG"}, 422, "invalid_phone"),
+        ({"name": "X", "phone": "0100 123 4567", "phone_country": "Egypt"}, 422, None),
         ({"name": "X", "website": "javascript:alert(1)"}, 422, "invalid_website"),
         ({"name": "X", "website": "ftp://files.example.com"}, 422, "invalid_website"),
         ({"name": "X", "website": "not a site"}, 422, "invalid_website"),
@@ -110,6 +117,39 @@ def test_create_validation(ceo, body, status, code):
     assert r.status_code == status, r.text
     if code:
         assert r.json()["detail"]["code"] == code
+
+
+@pytest.mark.parametrize(
+    "phone,country,stored",
+    [
+        ("+20 100 123 4567", None, "+201001234567"),
+        ("0020 100-123-4567", None, "+201001234567"),
+        ("0100 123 4567", "EG", "+201001234567"),
+        ("02 2345 6789", "eg", "+20223456789"),  # Cairo landline
+        ("+966 50 123 4567", None, "+966501234567"),
+        ("050 123 4567", "SA", "+966501234567"),
+        ("+971 50 123 4567", None, "+971501234567"),
+        ("(201) 555-0123", "US", "+12015550123"),
+    ],
+)
+def test_phone_numbers_by_country(ceo, phone, country, stored):
+    body = {"name": f"Phone {stored} {country}", "phone": phone}
+    if country:
+        body["phone_country"] = country
+    c = new(ceo, **body)
+    assert c["phone"] == stored
+    assert ceo.delete(f"{BASE}/{c['id']}", headers=ORIGIN).status_code == 204
+
+
+def test_phone_update_and_search(ceo):
+    c = new(ceo, name="Phone Update Co", phone="+201001234567")
+    r = ceo.patch(f"{BASE}/{c['id']}", json={"phone": "011 2345 6789", "phone_country": "EG"}, headers=ORIGIN)
+    assert r.status_code == 200 and r.json()["phone"] == "+201123456789"
+    assert ceo.patch(f"{BASE}/{c['id']}", json={"phone": "+20 11"}, headers=ORIGIN).json()["detail"]["code"] == "invalid_phone"
+    for q in ("011 2345", "+20 112", "00201123", "1123456789"):
+        assert [x["name"] for x in ceo.get(BASE, params={"q": q}).json()["items"]] == ["Phone Update Co"], q
+    assert ceo.patch(f"{BASE}/{c['id']}", json={"phone": None}, headers=ORIGIN).json()["phone"] is None
+    ceo.delete(f"{BASE}/{c['id']}", headers=ORIGIN)
 
 
 def test_inactive_owner_rejected(ceo, db):

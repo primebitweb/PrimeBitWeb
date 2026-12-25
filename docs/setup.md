@@ -39,6 +39,7 @@ Root `.env` (backend):
 | `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | browser origins allowed to call the API |
 | `DATABASE_URL` | `postgresql+psycopg://postgres:CHANGE_ME@localhost:5432/primebitweb` | replace `CHANGE_ME` with your PostgreSQL password |
 | `DB_CONNECT_TIMEOUT` | `3` | seconds |
+| `COMPANY_TIMEZONE` | `Africa/Cairo` | decides what "today" means for lead follow-ups (IANA name). Optional: missing means Cairo |
 
 `apps\web\.env.local` (frontend): `NEXT_PUBLIC_API_URL=http://localhost:8000`. Restart `npm run dev` after changing it.
 

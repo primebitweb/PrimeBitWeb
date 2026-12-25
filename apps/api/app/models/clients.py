@@ -5,6 +5,7 @@ import uuid
 from sqlalchemy import CheckConstraint, ForeignKey, Index, String, Text, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.core.phone import E164_PATTERN
 from app.models.base import Base, Timestamps, UUIDPrimaryKey
 from app.models.identity import User
 
@@ -24,6 +25,8 @@ class Client(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint(_in("status", CLIENT_STATUSES), name="status_valid"),
         CheckConstraint(_in("source", CLIENT_SOURCES), name="source_valid"),
         CheckConstraint(_in("preferred_language", CLIENT_LANGUAGES), name="language_valid"),
+        # International format only (E.164, e.g. +201001234567); validated per country by the API (0005).
+        CheckConstraint(f"phone ~ '{E164_PATTERN}'", name="phone_e164"),
         # One record per company and per email address (case-insensitive).
         Index("uq_clients_name_lower", func.lower(text("name")), unique=True),
         Index("uq_clients_email_lower", func.lower(text("email")), unique=True, postgresql_where=text("email IS NOT NULL")),
@@ -32,7 +35,7 @@ class Client(UUIDPrimaryKey, Timestamps, Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     contact_name: Mapped[str | None] = mapped_column(String(120))
     email: Mapped[str | None] = mapped_column(String(254))
-    phone: Mapped[str | None] = mapped_column(String(30))
+    phone: Mapped[str | None] = mapped_column(String(16))
     website: Mapped[str | None] = mapped_column(String(255))
     country: Mapped[str | None] = mapped_column(String(80))
     city: Mapped[str | None] = mapped_column(String(80))

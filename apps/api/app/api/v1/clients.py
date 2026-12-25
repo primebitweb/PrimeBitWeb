@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.core import audit
 from app.core.deps import AuthContext, get_db, require_permission
+from app.core.phone import InvalidPhone, normalize_phone, phone_digits_for_search
 from app.models import Client, User
 
 router = APIRouter(prefix="/clients", tags=["clients"])
@@ -30,7 +31,6 @@ Status = Literal["active", "on_hold", "former"]
 Source = Literal["referral", "website", "social_media", "freelance_platform", "outreach", "event", "other"]
 Language = Literal["ar", "en"]
 
-PHONE_RE = re.compile(r"^\+?[0-9][0-9 ()\-]{5,24}$")
 HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 NOTES_PREVIEW = 200
 
@@ -91,6 +91,7 @@ class _ClientFields(BaseModel):
     contact_name: str | None = Field(None, max_length=120)
     email: EmailStr | None = None
     phone: str | None = Field(None, max_length=30)
+    phone_country: str | None = Field(None, pattern=r"^[A-Za-z]{2}$", description="Country of a phone written without +, e.g. EG")
     website: str | None = Field(None, max_length=255)
     country: str | None = Field(None, max_length=80)
     city: str | None = Field(None, max_length=80)
@@ -167,12 +168,13 @@ def get_or_404(db: Session, client_id: str) -> Client:
     return c
 
 
-def clean_phone(v: str | None) -> str | None:
+def clean_phone(v: str | None, country: str | None = None) -> str | None:
     if v is None:
         return None
-    if not PHONE_RE.match(v) or sum(ch.isdigit() for ch in v) < 6:
-        raise problem(422, "invalid_phone", "Phone: digits with optional +, spaces, dashes or brackets", "phone")
-    return v
+    try:
+        return normalize_phone(v, country)
+    except InvalidPhone as e:
+        raise problem(422, "invalid_phone", str(e), "phone") from None
 
 
 def clean_website(v: str | None) -> str | None:
@@ -243,11 +245,13 @@ def list_clients(
             raise problem(422, "invalid_owner", "Unknown account manager", "owner") from None
     if q and q.strip():
         like = f"%{q.strip().lower()}%"
+        digits = phone_digits_for_search(q)
         conds.append(
             or_(
                 func.lower(Client.name).like(like), func.lower(Client.contact_name).like(like),
-                func.lower(Client.email).like(like), Client.phone.like(like), func.lower(Client.city).like(like),
+                func.lower(Client.email).like(like), func.lower(Client.city).like(like),
                 func.lower(Client.country).like(like),
+                *([Client.phone.like(f"%{digits}%")] if digits else []),
             )
         )
     total = db.scalar(select(func.count()).select_from(Client).where(*conds)) or 0
@@ -267,7 +271,7 @@ def get_client(client_id: str, _: AuthContext = Depends(READ), db: Session = Dep
 def create_client(body: ClientCreate, request: Request, auth: AuthContext = Depends(MANAGE), db: Session = Depends(get_db)) -> dict:
     if not body.name:
         raise problem(422, "required", "name cannot be empty", "name")
-    phone = clean_phone(body.phone)
+    phone = clean_phone(body.phone, body.phone_country)
     website = clean_website(body.website)
     email = body.email.lower() if body.email else None
     check_owner(db, body.owner_user_id)
@@ -294,9 +298,9 @@ def update_client(client_id: str, body: ClientUpdate, request: Request, auth: Au
         if f in sent and getattr(body, f) is None:
             raise problem(422, "required", f"{f} cannot be empty", f)
     before = snapshot(c)
-    values: dict[str, Any] = {f: getattr(body, f) for f in sent}
+    values: dict[str, Any] = {f: getattr(body, f) for f in sent if f != "phone_country"}
     if "phone" in sent:
-        values["phone"] = clean_phone(body.phone)
+        values["phone"] = clean_phone(body.phone, body.phone_country)
     if "website" in sent:
         values["website"] = clean_website(body.website)
     if "email" in sent:

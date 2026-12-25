@@ -304,5 +304,87 @@ CREATE TRIGGER trg_clients_updated_at BEFORE UPDATE ON clients FOR EACH ROW EXEC
 
 UPDATE alembic_version SET version_num='0004' WHERE alembic_version.version_num = '0003';
 
+-- Running upgrade 0004 -> 0005
+
+ALTER TABLE clients ALTER COLUMN phone TYPE VARCHAR(16);
+
+ALTER TABLE clients ADD CONSTRAINT ck_clients_phone_e164 CHECK (phone ~ '^\+[1-9][0-9]{6,14}$');
+
+UPDATE alembic_version SET version_num='0005' WHERE alembic_version.version_num = '0004';
+
+-- Running upgrade 0005 -> 0006
+
+CREATE TABLE leads (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    name VARCHAR(200) NOT NULL, 
+    contact_name VARCHAR(120), 
+    email VARCHAR(254), 
+    phone VARCHAR(16), 
+    website VARCHAR(255), 
+    country VARCHAR(80), 
+    city VARCHAR(80), 
+    service VARCHAR(200), 
+    source VARCHAR(30) DEFAULT 'other' NOT NULL, 
+    stage VARCHAR(20) DEFAULT 'new' NOT NULL, 
+    estimated_value NUMERIC(12, 2), 
+    currency VARCHAR(3) DEFAULT 'EGP' NOT NULL, 
+    lost_reason VARCHAR(500), 
+    notes TEXT, 
+    next_follow_up_at TIMESTAMP WITH TIME ZONE, 
+    next_follow_up_note VARCHAR(300), 
+    owner_user_id UUID, 
+    created_by_user_id UUID, 
+    converted_client_id UUID, 
+    converted_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_leads PRIMARY KEY (id), 
+    CONSTRAINT ck_leads_currency_valid CHECK (currency IN ('EGP', 'USD', 'EUR', 'SAR', 'AED', 'KWD', 'QAR', 'GBP')), 
+    CONSTRAINT ck_leads_phone_e164 CHECK (phone ~ '^\+[1-9][0-9]{6,14}$'), 
+    CONSTRAINT ck_leads_source_valid CHECK (source IN ('referral', 'website', 'social_media', 'freelance_platform', 'outreach', 'event', 'other')), 
+    CONSTRAINT ck_leads_lost_needs_reason CHECK (stage <> 'lost' OR length(trim(coalesce(lost_reason, ''))) > 0), 
+    CONSTRAINT ck_leads_stage_valid CHECK (stage IN ('new', 'contacted', 'qualified', 'proposal', 'won', 'lost')), 
+    CONSTRAINT ck_leads_converted_has_date CHECK (converted_client_id IS NULL OR converted_at IS NOT NULL), 
+    CONSTRAINT ck_leads_value_not_negative CHECK (estimated_value IS NULL OR estimated_value >= 0), 
+    CONSTRAINT ck_leads_name_not_blank CHECK (length(trim(name)) > 0), 
+    CONSTRAINT fk_leads_converted_client_id_clients FOREIGN KEY(converted_client_id) REFERENCES clients (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_leads_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_leads_owner_user_id_users FOREIGN KEY(owner_user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_leads_converted_client_id ON leads (converted_client_id);
+
+CREATE INDEX ix_leads_email ON leads (email);
+
+CREATE INDEX ix_leads_next_follow_up_at ON leads (next_follow_up_at);
+
+CREATE INDEX ix_leads_owner_user_id ON leads (owner_user_id);
+
+CREATE INDEX ix_leads_stage ON leads (stage);
+
+CREATE TABLE lead_activities (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    lead_id UUID NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    body TEXT NOT NULL, 
+    occurred_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_lead_activities PRIMARY KEY (id), 
+    CONSTRAINT ck_lead_activities_kind_valid CHECK (kind IN ('note', 'call', 'whatsapp', 'email', 'meeting')), 
+    CONSTRAINT ck_lead_activities_body_not_blank CHECK (length(trim(body)) > 0), 
+    CONSTRAINT fk_lead_activities_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_lead_activities_lead_id_leads FOREIGN KEY(lead_id) REFERENCES leads (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_lead_activities_lead_id ON lead_activities (lead_id);
+
+CREATE TRIGGER trg_leads_updated_at BEFORE UPDATE ON leads FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_lead_activities_updated_at BEFORE UPDATE ON lead_activities FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0006' WHERE alembic_version.version_num = '0005';
+
 COMMIT;
 

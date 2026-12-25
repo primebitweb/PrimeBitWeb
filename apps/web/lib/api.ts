@@ -47,6 +47,13 @@ export type DashboardSummary = {
     }[];
   } | null;
   clients: { total: number; by_status: Record<string, number>; new_last_30_days: number } | null;
+  leads: {
+    open: number;
+    open_value: Record<string, string>;
+    follow_ups_overdue: number;
+    follow_ups_today: number;
+    due: { id: string; name: string; stage: LeadStage; next_follow_up_at: string; next_follow_up_note: string | null }[];
+  } | null;
   users: { total: number; active: number } | null;
   security: {
     period_days: number;
@@ -291,6 +298,7 @@ export type ClientInput = Partial<{
   contact_name: string | null;
   email: string | null;
   phone: string | null;
+  phone_country: string;
   website: string | null;
   country: string | null;
   city: string | null;
@@ -316,3 +324,96 @@ export const createClient = (body: ClientInput) => apiPost<ClientDetail>("/clien
 export const updateClient = (id: string, body: ClientInput) =>
   apiFetch<ClientDetail>(clientPath(id), { method: "PATCH", body: JSON.stringify(body) });
 export const deleteClient = (id: string) => apiFetch<void>(clientPath(id), { method: "DELETE" });
+
+// ---------- Leads (Phase 5.4) ----------
+
+export type LeadStage = "new" | "contacted" | "qualified" | "proposal" | "won" | "lost";
+export const LEAD_STAGES: LeadStage[] = ["new", "contacted", "qualified", "proposal", "won", "lost"];
+export const OPEN_STAGES: LeadStage[] = ["new", "contacted", "qualified", "proposal"];
+export const CURRENCIES = ["EGP", "USD", "EUR", "SAR", "AED", "KWD", "QAR", "GBP"] as const;
+export type Currency = (typeof CURRENCIES)[number];
+export type ActivityKind = "note" | "call" | "whatsapp" | "email" | "meeting";
+export const ACTIVITY_KINDS: ActivityKind[] = ["call", "whatsapp", "email", "meeting", "note"];
+
+export type LeadItem = {
+  id: string;
+  name: string;
+  contact_name: string | null;
+  email: string | null;
+  phone: string | null;
+  service: string | null;
+  source: ClientSource;
+  stage: LeadStage;
+  estimated_value: string | null;
+  currency: Currency;
+  next_follow_up_at: string | null;
+  next_follow_up_note: string | null;
+  owner: UserRef | null;
+  converted_client: { id: string; name: string } | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LeadDetail = LeadItem & {
+  website: string | null;
+  country: string | null;
+  city: string | null;
+  lost_reason: string | null;
+  notes: string | null;
+  converted_at: string | null;
+  created_by: UserRef | null;
+  activities_count: number;
+};
+
+export type LeadPage = { items: LeadItem[]; total: number; limit: number; offset: number };
+export type LeadSummary = {
+  stages: Record<LeadStage, { count: number; value: Record<string, string> }>;
+  open: number;
+  open_value: Record<string, string>;
+  follow_ups_overdue: number;
+  follow_ups_today: number;
+  timezone: string;
+};
+export type LeadActivity = { id: string; kind: ActivityKind; body: string; occurred_at: string; created_by: UserRef | null; created_at: string };
+
+export type LeadInput = Partial<{
+  name: string;
+  contact_name: string | null;
+  email: string | null;
+  phone: string | null;
+  phone_country: string;
+  website: string | null;
+  country: string | null;
+  city: string | null;
+  service: string | null;
+  source: ClientSource;
+  stage: LeadStage;
+  estimated_value: string | null;
+  currency: Currency;
+  lost_reason: string | null;
+  notes: string | null;
+  next_follow_up_at: string | null;
+  next_follow_up_note: string | null;
+  owner_user_id: string | null;
+}>;
+
+export type LeadQuery = { q?: string; stage?: string; source?: string; owner?: string; follow_up?: string; sort?: "recent" | "follow_up" | "value" | "name"; limit?: number; offset?: number };
+
+const leadPath = (id: string) => `/leads/${encodeURIComponent(id)}`;
+export function listLeads(query: LeadQuery = {}) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "") params.set(k, String(v));
+  const qs = params.toString();
+  return apiGet<LeadPage>(`/leads${qs ? `?${qs}` : ""}`);
+}
+export const getLeadSummary = () => apiGet<LeadSummary>("/leads/summary");
+export const getLead = (id: string) => apiGet<LeadDetail>(leadPath(id));
+export const createLead = (body: LeadInput) => apiPost<LeadDetail>("/leads", body);
+export const updateLead = (id: string, body: LeadInput) => apiFetch<LeadDetail>(leadPath(id), { method: "PATCH", body: JSON.stringify(body) });
+export const deleteLead = (id: string) => apiFetch<void>(leadPath(id), { method: "DELETE" });
+export const listLeadActivities = (id: string) => apiGet<LeadActivity[]>(`${leadPath(id)}/activities`);
+export const addLeadActivity = (id: string, body: { kind: ActivityKind; body: string; occurred_at?: string }) =>
+  apiPost<LeadActivity>(`${leadPath(id)}/activities`, body);
+export const deleteLeadActivity = (id: string, activityId: string) =>
+  apiFetch<void>(`${leadPath(id)}/activities/${encodeURIComponent(activityId)}`, { method: "DELETE" });
+export const convertLead = (id: string, clientId?: string) => apiPost<LeadDetail>(`${leadPath(id)}/convert`, clientId ? { client_id: clientId } : {});
