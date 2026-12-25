@@ -42,6 +42,8 @@ def test_only_real_routes_are_exposed():
         "/api/v1/clients", "/api/v1/clients/{client_id}",
         "/api/v1/leads", "/api/v1/leads/summary", "/api/v1/leads/{lead_id}", "/api/v1/leads/{lead_id}/activities",
         "/api/v1/leads/{lead_id}/activities/{activity_id}", "/api/v1/leads/{lead_id}/convert",
+        "/api/v1/projects", "/api/v1/projects/summary", "/api/v1/projects/{project_id}", "/api/v1/projects/{project_id}/milestones",
+        "/api/v1/projects/{project_id}/milestones/{milestone_id}",
     }
 
 
@@ -114,7 +116,7 @@ def test_unhandled_error_returns_safe_json():
 
 
 def test_unknown_route_404():
-    assert make_client().get("/api/v1/projects").status_code == 404
+    assert make_client().get("/api/v1/invoices").status_code == 404
 
 
 def test_overview_requires_sign_in():

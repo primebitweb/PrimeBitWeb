@@ -386,5 +386,79 @@ CREATE TRIGGER trg_lead_activities_updated_at BEFORE UPDATE ON lead_activities F
 
 UPDATE alembic_version SET version_num='0006' WHERE alembic_version.version_num = '0005';
 
+-- Running upgrade 0006 -> 0007
+
+CREATE SEQUENCE project_number_seq;
+
+CREATE TABLE projects (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number INTEGER DEFAULT nextval('project_number_seq') NOT NULL, 
+    name VARCHAR(200) NOT NULL, 
+    client_id UUID, 
+    type VARCHAR(30) DEFAULT 'website' NOT NULL, 
+    status VARCHAR(20) DEFAULT 'planning' NOT NULL, 
+    priority VARCHAR(10) DEFAULT 'normal' NOT NULL, 
+    description TEXT, 
+    start_date DATE, 
+    due_date DATE, 
+    completed_at TIMESTAMP WITH TIME ZONE, 
+    budget NUMERIC(12, 2), 
+    currency VARCHAR(3) DEFAULT 'EGP' NOT NULL, 
+    manager_user_id UUID, 
+    department_id UUID, 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_projects PRIMARY KEY (id), 
+    CONSTRAINT ck_projects_completed_has_date CHECK ((status = 'completed') = (completed_at IS NOT NULL)), 
+    CONSTRAINT ck_projects_currency_valid CHECK (currency IN ('EGP', 'USD', 'EUR', 'SAR', 'AED', 'KWD', 'QAR', 'GBP')), 
+    CONSTRAINT ck_projects_priority_valid CHECK (priority IN ('low', 'normal', 'high', 'urgent')), 
+    CONSTRAINT ck_projects_status_valid CHECK (status IN ('planning', 'in_progress', 'on_hold', 'review', 'completed', 'cancelled')), 
+    CONSTRAINT ck_projects_type_valid CHECK (type IN ('website', 'online_store', 'redesign', 'landing_page', 'maintenance', 'custom_development', 'seo', 'other')), 
+    CONSTRAINT ck_projects_budget_not_negative CHECK (budget IS NULL OR budget >= 0), 
+    CONSTRAINT ck_projects_due_after_start CHECK (due_date IS NULL OR start_date IS NULL OR due_date >= start_date), 
+    CONSTRAINT ck_projects_name_not_blank CHECK (length(trim(name)) > 0), 
+    CONSTRAINT fk_projects_client_id_clients FOREIGN KEY(client_id) REFERENCES clients (id) ON DELETE RESTRICT, 
+    CONSTRAINT fk_projects_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_projects_department_id_departments FOREIGN KEY(department_id) REFERENCES departments (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_projects_manager_user_id_users FOREIGN KEY(manager_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_projects_number UNIQUE (number)
+);
+
+CREATE INDEX ix_projects_client_id ON projects (client_id);
+
+CREATE INDEX ix_projects_department_id ON projects (department_id);
+
+CREATE INDEX ix_projects_due_date ON projects (due_date);
+
+CREATE INDEX ix_projects_manager_user_id ON projects (manager_user_id);
+
+CREATE INDEX ix_projects_status ON projects (status);
+
+CREATE TABLE project_milestones (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    project_id UUID NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    due_date DATE, 
+    done BOOLEAN DEFAULT false NOT NULL, 
+    done_at TIMESTAMP WITH TIME ZONE, 
+    position INTEGER DEFAULT 0 NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_project_milestones PRIMARY KEY (id), 
+    CONSTRAINT ck_project_milestones_done_has_date CHECK (done = (done_at IS NOT NULL)), 
+    CONSTRAINT ck_project_milestones_title_not_blank CHECK (length(trim(title)) > 0), 
+    CONSTRAINT ck_project_milestones_position_not_negative CHECK (position >= 0), 
+    CONSTRAINT fk_project_milestones_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_project_milestones_project_id ON project_milestones (project_id);
+
+CREATE TRIGGER trg_projects_updated_at BEFORE UPDATE ON projects FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_project_milestones_updated_at BEFORE UPDATE ON project_milestones FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0007' WHERE alembic_version.version_num = '0006';
+
 COMMIT;
 
