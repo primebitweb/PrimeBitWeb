@@ -2,8 +2,9 @@
 
 import { Guard } from "@/components/shell/app-shell";
 import Link from "next/link";
-import { IconAlert, IconBell, IconBot, IconBriefcase, IconBuilding, IconFolder, IconShield, IconTarget, IconUsers } from "@/components/icons";
+import { IconAlert, IconBell, IconBot, IconBriefcase, IconBuilding, IconChecklist, IconFolder, IconShield, IconTarget, IconUsers } from "@/components/icons";
 import { DueDate, ProgressBar } from "@/components/projects/project-form";
+import { TaskMeta } from "@/components/tasks/task-form";
 import { FollowUpChip } from "@/components/leads/lead-form";
 import { Badge, Card, ErrorBox, PageHeader, Skeleton, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
@@ -62,6 +63,16 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
             sub={t("ldDueCount", { overdue: n(d.leads.follow_ups_overdue), today: n(d.leads.follow_ups_today) })}
           />
         )}
+        {d.my_tasks && (
+          <Kpi
+            testId="kpi-my-tasks"
+            icon={IconChecklist}
+            tone={d.my_tasks.overdue > 0 ? "warn" : "accent"}
+            label={t("kpiMyTasks")}
+            value={n(d.my_tasks.open)}
+            sub={t("tkKpiSub", { overdue: n(d.my_tasks.overdue), today: n(d.my_tasks.due_today) })}
+          />
+        )}
         {d.projects && (
           <Kpi
             testId="kpi-projects"
@@ -108,6 +119,38 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
                     )}
                   </span>
                   <FollowUpChip iso={x.next_follow_up_at} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {d.my_tasks && (
+        <Card
+          title={t("tkMyNextTitle")}
+          id="my-tasks-title"
+          className="mt-6"
+          action={
+            <Link href="/tasks" className="text-sm font-semibold text-primary hover:underline">
+              {t("navTasks")}
+            </Link>
+          }
+        >
+          {d.my_tasks.next.length === 0 ? (
+            <p className="text-sm text-muted" data-testid="my-tasks-empty">
+              {t("tkMyNextEmpty")}
+            </p>
+          ) : (
+            <ul className="divide-y divide-border text-sm" data-testid="my-tasks-list">
+              {d.my_tasks.next.map((task) => (
+                <li key={task.id} className="py-2.5">
+                  <Link href={`/tasks/${task.id}`} dir="auto" className="font-semibold hover:text-primary hover:underline">
+                    {task.title}
+                  </Link>
+                  <span className="mt-0.5 block">
+                    <TaskMeta task={task} />
+                  </span>
                 </li>
               ))}
             </ul>

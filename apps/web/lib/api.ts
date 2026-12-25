@@ -61,6 +61,7 @@ export type DashboardSummary = {
     due_this_week: number;
     due_soon: ProjectItem[];
   } | null;
+  my_tasks: { open: number; overdue: number; due_today: number; next: TaskItem[] } | null;
   users: { total: number; active: number } | null;
   security: {
     period_days: number;
@@ -502,3 +503,63 @@ export const addMilestone = (id: string, body: { title: string; due_date?: strin
 export const updateMilestone = (id: string, mid: string, body: { title?: string; due_date?: string | null; done?: boolean; move?: "up" | "down" }) =>
   apiFetch<ProjectDetail>(`${projectPath(id)}/milestones/${encodeURIComponent(mid)}`, { method: "PATCH", body: JSON.stringify(body) });
 export const deleteMilestone = (id: string, mid: string) => apiFetch<ProjectDetail>(`${projectPath(id)}/milestones/${encodeURIComponent(mid)}`, { method: "DELETE" });
+
+// ---------- Tasks (Phase 5.6) ----------
+
+export type TaskStatus = "todo" | "in_progress" | "review" | "done";
+export const TASK_STATUSES: TaskStatus[] = ["todo", "in_progress", "review", "done"];
+
+export type TaskItem = {
+  id: string;
+  code: string;
+  title: string;
+  project: { id: string; name: string } | null;
+  parent: { id: string; code: string; title: string } | null;
+  assignee: UserRef | null;
+  status: TaskStatus;
+  priority: ProjectPriority;
+  due_date: string | null;
+  overdue: boolean;
+  subtasks_total: number;
+  subtasks_done: number;
+  updated_at: string;
+};
+
+export type Subtask = { id: string; code: string; title: string; status: TaskStatus; assignee: UserRef | null; due_date: string | null; overdue: boolean };
+
+export type TaskDetail = TaskItem & {
+  description: string | null;
+  completed_at: string | null;
+  created_by: UserRef | null;
+  created_at: string;
+  subtasks: Subtask[];
+};
+
+export type TaskPage = { items: TaskItem[]; total: number; limit: number; offset: number };
+export type TaskSummary = { by_status: Record<string, number>; open: number; overdue: number; due_today: number; next: TaskItem[] };
+
+export type TaskInput = Partial<{
+  title: string;
+  description: string | null;
+  project_id: string | null;
+  parent_task_id: string;
+  assignee_user_id: string | null;
+  status: TaskStatus;
+  priority: ProjectPriority;
+  due_date: string | null;
+}>;
+
+export type TaskQuery = { q?: string; status?: string; project_id?: string; assignee?: string; priority?: string; due?: string; include_subtasks?: boolean; sort?: "due" | "priority" | "recent" | "title"; limit?: number; offset?: number };
+
+const taskPath = (id: string) => `/tasks/${encodeURIComponent(id)}`;
+export function listTasks(query: TaskQuery = {}) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "" && v !== false) params.set(k, String(v));
+  const qs = params.toString();
+  return apiGet<TaskPage>(`/tasks${qs ? `?${qs}` : ""}`);
+}
+export const getTaskSummary = (mine = false) => apiGet<TaskSummary>(`/tasks/summary${mine ? "?mine=true" : ""}`);
+export const getTask = (id: string) => apiGet<TaskDetail>(taskPath(id));
+export const createTask = (body: TaskInput) => apiPost<TaskDetail>("/tasks", body);
+export const updateTask = (id: string, body: TaskInput) => apiFetch<TaskDetail>(taskPath(id), { method: "PATCH", body: JSON.stringify(body) });
+export const deleteTask = (id: string) => apiFetch<void>(taskPath(id), { method: "DELETE" });
