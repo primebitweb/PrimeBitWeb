@@ -25,7 +25,7 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 ## Permissions (RBAC)
 
 - Users have roles; roles have permissions (`database/seeds/roles.json`).
-- `ceo`: all 18 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `notifications.read`.
+- `ceo`: all 20 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `notifications.read`.
 - New permissions are added to existing databases by `db-init` (the seed inserts what is missing).
 - Every protected endpoint declares what it needs. No session → **401**; missing permission → **403** with the permission name, and the denial is audited.
 
@@ -49,6 +49,8 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `POST`, `PATCH`, `DELETE /api/v1/leads...` | `leads.manage` |
 | `GET /api/v1/projects...` | `projects.read` |
 | `POST`, `PATCH`, `DELETE /api/v1/projects...` (incl. milestones) | `projects.manage` |
+| `GET /api/v1/tasks...` | `tasks.read` |
+| `POST`, `PATCH`, `DELETE /api/v1/tasks...` | `tasks.manage` |
 | `POST /api/v1/leads/{id}/convert` | `leads.manage` **and** `clients.manage` |
 
 ## AI employee permissions
@@ -85,6 +87,8 @@ Append-only (database trigger). Phase 3 records:
 | `project.created`, `project.deleted` | snapshot (and starting milestones) |
 | `project.updated`, `project.status_changed` | with `changes: {field: [old, new]}` |
 | `project.milestone_added`, `_done`, `_reopened`, `_updated`, `_moved`, `_deleted` | milestone title and what changed |
+| `task.created`, `task.deleted` | snapshot (deleted subtasks counted) |
+| `task.updated`, `task.status_changed`, `task.assigned` | with `changes: {field: [old, new]}`; `subtasks_moved` when a project change moved subtasks |
 | `lead.converted` | client id and name, whether it was created or linked, stage change; the new client also gets `client.created` with `from_lead` |
 | `agent.updated`, `agent.status_changed`, `agent.moved` | with `changes: {field: [old, new]}`; a move also records `head_of_old_department_cleared` |
 

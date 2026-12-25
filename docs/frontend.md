@@ -31,12 +31,15 @@ Same rules as primebitweb.github.io (identity book v2.0):
 | `app/(app)/leads/[id]` | Lead page: stage buttons, "Won — make client" (offers linking when the client already exists), mark lost (reason required) / reopen, next follow-up (quick picks), contact, details, activity log (add/remove), history |
 | `app/(app)/projects` | Projects list (active by default; search by name, client or PRJ number; status, deadline, type, internal filters; sort; paging); new-project dialog |
 | `app/(app)/projects/[id]` | Project page: status buttons (completing with open milestones asks first), details, milestones (tick instantly, add with due date, move up/down, remove) with progress bar, description, history |
+| `app/(app)/tasks` | Tasks: "My tasks" / "All tasks", list or board (a column per status), search by title or TSK number, status / date / priority / project filters, sort, paging; change status straight from a row or card |
+| `app/(app)/tasks/[id]` | Task page: status buttons (done with open subtasks asks first), details, description, subtasks (tick instantly, add, remove), link back to the parent, history |
 | `app/(app)/activity`, `profile`, `settings`, `status` | Activity log, Profile, Settings, System status |
 | `components/shell/app-shell.tsx` | `AppShell`, `Guard` (per-page sign-in check), language and theme toggles |
 | `components/ui.tsx` | Card, PageHeader, Badge, Button, Skeleton, ErrorBox, Dialog, ConfirmDialog, error-text helpers |
 | `components/departments/` | department form (create/edit) and detail |
 | `components/agents/` | AI employee forms (profile, instructions) and detail |
 | `components/clients/` | client form (create/edit) and detail |
+| `components/tasks/` | task form (project search, "assign to me"), status select, task line info, task detail |
 | `components/projects/` | project form (client search that works with any number of clients, budget numbers only), progress bar, due date, project detail |
 | `components/leads/` | lead form, follow-up chip, date helpers and lead detail |
 | `lib/i18n.ts` | all strings in Arabic and English (TypeScript checks both have every key), date/number formatting |
@@ -54,6 +57,8 @@ Same rules as primebitweb.github.io (identity book v2.0):
 Mixed-direction text (emails, phone numbers, dates inside Arabic lines) is isolated with `<bdi>` so its order is not scrambled.
 
 Phone fields (`components/phone-input.tsx`, `lib/phone.ts`): a country list (names in the UI language, Arab countries first) and a number box checked live against that country's rules; pasting `+966…` switches the country; Save stays disabled while the number is invalid. Numbers are shown as `+20 100 123 4567` with a WhatsApp link.
+
+Next.js keeps the previous page mounted but hidden after client navigation (instant "back"); end-to-end checks count only visible elements.
 
 Dialogs focus their first field only when they open; a re-render of the page behind them never moves the cursor.
 

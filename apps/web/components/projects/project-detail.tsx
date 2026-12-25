@@ -18,12 +18,15 @@ import {
   PROJECT_STATUSES,
   type ProjectDetail as Project,
   type ProjectStatus,
+  listTasks,
+  type TaskItem,
   updateMilestone,
   updateProject,
 } from "@/lib/api";
 import { formatDateTime, formatMoney } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
+import { TaskForm, TaskMeta, TaskStatusSelect, taskStatusTone } from "@/components/tasks/task-form";
 
 const HISTORY_SHOWN = 6;
 const dash = <span className="text-muted">—</span>;
@@ -220,6 +223,71 @@ function Milestones({ project, canManage, onSaved }: { project: Project; canMana
   );
 }
 
+function ProjectTasks({ project }: { project: Project }) {
+  const { t, td } = usePrefs();
+  const session = useSession();
+  const router = useRouter();
+  const [items, setItems] = useState<TaskItem[] | null>(null);
+  const [creating, setCreating] = useState(false);
+  const load = useCallback(() => {
+    listTasks({ project_id: project.id, sort: "due", limit: 100 })
+      .then((p) => setItems(p.items))
+      .catch(() => setItems([]));
+  }, [project.id]);
+  useEffect(() => {
+    if (session.can("tasks.read")) load();
+  }, [load, session]);
+  if (!session.can("tasks.read")) return null;
+  const canManage = session.can("tasks.manage");
+  return (
+    <Card
+      title={t("tkProjectTasks")}
+      id="project-tasks-title"
+      action={
+        canManage &&
+        project.status !== "cancelled" && (
+          <Button onClick={() => setCreating(true)} data-testid="project-new-task">
+            + {t("tkNew")}
+          </Button>
+        )
+      }
+    >
+      {items === null && <Skeleton className="h-12 w-full" />}
+      {items?.length === 0 && <p className="text-sm text-muted">{t("tkProjectNoTasks")}</p>}
+      {items && items.length > 0 && (
+        <ul className="divide-y divide-border text-sm" data-testid="project-tasks">
+          {items.map((task) => (
+            <li key={task.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+              <span className="min-w-0">
+                <Link href={`/tasks/${task.id}`} dir="auto" className={`font-semibold hover:text-primary hover:underline ${task.status === "done" ? "text-muted line-through" : ""}`}>
+                  {task.title}
+                </Link>
+                <span className="mt-0.5 block">
+                  <TaskMeta task={{ ...task, project: null }} />
+                </span>
+              </span>
+              <span className="flex items-center gap-3">
+                <span className="text-xs text-muted">{task.assignee?.full_name ?? t("tkUnassigned")}</span>
+                {canManage ? <TaskStatusSelect task={task} onSaved={load} /> : <Badge tone={taskStatusTone(task.status)}>{td(`tstatus_${task.status}`, task.status)}</Badge>}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Dialog title={t("tkNew")} open={creating} onClose={() => setCreating(false)} testId="task-dialog" wide>
+        <TaskForm
+          presetProject={{ id: project.id, name: project.name }}
+          onCancel={() => setCreating(false)}
+          onSaved={(task) => {
+            setCreating(false);
+            router.push(`/tasks/${task.id}`);
+          }}
+        />
+      </Dialog>
+    </Card>
+  );
+}
+
 export function ProjectDetail({ projectId }: { projectId: string }) {
   const { t, td, lang } = usePrefs();
   const session = useSession();
@@ -383,6 +451,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 
         <div className="grid min-w-0 content-start gap-6 lg:col-span-2">
           <Milestones project={p} canManage={canManage} onSaved={saved} />
+          <ProjectTasks project={p} />
           <Card title={t("pjDescription")} id="desc-title">
             {p.description ? (
               <p className="whitespace-pre-line text-sm leading-relaxed" dir="auto" data-testid="project-description">

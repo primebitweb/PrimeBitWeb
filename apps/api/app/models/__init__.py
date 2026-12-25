@@ -5,6 +5,7 @@ from app.models.base import Base
 from app.models.clients import CLIENT_LANGUAGES, CLIENT_SOURCES, CLIENT_STATUSES, Client
 from app.models.leads import ACTIVITY_KINDS, LEAD_CURRENCIES, LEAD_STAGES, OPEN_STAGES, Lead, LeadActivity
 from app.models.projects import ACTIVE_PROJECT_STATUSES, PROJECT_PRIORITIES, PROJECT_STATUSES, PROJECT_TYPES, Project, ProjectMilestone
+from app.models.tasks import OPEN_TASK_STATUSES, TASK_STATUSES, Task
 from app.models.identity import Permission, Role, User, UserSession, role_permissions, user_roles
 from app.models.organization import AGENT_STATUSES, Agent, Department
 
@@ -29,6 +30,9 @@ __all__ = [
     "PROJECT_TYPES",
     "Project",
     "ProjectMilestone",
+    "OPEN_TASK_STATUSES",
+    "TASK_STATUSES",
+    "Task",
     "Department",
     "Notification",
     "Permission",
