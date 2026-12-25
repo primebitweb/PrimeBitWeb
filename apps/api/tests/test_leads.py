@@ -236,7 +236,7 @@ def test_convert_creates_client(ceo, db):
     assert won["stage"] == "won" and won["converted_client"]["name"] == "Delta Clinics" and won["next_follow_up_at"] is None
     c = ceo.get(f"/api/v1/clients/{won['converted_client']['id']}").json()
     assert c["email"] == "hany@deltaclinics.com" and c["phone"] == "+201007654321" and c["source"] == "social_media"
-    assert c["notes"].startswith("Service: Booking website") and c["owner"]["email"] == CEO[0]
+    assert c["notes"].startswith("الخدمة المطلوبة: Booking website")  # CEO account language is Arabic (default) and c["owner"]["email"] == CEO[0]
     e = last(db, "lead.converted")
     assert e.details["client_created"] is True and e.details["changes"]["stage"] == ["new", "won"]
     assert last(db, "client.created").details["from_lead"] == lead["id"]

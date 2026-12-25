@@ -1116,15 +1116,13 @@ export function formatRelative(lang: Lang, iso: string, now = Date.now()): strin
   return rtf.format(Math.round(diff / 86400), "day");
 }
 
-/** "EGP 45,000.50" / "45,000.50 ج.م." with Latin digits; whole amounts without decimals. */
+/** "45,000 EGP" / "1,200.50 USD": Latin digits and the currency code, in both languages
+ * (currency symbols such as "US$" flip around inside Arabic text). Show inside <bdi dir="ltr">. */
 export function formatMoney(lang: Lang, value: string | number, currency: string): string {
   const n = typeof value === "string" ? Number(value) : value;
   const whole = Number.isInteger(n);
-  try {
-    return new Intl.NumberFormat(locale(lang), { style: "currency", currency, minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(n);
-  } catch {
-    return `${formatNumber(lang, n)} ${currency}`;
-  }
+  const num = new Intl.NumberFormat(locale(lang), { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: 2 }).format(n);
+  return `${num} ${currency}`;
 }
 
 /** Short date + time, e.g. "Thu 26 Dec, 10:30". */

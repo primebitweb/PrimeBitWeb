@@ -33,7 +33,7 @@ function Money({ value }: { value: Record<string, string> }) {
   return (
     <span className="inline-flex flex-wrap gap-x-2">
       {parts.map(([cur, v]) => (
-        <bdi key={cur} className="tabular-nums">
+        <bdi key={cur} dir="ltr" className="tabular-nums">
           {formatMoney(lang, v, cur)}
         </bdi>
       ))}
@@ -58,7 +58,7 @@ function LeadCard({ lead }: { lead: LeadItem }) {
         </p>
       )}
       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        {lead.estimated_value ? <bdi className="font-semibold tabular-nums">{formatMoney(lang, lead.estimated_value, lead.currency)}</bdi> : <span />}
+        {lead.estimated_value ? <bdi dir="ltr" className="font-semibold tabular-nums">{formatMoney(lang, lead.estimated_value, lead.currency)}</bdi> : <span />}
         {lead.owner && <span className="text-muted">{lead.owner.full_name}</span>}
       </div>
       {lead.next_follow_up_at && (
@@ -231,7 +231,7 @@ function List({ initialStage }: { initialStage?: string }) {
                         <td className="px-4 py-3">
                           <Badge tone={stageTone(l.stage)}>{td(`lstage_${l.stage}`, l.stage)}</Badge>
                         </td>
-                        <td className="px-4 py-3 tabular-nums">{l.estimated_value ? <bdi>{formatMoney(lang, l.estimated_value, l.currency)}</bdi> : <span className="text-muted">—</span>}</td>
+                        <td className="px-4 py-3 tabular-nums">{l.estimated_value ? <bdi dir="ltr">{formatMoney(lang, l.estimated_value, l.currency)}</bdi> : <span className="text-muted">—</span>}</td>
                         <td className="px-4 py-3">{l.next_follow_up_at ? <FollowUpChip iso={l.next_follow_up_at} /> : <span className="text-muted">—</span>}</td>
                         <td className="px-4 py-3">{l.owner?.full_name ?? <span className="text-muted">—</span>}</td>
                       </tr>

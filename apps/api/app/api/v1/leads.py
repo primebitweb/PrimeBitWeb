@@ -503,7 +503,8 @@ def convert_lead(lead_id: str, request: Request, body: ConvertBody | None = None
                 exc = problem(409, code, "A client with the same " + ("name" if code == "name_taken" else "email") + " already exists")
                 exc.detail["client"] = {"id": str(existing.id), "name": existing.name}
                 raise exc
-        notes = "\n\n".join(x for x in (f"Service: {lead.service}" if lead.service else None, lead.notes) if x) or None
+        label = "الخدمة المطلوبة" if auth.user.preferred_language == "ar" else "Service"  # in the converting user's language
+        notes = "\n\n".join(x for x in (f"{label}: {lead.service}" if lead.service else None, lead.notes) if x) or None
         owner = db.get(User, lead.owner_user_id) if lead.owner_user_id else None  # an inactive owner is not carried over
         client = Client(
             name=lead.name, contact_name=lead.contact_name, email=lead.email, phone=lead.phone, website=lead.website,

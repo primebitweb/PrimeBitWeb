@@ -619,7 +619,7 @@ export function LeadDetail({ leadId }: { leadId: string }) {
           <Card title={t("ldDetails")} id="details-title">
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <Row label={t("ldValue")} testId="lead-value">
-                {l.estimated_value ? <bdi className="font-semibold tabular-nums">{formatMoney(lang, l.estimated_value, l.currency)}</bdi> : dash}
+                {l.estimated_value ? <bdi dir="ltr" className="font-semibold tabular-nums">{formatMoney(lang, l.estimated_value, l.currency)}</bdi> : dash}
               </Row>
               <Row label={t("clSource")}>{td(`csource_${l.source}`, l.source)}</Row>
               <Row label={t("clOwner")}>{l.owner?.full_name ?? dash}</Row>
