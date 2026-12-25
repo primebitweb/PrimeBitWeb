@@ -1,7 +1,7 @@
 """Executive dashboard summary built only from real database data.
 
 Each block is included only if the signed-in user has the matching read permission;
-otherwise it is null (the UI hides it). Modules that do not exist yet (tasks, finance) are not reported here at all.
+otherwise it is null (the UI hides it). Modules that do not exist yet (finance, …) are not reported here at all.
 """
 
 from datetime import datetime, timedelta
@@ -67,6 +67,13 @@ class ProjectsBlock(BaseModel):
     due_soon: list[dict]
 
 
+class MyTasksBlock(BaseModel):
+    open: int
+    overdue: int
+    due_today: int
+    next: list[dict]
+
+
 class UsersBlock(BaseModel):
     total: int
     active: int
@@ -98,6 +105,7 @@ class DashboardSummary(BaseModel):
     clients: ClientsBlock | None
     leads: LeadsBlock | None
     projects: ProjectsBlock | None
+    my_tasks: MyTasksBlock | None
     users: UsersBlock | None
     security: SecurityBlock | None
     recent_activity: list[ActivityItem] | None
@@ -159,6 +167,13 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
         projects = ProjectsBlock(active=ps["active"], by_status=ps["by_status"], overdue=ps["overdue"],
                                  due_this_week=ps["due_this_week"], due_soon=[jsonable_encoder(x) for x in ps["due_soon"]])
 
+    my_tasks = None
+    if auth.can("tasks.read"):
+        from app.api.v1.tasks import summary_data as task_summary
+
+        ts = task_summary(db, auth.user.id)
+        my_tasks = MyTasksBlock(open=ts["open"], overdue=ts["overdue"], due_today=ts["due_today"], next=[jsonable_encoder(x) for x in ts["next"]])
+
     users = None
     if auth.can("users.read"):
         total, active = db.execute(select(func.count(), func.count().filter(User.is_active))).one()
@@ -195,6 +210,7 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
         clients=clients,
         leads=leads,
         projects=projects,
+        my_tasks=my_tasks,
         users=users,
         security=security,
         recent_activity=activity,

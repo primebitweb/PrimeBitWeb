@@ -460,5 +460,53 @@ CREATE TRIGGER trg_project_milestones_updated_at BEFORE UPDATE ON project_milest
 
 UPDATE alembic_version SET version_num='0007' WHERE alembic_version.version_num = '0006';
 
+-- Running upgrade 0007 -> 0008
+
+CREATE SEQUENCE task_number_seq;
+
+CREATE TABLE tasks (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number INTEGER DEFAULT nextval('task_number_seq') NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    description TEXT, 
+    project_id UUID, 
+    parent_task_id UUID, 
+    assignee_user_id UUID, 
+    status VARCHAR(20) DEFAULT 'todo' NOT NULL, 
+    priority VARCHAR(10) DEFAULT 'normal' NOT NULL, 
+    due_date DATE, 
+    completed_at TIMESTAMP WITH TIME ZONE, 
+    position INTEGER DEFAULT 0 NOT NULL, 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_tasks PRIMARY KEY (id), 
+    CONSTRAINT ck_tasks_completed_has_date CHECK ((status = 'done') = (completed_at IS NOT NULL)), 
+    CONSTRAINT ck_tasks_priority_valid CHECK (priority IN ('low', 'normal', 'high', 'urgent')), 
+    CONSTRAINT ck_tasks_status_valid CHECK (status IN ('todo', 'in_progress', 'review', 'done')), 
+    CONSTRAINT ck_tasks_title_not_blank CHECK (length(trim(title)) > 0), 
+    CONSTRAINT ck_tasks_not_own_parent CHECK (parent_task_id IS NULL OR parent_task_id <> id), 
+    CONSTRAINT ck_tasks_position_not_negative CHECK (position >= 0), 
+    CONSTRAINT fk_tasks_assignee_user_id_users FOREIGN KEY(assignee_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_tasks_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_tasks_parent_task_id_tasks FOREIGN KEY(parent_task_id) REFERENCES tasks (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_tasks_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_tasks_number UNIQUE (number)
+);
+
+CREATE INDEX ix_tasks_assignee_user_id ON tasks (assignee_user_id);
+
+CREATE INDEX ix_tasks_due_date ON tasks (due_date);
+
+CREATE INDEX ix_tasks_parent_task_id ON tasks (parent_task_id);
+
+CREATE INDEX ix_tasks_project_id ON tasks (project_id);
+
+CREATE INDEX ix_tasks_status ON tasks (status);
+
+CREATE TRIGGER trg_tasks_updated_at BEFORE UPDATE ON tasks FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0008' WHERE alembic_version.version_num = '0007';
+
 COMMIT;
 
