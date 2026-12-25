@@ -2,7 +2,8 @@
 
 import { Guard } from "@/components/shell/app-shell";
 import Link from "next/link";
-import { IconAlert, IconBell, IconBot, IconBriefcase, IconBuilding, IconShield, IconTarget, IconUsers } from "@/components/icons";
+import { IconAlert, IconBell, IconBot, IconBriefcase, IconBuilding, IconFolder, IconShield, IconTarget, IconUsers } from "@/components/icons";
+import { DueDate, ProgressBar } from "@/components/projects/project-form";
 import { FollowUpChip } from "@/components/leads/lead-form";
 import { Badge, Card, ErrorBox, PageHeader, Skeleton, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
@@ -44,7 +45,7 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
 
   return (
     <>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {d.agents && (
           <Kpi testId="kpi-agents" icon={IconBot} label={t("kpiAgents")} value={n(d.agents.total)} sub={Object.entries(d.agents.by_status).map(([s, c]) => `${n(c)} ${td(`status_${s}`, s)}`).join(" · ")} />
         )}
@@ -59,6 +60,16 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
             label={t("kpiLeads")}
             value={n(d.leads.open)}
             sub={t("ldDueCount", { overdue: n(d.leads.follow_ups_overdue), today: n(d.leads.follow_ups_today) })}
+          />
+        )}
+        {d.projects && (
+          <Kpi
+            testId="kpi-projects"
+            icon={IconFolder}
+            tone={d.projects.overdue > 0 ? "warn" : "primary"}
+            label={t("kpiProjects")}
+            value={n(d.projects.active)}
+            sub={t("pjKpiSub", { overdue: n(d.projects.overdue), week: n(d.projects.due_this_week) })}
           />
         )}
         {d.departments && <Kpi testId="kpi-departments" icon={IconBuilding} label={t("kpiDepartments")} value={n(d.departments.filter((x) => x.is_active).length)} />}
@@ -97,6 +108,47 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
                     )}
                   </span>
                   <FollowUpChip iso={x.next_follow_up_at} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+      )}
+
+      {d.projects && d.projects.active > 0 && (
+        <Card
+          title={t("pjDueSoonTitle")}
+          id="projects-due-title"
+          className="mt-6"
+          action={
+            <Link href="/projects" className="text-sm font-semibold text-primary hover:underline">
+              {t("navProjects")}
+            </Link>
+          }
+        >
+          {d.projects.due_soon.length === 0 ? (
+            <p className="text-sm text-muted" data-testid="projects-due-empty">
+              {t("pjDueSoonEmpty")}
+            </p>
+          ) : (
+            <ul className="divide-y divide-border text-sm" data-testid="projects-due-list">
+              {d.projects.due_soon.map((p) => (
+                <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0">
+                    <Link href={`/projects/${p.id}`} dir="auto" className="font-semibold hover:text-primary hover:underline">
+                      {p.name}
+                    </Link>
+                    {p.client && (
+                      <span className="text-muted" dir="auto">
+                        {" "}
+                        — {p.client.name}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex items-center gap-3">
+                    <ProgressBar value={p.progress} />
+                    <DueDate iso={p.due_date} overdue={p.overdue} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -232,7 +284,6 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
         <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3" data-testid="coming-list">
           {(
             [
-              ["modProjects", 5],
               ["modApprovals", 5],
               ["modAI", "6–7"],
               ["modProposals", 9],
@@ -278,7 +329,7 @@ function DashboardPage() {
       />
       {state.kind === "loading" && (
         <div className="grid gap-4" aria-busy="true" data-testid="dashboard-loading">
-          <div className="grid grid-cols-2 gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             {[0, 1, 2, 3].map((i) => (
               <Skeleton key={i} className="h-28 w-full" />
             ))}
