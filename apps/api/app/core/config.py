@@ -1,6 +1,7 @@
 """Application settings, read from environment variables and the root .env file."""
 
 from functools import lru_cache
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -47,12 +48,28 @@ class Settings(BaseSettings):
     login_max_attempts: int = 5
     login_lock_minutes: int = 15
 
+    # The company's local time zone: decides what "today" means for follow-ups (IANA name).
+    company_timezone: str = "Africa/Cairo"
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
             return [o.strip().rstrip("/") for o in value.split(",") if o.strip()]
         return value
+
+    @field_validator("company_timezone")
+    @classmethod
+    def _known_timezone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError(f"Unknown time zone {value!r} (use a name like Africa/Cairo)") from None
+        return value
+
+    @property
+    def company_tz(self) -> ZoneInfo:
+        return ZoneInfo(self.company_timezone)
 
     @field_validator("session_cookie_secure", mode="before")
     @classmethod
