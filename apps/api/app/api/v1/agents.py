@@ -360,6 +360,9 @@ def delete_agent(key: str, request: Request, auth: AuthContext = Depends(MANAGE)
     a = get_or_404(db, key)
     if a.status not in ("draft", "disabled"):
         raise problem(409, "agent_in_use", "Disable this AI employee before deleting it.")
+    from app.core.approvals import mark_requester_agent_removed
+
+    mark_requester_agent_removed(db, a.id)
     audit.record(db, "agent.deleted", request=request, user=auth.user, entity_type="agent", entity_id=a.id, details=snapshot(a))
     db.flush()
     db.delete(a)

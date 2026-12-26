@@ -74,6 +74,13 @@ class MyTasksBlock(BaseModel):
     next: list[dict]
 
 
+class ApprovalsBlock(BaseModel):
+    pending: int
+    high_risk: int
+    expiring_24h: int
+    next: list[dict]
+
+
 class UsersBlock(BaseModel):
     total: int
     active: int
@@ -106,6 +113,7 @@ class DashboardSummary(BaseModel):
     leads: LeadsBlock | None
     projects: ProjectsBlock | None
     my_tasks: MyTasksBlock | None
+    approvals: ApprovalsBlock | None
     users: UsersBlock | None
     security: SecurityBlock | None
     recent_activity: list[ActivityItem] | None
@@ -174,6 +182,17 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
         ts = task_summary(db, auth.user.id)
         my_tasks = MyTasksBlock(open=ts["open"], overdue=ts["overdue"], due_today=ts["due_today"], next=[jsonable_encoder(x) for x in ts["next"]])
 
+    approvals = None
+    if auth.can("approvals.read"):
+        from app.api.v1.approvals import summary_data as approvals_summary
+        from app.core.approvals import expire_due
+
+        if expire_due(db):
+            db.commit()
+        ap = approvals_summary(db)
+        approvals = ApprovalsBlock(pending=ap["pending"], high_risk=ap["high_risk"], expiring_24h=ap["expiring_24h"],
+                                   next=[jsonable_encoder(x) for x in ap["next"]])
+
     users = None
     if auth.can("users.read"):
         total, active = db.execute(select(func.count(), func.count().filter(User.is_active))).one()
@@ -211,6 +230,7 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
         leads=leads,
         projects=projects,
         my_tasks=my_tasks,
+        approvals=approvals,
         users=users,
         security=security,
         recent_activity=activity,

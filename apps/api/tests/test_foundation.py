@@ -45,6 +45,9 @@ def test_only_real_routes_are_exposed():
         "/api/v1/projects", "/api/v1/projects/summary", "/api/v1/projects/{project_id}", "/api/v1/projects/{project_id}/milestones",
         "/api/v1/projects/{project_id}/milestones/{milestone_id}",
         "/api/v1/tasks", "/api/v1/tasks/summary", "/api/v1/tasks/{task_id}",
+        "/api/v1/approvals", "/api/v1/approvals/catalog", "/api/v1/approvals/summary", "/api/v1/approvals/{approval_id}",
+        "/api/v1/approvals/{approval_id}/approve", "/api/v1/approvals/{approval_id}/reject", "/api/v1/approvals/{approval_id}/cancel",
+        "/api/v1/system/emergency-stop",
     }
 
 

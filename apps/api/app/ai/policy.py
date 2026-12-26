@@ -28,6 +28,19 @@ AGENT_PERMISSIONS: list[dict] = [
 ]
 PERMISSION_KEYS = {p["key"] for p in AGENT_PERMISSIONS}
 
+# Actions that always go through the approval queue (Phase 5.7), and how risky each one is.
+APPROVAL_ACTIONS = [p["key"] for p in AGENT_PERMISSIONS if p["requires_approval"]]
+ACTION_RISK = {
+    "email.send": "medium",
+    "client.contact": "medium",
+    "social.publish": "medium",
+    "proposal.send": "medium",
+    "payment.make": "high",
+    "website.modify": "high",
+    "data.delete": "high",
+}
+assert set(ACTION_RISK) == set(APPROVAL_ACTIONS), "every approval action needs a risk level"
+
 TOOLS: list[dict] = []  # added in Phase 6-7 with their implementation
 TOOL_KEYS = {t["key"] for t in TOOLS}
 
