@@ -62,6 +62,7 @@ export type DashboardSummary = {
     due_soon: ProjectItem[];
   } | null;
   my_tasks: { open: number; overdue: number; due_today: number; next: TaskItem[] } | null;
+  approvals: { pending: number; high_risk: number; expiring_24h: number; next: ApprovalItem[] } | null;
   users: { total: number; active: number } | null;
   security: {
     period_days: number;
@@ -563,3 +564,65 @@ export const getTask = (id: string) => apiGet<TaskDetail>(taskPath(id));
 export const createTask = (body: TaskInput) => apiPost<TaskDetail>("/tasks", body);
 export const updateTask = (id: string, body: TaskInput) => apiFetch<TaskDetail>(taskPath(id), { method: "PATCH", body: JSON.stringify(body) });
 export const deleteTask = (id: string) => apiFetch<void>(taskPath(id), { method: "DELETE" });
+
+// ---------- Approvals + emergency stop (Phase 5.7) ----------
+
+export type ApprovalAction = "email.send" | "client.contact" | "social.publish" | "proposal.send" | "payment.make" | "website.modify" | "data.delete";
+export type ApprovalStatus = "pending" | "approved" | "rejected" | "cancelled" | "expired" | "executed";
+export const APPROVAL_STATUSES: ApprovalStatus[] = ["pending", "approved", "rejected", "cancelled", "expired", "executed"];
+
+export type ApprovalItem = {
+  id: string;
+  code: string;
+  action: ApprovalAction;
+  risk: "medium" | "high";
+  title: string;
+  status: ApprovalStatus;
+  requested_by_user: UserRef | null;
+  requested_by_agent: { id: string; key: string; name: string } | null;
+  related: { type: "lead" | "client" | "project" | "task"; id: string; name: string | null } | null;
+  expires_at: string;
+  created_at: string;
+  decided_at: string | null;
+};
+
+export type ApprovalDetail = ApprovalItem & {
+  payload: { target?: string; content?: string; amount?: string; currency?: string } & Record<string, unknown>;
+  payload_hash: string;
+  decided_by: UserRef | null;
+  decision_note: string | null;
+  executed_at: string | null;
+  execution_note: string | null;
+};
+
+export type ApprovalPage = { items: ApprovalItem[]; total: number; limit: number; offset: number };
+export type ApprovalCatalog = { actions: { key: ApprovalAction; risk: "medium" | "high"; money: boolean }[]; default_expiry_hours: number; max_expiry_hours: number };
+export type EmergencyState = { active: boolean; reason: string | null; changed_at: string | null };
+export type ApprovalInput = {
+  action: ApprovalAction;
+  title: string;
+  target: string;
+  content: string;
+  amount?: string;
+  currency?: Currency;
+  related_type?: "lead" | "client" | "project" | "task";
+  related_id?: string;
+  expires_in_hours?: number;
+};
+export type ApprovalQuery = { status?: string; action?: string; mine?: boolean; q?: string; sort?: "expiring" | "newest"; limit?: number; offset?: number };
+
+const approvalPath = (id: string) => `/approvals/${encodeURIComponent(id)}`;
+export function listApprovals(query: ApprovalQuery = {}) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "" && v !== false) params.set(k, String(v));
+  const qs = params.toString();
+  return apiGet<ApprovalPage>(`/approvals${qs ? `?${qs}` : ""}`);
+}
+export const getApprovalCatalog = () => apiGet<ApprovalCatalog>("/approvals/catalog");
+export const getApproval = (id: string) => apiGet<ApprovalDetail>(approvalPath(id));
+export const requestApproval = (body: ApprovalInput) => apiPost<ApprovalDetail>("/approvals", body);
+export const approveRequest = (id: string, note?: string) => apiPost<ApprovalDetail>(`${approvalPath(id)}/approve`, { note: note || null });
+export const rejectRequest = (id: string, note: string) => apiPost<ApprovalDetail>(`${approvalPath(id)}/reject`, { note });
+export const cancelRequest = (id: string, note?: string) => apiPost<ApprovalDetail>(`${approvalPath(id)}/cancel`, { note: note || null });
+export const getEmergencyStop = () => apiGet<EmergencyState>("/system/emergency-stop");
+export const setEmergencyStop = (active: boolean, reason?: string) => apiPost<EmergencyState>("/system/emergency-stop", { active, reason: reason || null });

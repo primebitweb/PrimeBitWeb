@@ -2,9 +2,10 @@
 
 import { Guard } from "@/components/shell/app-shell";
 import Link from "next/link";
-import { IconAlert, IconBell, IconBot, IconBriefcase, IconBuilding, IconChecklist, IconFolder, IconShield, IconTarget, IconUsers } from "@/components/icons";
+import { IconAlert, IconBell, IconBot, IconBriefcase, IconBuilding, IconChecklist, IconFolder, IconShield, IconShieldCheck, IconTarget, IconUsers } from "@/components/icons";
 import { DueDate, ProgressBar } from "@/components/projects/project-form";
 import { TaskMeta } from "@/components/tasks/task-form";
+import { RiskBadge, TimeLeft } from "@/components/approvals/approval-form";
 import { FollowUpChip } from "@/components/leads/lead-form";
 import { Badge, Card, ErrorBox, PageHeader, Skeleton, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
@@ -61,6 +62,16 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
             label={t("kpiLeads")}
             value={n(d.leads.open)}
             sub={t("ldDueCount", { overdue: n(d.leads.follow_ups_overdue), today: n(d.leads.follow_ups_today) })}
+          />
+        )}
+        {d.approvals && (
+          <Kpi
+            testId="kpi-approvals"
+            icon={IconShieldCheck}
+            tone={d.approvals.pending > 0 ? "warn" : "accent"}
+            label={t("kpiApprovals")}
+            value={n(d.approvals.pending)}
+            sub={t("apKpiSub", { high: n(d.approvals.high_risk), soon: n(d.approvals.expiring_24h) })}
           />
         )}
         {d.my_tasks && (
@@ -123,6 +134,36 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
               ))}
             </ul>
           )}
+        </Card>
+      )}
+
+      {d.approvals && d.approvals.pending > 0 && (
+        <Card
+          title={t("apNextTitle")}
+          id="approvals-next-title"
+          className="mt-6 border-warn"
+          action={
+            <Link href="/approvals" className="text-sm font-semibold text-primary hover:underline">
+              {t("navApprovals")}
+            </Link>
+          }
+        >
+          <ul className="divide-y divide-border text-sm" data-testid="approvals-next">
+            {d.approvals.next.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <span className="min-w-0">
+                  <Link href={`/approvals/${a.id}`} dir="auto" className="font-semibold hover:text-primary hover:underline">
+                    {a.title}
+                  </Link>
+                  <span className="ms-2 text-xs text-muted">{td(`perm_${a.action}`, a.action)}</span>
+                </span>
+                <span className="flex items-center gap-2 text-xs">
+                  <RiskBadge risk={a.risk} />
+                  <TimeLeft iso={a.expires_at} />
+                </span>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 
@@ -327,7 +368,6 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
         <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3" data-testid="coming-list">
           {(
             [
-              ["modApprovals", 5],
               ["modAI", "6–7"],
               ["modProposals", 9],
               ["modFinance", 10],

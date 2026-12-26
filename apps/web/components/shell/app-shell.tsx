@@ -5,12 +5,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  IconActivity, IconBot, IconBriefcase, IconBuilding, IconChecklist, IconFolder, IconTarget, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
+  IconActivity, IconBot, IconBriefcase, IconBuilding, IconChecklist, IconShieldCheck, IconFolder, IconTarget, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
 } from "@/components/icons";
 import { Skeleton } from "@/components/ui";
 import type { MessageKey } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
+import { EmergencyBanner } from "@/components/approvals/emergency";
 
 type NavItem = { href: string; label: MessageKey; icon: (p: { className?: string }) => React.ReactNode; permission?: string };
 
@@ -22,6 +23,7 @@ const NAV: NavItem[] = [
   { href: "/clients", label: "navClients", icon: IconBriefcase, permission: "clients.read" },
   { href: "/projects", label: "navProjects", icon: IconFolder, permission: "projects.read" },
   { href: "/tasks", label: "navTasks", icon: IconChecklist, permission: "tasks.read" },
+  { href: "/approvals", label: "navApprovals", icon: IconShieldCheck, permission: "approvals.read" },
   { href: "/activity", label: "navActivity", icon: IconActivity, permission: "audit.read" },
   { href: "/status", label: "navStatus", icon: IconStatus },
 ];
@@ -216,6 +218,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <UserMenu />
           </div>
         </header>
+        <EmergencyBanner />
         <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 lg:px-8 lg:py-8">
           {children}
         </main>
