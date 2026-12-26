@@ -508,5 +508,80 @@ CREATE TRIGGER trg_tasks_updated_at BEFORE UPDATE ON tasks FOR EACH ROW EXECUTE 
 
 UPDATE alembic_version SET version_num='0008' WHERE alembic_version.version_num = '0007';
 
+-- Running upgrade 0008 -> 0009
+
+CREATE SEQUENCE approval_number_seq;
+
+CREATE TABLE system_controls (
+    id SERIAL NOT NULL, 
+    emergency_stop BOOLEAN DEFAULT false NOT NULL, 
+    emergency_reason VARCHAR(500), 
+    emergency_changed_at TIMESTAMP WITH TIME ZONE, 
+    emergency_changed_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_system_controls PRIMARY KEY (id), 
+    CONSTRAINT ck_system_controls_stop_has_reason CHECK (NOT emergency_stop OR length(trim(coalesce(emergency_reason, ''))) > 0), 
+    CONSTRAINT ck_system_controls_single_row CHECK (id = 1), 
+    CONSTRAINT fk_system_controls_emergency_changed_by_user_id_users FOREIGN KEY(emergency_changed_by_user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE TABLE approval_requests (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number INTEGER DEFAULT nextval('approval_number_seq') NOT NULL, 
+    action VARCHAR(30) NOT NULL, 
+    risk VARCHAR(10) NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    payload JSONB NOT NULL, 
+    payload_hash VARCHAR(64) NOT NULL, 
+    status VARCHAR(20) DEFAULT 'pending' NOT NULL, 
+    requested_by_user_id UUID, 
+    requested_by_agent_id UUID, 
+    related_type VARCHAR(20), 
+    related_id UUID, 
+    expires_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    decided_by_user_id UUID, 
+    decided_at TIMESTAMP WITH TIME ZONE, 
+    decision_note VARCHAR(1000), 
+    executed_at TIMESTAMP WITH TIME ZONE, 
+    execution_note TEXT, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_approval_requests PRIMARY KEY (id), 
+    CONSTRAINT ck_approval_requests_action_valid CHECK (action IN ('email.send', 'client.contact', 'social.publish', 'proposal.send', 'payment.make', 'website.modify', 'data.delete')), 
+    CONSTRAINT ck_approval_requests_payload_hash_sha256 CHECK (payload_hash ~ '^[0-9a-f]{64}$'), 
+    CONSTRAINT ck_approval_requests_related_type_valid CHECK (related_type IS NULL OR related_type IN ('lead', 'client', 'project', 'task')), 
+    CONSTRAINT ck_approval_requests_risk_valid CHECK (risk IN ('medium', 'high')), 
+    CONSTRAINT ck_approval_requests_executed_has_date CHECK (status <> 'executed' OR executed_at IS NOT NULL), 
+    CONSTRAINT ck_approval_requests_rejection_has_reason CHECK (status <> 'rejected' OR length(trim(coalesce(decision_note, ''))) > 0), 
+    CONSTRAINT ck_approval_requests_decided_has_date CHECK (status = 'pending' OR decided_at IS NOT NULL OR status = 'expired'), 
+    CONSTRAINT ck_approval_requests_status_valid CHECK (status IN ('pending', 'approved', 'rejected', 'cancelled', 'expired', 'executed')), 
+    CONSTRAINT ck_approval_requests_related_together CHECK ((related_type IS NULL) = (related_id IS NULL)), 
+    CONSTRAINT ck_approval_requests_title_not_blank CHECK (length(trim(title)) > 0), 
+    CONSTRAINT ck_approval_requests_single_requester CHECK (requested_by_user_id IS NULL OR requested_by_agent_id IS NULL), 
+    CONSTRAINT fk_approval_requests_decided_by_user_id_users FOREIGN KEY(decided_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_approval_requests_requested_by_agent_id_agents FOREIGN KEY(requested_by_agent_id) REFERENCES agents (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_approval_requests_requested_by_user_id_users FOREIGN KEY(requested_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_approval_requests_number UNIQUE (number)
+);
+
+CREATE INDEX ix_approval_requests_action ON approval_requests (action);
+
+CREATE INDEX ix_approval_requests_expires_at ON approval_requests (expires_at);
+
+CREATE INDEX ix_approval_requests_requested_by_agent_id ON approval_requests (requested_by_agent_id);
+
+CREATE INDEX ix_approval_requests_requested_by_user_id ON approval_requests (requested_by_user_id);
+
+CREATE INDEX ix_approval_requests_status ON approval_requests (status);
+
+CREATE TRIGGER trg_approval_requests_updated_at BEFORE UPDATE ON approval_requests FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_system_controls_updated_at BEFORE UPDATE ON system_controls FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+INSERT INTO system_controls (id, emergency_stop) VALUES (1, false);
+
+UPDATE alembic_version SET version_num='0009' WHERE alembic_version.version_num = '0008';
+
 COMMIT;
 

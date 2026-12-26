@@ -25,7 +25,7 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 ## Permissions (RBAC)
 
 - Users have roles; roles have permissions (`database/seeds/roles.json`).
-- `ceo`: all 20 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `notifications.read`.
+- `ceo`: all 22 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `notifications.read`.
 - New permissions are added to existing databases by `db-init` (the seed inserts what is missing).
 - Every protected endpoint declares what it needs. No session → **401**; missing permission → **403** with the permission name, and the denial is audited.
 
@@ -51,11 +51,33 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `POST`, `PATCH`, `DELETE /api/v1/projects...` (incl. milestones) | `projects.manage` |
 | `GET /api/v1/tasks...` | `tasks.read` |
 | `POST`, `PATCH`, `DELETE /api/v1/tasks...` | `tasks.manage` |
+| `GET /api/v1/approvals...` | `approvals.read` |
+| `POST /api/v1/approvals` | `approvals.request` |
+| `POST /api/v1/approvals/{id}/approve`, `/reject` | `approvals.decide` |
+| `POST /api/v1/approvals/{id}/cancel` | the person who asked (with `approvals.request`) or `approvals.decide` |
+| `GET /api/v1/system/emergency-stop` | any signed-in user |
+| `POST /api/v1/system/emergency-stop` | `agents.control` |
 | `POST /api/v1/leads/{id}/convert` | `leads.manage` **and** `clients.manage` |
 
 ## AI employee permissions
 
-Each AI employee stores which actions it may take (`app/ai/policy.py`): read (`company.read`, `audit.read`), prepare (`drafts.create`, `research.public`) and external (`email.send`, `client.contact`, `social.publish`, `proposal.send`, `payment.make`, `website.modify`, `data.delete`). External actions are marked `requires_approval`: even when granted they will always wait for the CEO's approval — the runtime that enforces this arrives with the AI provider in Phases 6–7. Until then no AI employee can be activated, so none of these permissions can be used.
+Each AI employee stores which actions it may take (`app/ai/policy.py`): read (`company.read`, `audit.read`), prepare (`drafts.create`, `research.public`) and external (`email.send`, `client.contact`, `social.publish`, `proposal.send`, `payment.make`, `website.modify`, `data.delete`). External actions are marked `requires_approval`: even when granted they always wait for the CEO's approval through the approval queue and the execution guard below (built in 5.7; used by the AI runtime from Phase 7). Until then no AI employee can be activated, so none of these permissions can be used.
+
+## Approvals and the execution guard (Phase 5.7)
+
+Every external or irreversible action (the "external" group above) goes through an approval request (`approval_requests`, `app/core/approvals.py`):
+
+- **Exact content.** A request stores the exact payload (who / what / amount) and its SHA-256 fingerprint (canonical JSON, key order does not matter). The approval is bound to that fingerprint.
+- **Fixed risk.** The risk level comes from the action (`ACTION_RISK` in `app/ai/policy.py`: payments, website changes and deletions are high), not from the requester.
+- **Decisions.** `approvals.decide` approves or rejects; rejecting needs a reason; a decided request cannot be decided again. The person who asked, or an approver, can withdraw a waiting or approved-but-unused request. The CEO approving his own request is allowed and recorded as `self_approved`.
+- **Expiry.** Each request is valid 1 hour to 30 days (default 3 days). Waiting requests past their time become `expired` (recorded by the system); an approved request can only be used before the same time.
+- **AI employees as requesters** (from Phase 7): an AI employee can only ask for actions it was granted on its profile; deleting it withdraws what it was still waiting for.
+- **The guard.** Executors must call `consume_approval(db, approval_id, action=…, payload=…, executor=…)` right before acting. It refuses — and records `approval.execution_blocked` with the reason — when the emergency stop is on, the request is not approved, already used, expired, for another action, or the payload's fingerprint differs. It locks the row, so two workers can never use one approval twice. On success it marks the request `executed` (`approval.executed`).
+- Nothing in Phase 5.7 executes actions: the guard is in place and tested for the executors that come later.
+
+## Emergency stop
+
+One switch (`system_controls`, single row) for the whole company, changed with `agents.control` (`POST /api/v1/system/emergency-stop`; turning it on needs a reason). While it is on: nothing can be approved, and the guard refuses every execution; requests can still be queued and rejected. Every signed-in user sees a red banner. Both changes are audited (`system.emergency_stop_on` / `_off`).
 
 ## CSRF
 
@@ -89,6 +111,11 @@ Append-only (database trigger). Phase 3 records:
 | `project.milestone_added`, `_done`, `_reopened`, `_updated`, `_moved`, `_deleted` | milestone title and what changed |
 | `task.created`, `task.deleted` | snapshot (deleted subtasks counted) |
 | `task.updated`, `task.status_changed`, `task.assigned` | with `changes: {field: [old, new]}`; `subtasks_moved` when a project change moved subtasks |
+| `approval.requested` | action, risk, title, fingerprint, expiry (actor = person or AI employee) |
+| `approval.approved`, `approval.rejected`, `approval.cancelled` | note, fingerprint, `self_approved` |
+| `approval.expired` | by the system |
+| `approval.executed`, `approval.execution_blocked` | by the executor; refusal reason |
+| `system.emergency_stop_on`, `system.emergency_stop_off` | reason |
 | `lead.converted` | client id and name, whether it was created or linked, stage change; the new client also gets `client.created` with `from_lead` |
 | `agent.updated`, `agent.status_changed`, `agent.moved` | with `changes: {field: [old, new]}`; a move also records `head_of_old_department_cleared` |
 

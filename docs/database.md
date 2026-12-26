@@ -42,6 +42,8 @@ All tables use UUID primary keys (`gen_random_uuid()`), and `created_at` / `upda
 | `projects` | Projects (0007) | `number` from `project_number_seq` (shown as PRJ-0001, never reused); `client_id` → clients **RESTRICT** (NULL = internal); `type`, `status` (planning/in_progress/on_hold/review/completed/cancelled), `priority` checked; `due_date ≥ start_date`; `completed_at` set exactly when completed; `budget ≥ 0` + currency; manager/creator → users and department → departments, SET NULL |
 | `project_milestones` | Ordered steps of a project (0007) | `title` not blank; `position ≥ 0`; `done_at` set exactly when done; cascade with the project |
 | `tasks` | Tasks and subtasks (0008) | `number` from `task_number_seq` (TSK-0001, never reused); `project_id` → projects **CASCADE** (NULL = standalone); `parent_task_id` → tasks CASCADE (not itself; one level enforced by the API); `status` todo/in_progress/review/done; `priority` checked; `completed_at` set exactly when done; assignee/creator → users SET NULL |
+| `approval_requests` | Approval queue (0009) | `number` from `approval_number_seq` (APR-0001); `action` from the external-action catalog; `risk`; `payload` JSONB + `payload_hash` (64 hex); `status` pending/approved/rejected/cancelled/expired/executed; at most one requester (user or AI employee, SET NULL); rejected needs a note; related lead/client/project/task given together; `expires_at`; decision and execution times |
+| `system_controls` | Company-wide switches (0009) | exactly one row (`id = 1`, created switched off); the emergency stop needs a reason while on |
 | `notifications` | Per-user notifications | cascade on user delete; `severity` info/success/warning/error; partial index for unread |
 
 Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles`, `Department.agents`, `Agent.department`.
@@ -51,7 +53,7 @@ Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles
 | Source file | Content |
 |---|---|
 | `database/seeds/departments.json` | 7 departments (English + Arabic) |
-| `database/seeds/roles.json` | 20 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
+| `database/seeds/roles.json` | 22 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
 | `ai/employees/employees.json` | 5 AI employees and their departments |
 | `ai/prompts/*.md` | Role instructions; `_shared-rules.md` (honesty + CEO approval rules) is appended to every employee |
 
@@ -67,4 +69,4 @@ All five start with `status = draft`, no AI model, no tools and no permissions. 
 
 ## Not yet created (added by later phases through new migrations)
 
-deals, proposals, workflows, workflow_runs, agent_runs, agent_memory, approvals, knowledge_base, documents, support_tickets, invoices, expenses, transactions, agent_metrics.
+deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge_base, documents, support_tickets, invoices, expenses, transactions, agent_metrics.

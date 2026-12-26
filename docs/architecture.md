@@ -51,6 +51,7 @@ Decisions:
 - **Project progress is measured, not typed**: the share of milestones marked done (no milestones → no progress shown). Project numbers (`PRJ-0001`) come from a database sequence and are never reused.
 - **Clients with projects cannot be deleted** (database RESTRICT + 409 `client_has_projects`); their status is set to "former" instead.
 - **Tasks have one level of subtasks.** A subtask always lives in its parent's project; tasks of a deleted project are deleted with it. Assignees are people for now; AI employees get tasks once they can work (Phase 7+). Changing a task needs `tasks.manage` (no "own task only" rule yet).
+- **Nothing external happens without an approval for that exact content.** `app/core/approvals.py` holds the queue, the emergency stop and `consume_approval()`, the guard every executor (Phase 7+) must call. See security.md.
 - **No fake activity.** An AI employee can be `draft`, `paused` or `disabled`; `active` returns 409 `model_not_configured` until a model is connected in Phase 6. There are no tools yet, so `tools` only accepts `[]`.
 
 ### API (implemented)
@@ -105,6 +106,11 @@ Decisions:
 | POST | `/api/v1/tasks` | `{title, description?, project_id?, parent_task_id?, assignee_user_id?, status?, priority?, due_date?}`; a subtask takes its parent's project; `tasks.manage` |
 | PATCH | `/api/v1/tasks/{id}` | any field; moving a task to another project moves its subtasks; a subtask cannot change project; `tasks.manage` |
 | DELETE | `/api/v1/tasks/{id}` | with its subtasks; `tasks.manage` |
+| GET | `/api/v1/approvals` | `?status=<one or several>&action=&mine=&q=<title or APR-0001>&sort=expiring|newest&limit=&offset=`; `approvals.read` |
+| GET | `/api/v1/approvals/catalog` · `/summary` · `/{id}` | actions + risk; waiting count, high risk, expiring in 24h, emergency state; request with exact payload and fingerprint; `approvals.read` |
+| POST | `/api/v1/approvals` | `{action, title, target, content, amount?, currency?, related_type?, related_id?, expires_in_hours?}`; `approvals.request` |
+| POST | `/api/v1/approvals/{id}/approve` · `/reject` · `/cancel` | `{note?}` (reject needs it); see security.md |
+| GET / POST | `/api/v1/system/emergency-stop` | `{active, reason}`; read: any signed-in user, change: `agents.control` |
 | POST | `/api/v1/leads/{id}/convert` | `{client_id?}`: create a client from the lead (409 `name_taken` / `email_taken` with the existing client so the UI can offer linking) or link an existing one; stage becomes won; `leads.manage` + `clients.manage` |
 | GET | `/api/v1/dashboard/summary` | departments, AI employees, users, unread notifications, security (7 days), recent activity — each only with the matching read permission |
 
