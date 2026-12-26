@@ -216,7 +216,7 @@ export function ApprovalDetail({ approvalId }: { approvalId: string }) {
             {a.status === "approved" && <p className="text-sm" data-testid="approval-valid">{t("apApprovedValid", { date: formatDateTime(lang, a.expires_at) })}</p>}
             {a.status === "executed" && a.executed_at && <p className="text-sm">{t("apExecutedAt", { date: formatDateTime(lang, a.executed_at) })}</p>}
             {a.decided_by && (
-              <dl className="mt-3 grid gap-3 border-t border-border pt-3 text-sm">
+              <dl className={`grid gap-3 text-sm ${a.status === "approved" || a.status === "executed" ? "mt-3 border-t border-border pt-3" : ""}`}>
                 <Row label={t("apDecidedBy")}>
                   {a.decided_by.full_name} · <bdi className="text-xs text-muted">{a.decided_at ? formatDateTime(lang, a.decided_at) : ""}</bdi>
                 </Row>
