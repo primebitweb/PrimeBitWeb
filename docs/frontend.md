@@ -33,12 +33,15 @@ Same rules as primebitweb.github.io (identity book v2.0):
 | `app/(app)/projects/[id]` | Project page: status buttons (completing with open milestones asks first), details, milestones (tick instantly, add with due date, move up/down, remove) with progress bar, description, history |
 | `app/(app)/tasks` | Tasks: "My tasks" / "All tasks", list or board (a column per status), search by title or TSK number, status / date / priority / project filters, sort, paging; change status straight from a row or card |
 | `app/(app)/tasks/[id]` | Task page: status buttons (done with open subtasks asks first), details, description, subtasks (tick instantly, add, remove), link back to the parent, history |
+| `app/(app)/approvals` | Approval queue (waiting first, soonest to expire), emergency-stop control, filters (status, action, asked by me), search, "Request approval" |
+| `app/(app)/approvals/[id]` | Request page: exact content, amount, fingerprint; approve (blocked during an emergency stop), reject with reason, withdraw; who asked (person or AI employee), related record, history |
 | `app/(app)/activity`, `profile`, `settings`, `status` | Activity log, Profile, Settings, System status |
 | `components/shell/app-shell.tsx` | `AppShell`, `Guard` (per-page sign-in check), language and theme toggles |
 | `components/ui.tsx` | Card, PageHeader, Badge, Button, Skeleton, ErrorBox, Dialog, ConfirmDialog, error-text helpers |
 | `components/departments/` | department form (create/edit) and detail |
 | `components/agents/` | AI employee forms (profile, instructions) and detail |
 | `components/clients/` | client form (create/edit) and detail |
+| `components/approvals/` | request form, risk badge, time left, request page, emergency-stop control and the red banner shown to everyone while it is on |
 | `components/tasks/` | task form (project search, "assign to me"), status select, task line info, task detail |
 | `components/projects/` | project form (client search that works with any number of clients, budget numbers only), progress bar, due date, project detail |
 | `components/leads/` | lead form, follow-up chip, date helpers and lead detail |
