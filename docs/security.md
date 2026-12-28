@@ -75,6 +75,13 @@ Every external or irreversible action (the "external" group above) goes through 
 - **The guard.** Executors must call `consume_approval(db, approval_id, action=…, payload=…, executor=…)` right before acting. It refuses — and records `approval.execution_blocked` with the reason — when the emergency stop is on, the request is not approved, already used, expired, for another action, or the payload's fingerprint differs. It locks the row, so two workers can never use one approval twice. On success it marks the request `executed` (`approval.executed`).
 - Nothing in Phase 5.7 executes actions: the guard is in place and tested for the executors that come later.
 
+## Notifications
+
+- Everyone with `notifications.read` sees and changes **only their own** notifications; another person's answers 404, and "mark all read" only touches your own.
+- A notification goes only to active users who are allowed to open what it links to (approval requests → `approvals.decide`; decisions → `approvals.read`; tasks → `tasks.read`; leads → `leads.read`). You are never notified about your own action.
+- Notifications are in-app only: no email, WhatsApp or push. Sending anything outside the system stays behind approvals.
+- Read notifications older than 90 days are removed; unread ones stay.
+
 ## Emergency stop
 
 One switch (`system_controls`, single row) for the whole company, changed with `agents.control` (`POST /api/v1/system/emergency-stop`; turning it on needs a reason). While it is on: nothing can be approved, and the guard refuses every execution; requests can still be queued and rejected. Every signed-in user sees a red banner. Both changes are audited (`system.emergency_stop_on` / `_off`).

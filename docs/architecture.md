@@ -51,6 +51,7 @@ Decisions:
 - **Project progress is measured, not typed**: the share of milestones marked done (no milestones → no progress shown). Project numbers (`PRJ-0001`) come from a database sequence and are never reused.
 - **Clients with projects cannot be deleted** (database RESTRICT + 409 `client_has_projects`); their status is set to "former" instead.
 - **Tasks have one level of subtasks.** A subtask always lives in its parent's project; tasks of a deleted project are deleted with it. Assignees are people for now; AI employees get tasks once they can work (Phase 7+). Changing a task needs `tasks.manage` (no "own task only" rule yet).
+- **Notifications are written with the change they report** (`app/core/notify.py`, same transaction): never to the person who did it, only to active users with permission to open what they link to. Reminders (task overdue / due today, lead follow-up, approval expiring) are created when the bell, the notifications page or the dashboard is opened, once per user and key (`dedupe_key`), until background jobs exist (Phase 8). In-app only — nothing is emailed or messaged.
 - **Nothing external happens without an approval for that exact content.** `app/core/approvals.py` holds the queue, the emergency stop and `consume_approval()`, the guard every executor (Phase 7+) must call. See security.md.
 - **No fake activity.** An AI employee can be `draft`, `paused` or `disabled`; `active` returns 409 `model_not_configured` until a model is connected in Phase 6. There are no tools yet, so `tools` only accepts `[]`.
 
@@ -111,6 +112,9 @@ Decisions:
 | POST | `/api/v1/approvals` | `{action, title, target, content, amount?, currency?, related_type?, related_id?, expires_in_hours?}`; `approvals.request` |
 | POST | `/api/v1/approvals/{id}/approve` · `/reject` · `/cancel` | `{note?}` (reject needs it); see security.md |
 | GET / POST | `/api/v1/system/emergency-stop` | `{active, reason}`; read: any signed-in user, change: `agents.control` |
+| GET | `/api/v1/notifications` | your own, newest first; `?status=all|unread&category=approvals|tasks|leads|system&limit=&offset=`; total, unread, unread per category; `notifications.read` |
+| GET | `/api/v1/notifications/unread` | unread count + latest few (`?latest=8`) for the bell |
+| POST | `/api/v1/notifications/{id}/read` · `/unread` · `/api/v1/notifications/read-all?category=` | your own only (someone else's = 404) |
 | POST | `/api/v1/leads/{id}/convert` | `{client_id?}`: create a client from the lead (409 `name_taken` / `email_taken` with the existing client so the UI can offer linking) or link an existing one; stage becomes won; `leads.manage` + `clients.manage` |
 | GET | `/api/v1/dashboard/summary` | departments, AI employees, users, unread notifications, security (7 days), recent activity — each only with the matching read permission |
 
@@ -138,4 +142,4 @@ See [database.md](database.md). Integrity rules live in PostgreSQL itself (check
 
 | Phase | Adds |
 |---|---|
-| 6+ | AI provider abstraction, agents, LangGraph workflows, approvals, global stop |
+| 6+ | AI provider abstraction, agents, LangGraph workflows (approvals and the global stop exist since 5.7) |

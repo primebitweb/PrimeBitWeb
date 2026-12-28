@@ -44,7 +44,7 @@ All tables use UUID primary keys (`gen_random_uuid()`), and `created_at` / `upda
 | `tasks` | Tasks and subtasks (0008) | `number` from `task_number_seq` (TSK-0001, never reused); `project_id` → projects **CASCADE** (NULL = standalone); `parent_task_id` → tasks CASCADE (not itself; one level enforced by the API); `status` todo/in_progress/review/done; `priority` checked; `completed_at` set exactly when done; assignee/creator → users SET NULL |
 | `approval_requests` | Approval queue (0009) | `number` from `approval_number_seq` (APR-0001); `action` from the external-action catalog; `risk`; `payload` JSONB + `payload_hash` (64 hex); `status` pending/approved/rejected/cancelled/expired/executed; at most one requester (user or AI employee, SET NULL); rejected needs a note; related lead/client/project/task given together; `expires_at`; decision and execution times |
 | `system_controls` | Company-wide switches (0009) | exactly one row (`id = 1`, created switched off); the emergency stop needs a reason while on |
-| `notifications` | Per-user notifications | cascade on user delete; `severity` info/success/warning/error; partial index for unread |
+| `notifications` | Per-user notifications | cascade on user delete; `type` (catalog in `app/core/notify.py`); `severity` info/success/warning/error; English `title`/`body` + `params` (JSONB) the interface turns into the reader's language; `link`; `entity_type`/`entity_id` together (0010); `dedupe_key` unique per user when set (reminders appear once); indexes: unread per user, newest per user; read ones older than 90 days are removed |
 
 Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles`, `Department.agents`, `Agent.department`.
 

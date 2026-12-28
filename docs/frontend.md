@@ -34,6 +34,7 @@ Same rules as primebitweb.github.io (identity book v2.0):
 | `app/(app)/tasks` | Tasks: "My tasks" / "All tasks", list or board (a column per status), search by title or TSK number, status / date / priority / project filters, sort, paging; change status straight from a row or card |
 | `app/(app)/tasks/[id]` | Task page: status buttons (done with open subtasks asks first), details, description, subtasks (tick instantly, add, remove), link back to the parent, history |
 | `app/(app)/approvals` | Approval queue (waiting first, soonest to expire), emergency-stop control, filters (status, action, asked by me), search, "Request approval" |
+| `app/(app)/notifications` | Your notifications: all / unread, by type (approvals, tasks, leads, system) with unread counts, mark one read/unread, mark all read (per type), paging; opening one marks it read and goes to what it is about |
 | `app/(app)/approvals/[id]` | Request page: exact content, amount, fingerprint; approve (blocked during an emergency stop), reject with reason, withdraw; who asked (person or AI employee), related record, history |
 | `app/(app)/activity`, `profile`, `settings`, `status` | Activity log, Profile, Settings, System status |
 | `components/shell/app-shell.tsx` | `AppShell`, `Guard` (per-page sign-in check), language and theme toggles |
@@ -82,3 +83,7 @@ With Cache Components, a layout must always render `{children}`. The sign-in che
 ## Ended sessions
 
 `apiFetch` sends a `pbw:session-ended` event on any 401 except sign-in. `SessionProvider` then switches to signed-out, and `Guard` opens `/login?next=<page>&ended=1`. The sign-in page explains that the session ended and returns to `next` afterwards.
+
+## Notification bell
+
+`components/notifications/bell.tsx` sits in the header for everyone with `notifications.read`. It shows the unread count (99+ above 99) and the latest 8, with "mark all read" and "view all". It refreshes every minute while the tab is visible, on focus, and after changes (`pbw:notifications-changed`). When the count changes it sends `pbw:notifications-arrived` so an open notifications page refreshes too. Texts come from `n_<type>` keys with values from `params`; each value is wrapped in `<bdi>` so Arabic and English names mix correctly (`notification-view.tsx`). Old notifications fall back to the stored English title.
