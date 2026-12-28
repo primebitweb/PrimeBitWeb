@@ -90,6 +90,41 @@ def read_password(from_stdin: bool) -> str:
     return first
 
 
+def ai_test(db: Session, settings, model: str | None) -> int:
+    """Same check as the "Test connection" button; logged in the AI execution log as purpose=cli_test."""
+    from app.ai.client import AIError, complete
+    from app.api.v1.ai import ConnectionCheck
+    from app.ai.providers import ProviderError, build_provider
+
+    print(f"Provider : {settings.ai_provider}")
+    if settings.ai_provider == "none":
+        print("ERROR: AI_PROVIDER=none. Set AI_PROVIDER, AI_API_KEY and AI_MODEL in .env (see .env.example).", file=sys.stderr)
+        return 2
+    try:
+        print(f"Address  : {build_provider(settings).public_url}")
+    except ProviderError as e:
+        print(f"ERROR: {e.message}", file=sys.stderr)
+        return 2
+    print(f"Model    : {model or settings.ai_model_effective or '-'}")
+    print(f"API key  : {'set' if settings.ai_api_key.get_secret_value() else 'not set'}")
+    messages = [
+        {"role": "system", "content": "You are the AI engine of PrimeBitWeb AI Company OS. This is a connection test from the command line."},
+        {"role": "user", "content": "Connection test. Set ok to true and put one short, friendly sentence in Egyptian Arabic greeting the PrimeBitWeb team in message."},
+    ]
+    try:
+        r = complete(db, messages, purpose="cli_test", model=model, schema=ConnectionCheck, max_tokens=300, settings=settings)
+    except AIError as e:
+        print(f"FAILED  : {e.code}: {e.message}", file=sys.stderr)
+        return 1
+    u = r.usage
+    print("Result   : OK — a real answer came back from the provider")
+    print(f"Answer   : {r.data.message}")
+    print(f"Model    : {r.model_used or '-'} (as reported by the provider)")
+    print(f"Time     : {r.latency_ms} ms, attempts: {r.attempts}")
+    print(f"Tokens   : {u.total_tokens if u and u.total_tokens is not None else 'not reported'}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="PrimeBitWeb account administration")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -103,12 +138,16 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--email", required=True)
     s.add_argument("--password-stdin", action="store_true")
     sub.add_parser("list-users", help="list users and their roles")
+    t = sub.add_parser("ai-test", help="send one real request to the configured AI provider and show the result")
+    t.add_argument("--model", default=None, help="model to try (default: AI_MODEL)")
     args = parser.parse_args(argv)
 
     settings = get_settings()
     engine = get_engine(settings.database_url, settings.db_connect_timeout)
     try:
         with Session(engine) as db:
+            if args.cmd == "ai-test":
+                return ai_test(db, settings, args.model)
             if args.cmd == "list-users":
                 users = list(db.scalars(select(User).order_by(User.created_at)))
                 if not users:

@@ -73,6 +73,7 @@ class SystemControl(Timestamps, Base):
     __table_args__ = (
         CheckConstraint("id = 1", name="single_row"),
         CheckConstraint("NOT emergency_stop OR length(trim(coalesce(emergency_reason, ''))) > 0", name="stop_has_reason"),
+        CheckConstraint("NOT ai_paused OR length(trim(coalesce(ai_pause_reason, ''))) > 0", name="ai_pause_has_reason"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -80,3 +81,8 @@ class SystemControl(Timestamps, Base):
     emergency_reason: Mapped[str | None] = mapped_column(String(500))
     emergency_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     emergency_changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+    # Global AI pause (Phase 6): no request goes to the AI provider while it is on.
+    ai_paused: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    ai_pause_reason: Mapped[str | None] = mapped_column(String(500))
+    ai_pause_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ai_pause_changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))

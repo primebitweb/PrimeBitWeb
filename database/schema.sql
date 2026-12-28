@@ -601,5 +601,63 @@ CREATE UNIQUE INDEX uq_notifications_user_dedupe ON notifications (user_id, dedu
 
 UPDATE alembic_version SET version_num='0010' WHERE alembic_version.version_num = '0009';
 
+-- Running upgrade 0010 -> 0011
+
+CREATE TABLE ai_runs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    purpose VARCHAR(50) NOT NULL, 
+    provider VARCHAR(30) NOT NULL, 
+    model VARCHAR(150), 
+    model_used VARCHAR(150), 
+    status VARCHAR(10) DEFAULT 'running' NOT NULL, 
+    error_code VARCHAR(50), 
+    error_message VARCHAR(500), 
+    http_status INTEGER, 
+    latency_ms INTEGER, 
+    prompt_tokens INTEGER, 
+    completion_tokens INTEGER, 
+    total_tokens INTEGER, 
+    usage_reported BOOLEAN DEFAULT false NOT NULL, 
+    structured BOOLEAN DEFAULT false NOT NULL, 
+    attempts INTEGER DEFAULT 1 NOT NULL, 
+    input_preview TEXT, 
+    output_preview TEXT, 
+    requested_by_user_id UUID, 
+    agent_id UUID, 
+    started_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    finished_at TIMESTAMP WITH TIME ZONE, 
+    CONSTRAINT pk_ai_runs PRIMARY KEY (id), 
+    CONSTRAINT ck_ai_runs_finished_has_date CHECK (status = 'running' OR finished_at IS NOT NULL), 
+    CONSTRAINT ck_ai_runs_failure_has_code CHECK (status IN ('running', 'success') OR error_code IS NOT NULL), 
+    CONSTRAINT ck_ai_runs_status_valid CHECK (status IN ('running', 'success', 'error', 'blocked')), 
+    CONSTRAINT ck_ai_runs_tokens_non_negative CHECK (coalesce(prompt_tokens, 0) >= 0 AND coalesce(completion_tokens, 0) >= 0 AND coalesce(total_tokens, 0) >= 0), 
+    CONSTRAINT ck_ai_runs_latency_non_negative CHECK (latency_ms IS NULL OR latency_ms >= 0), 
+    CONSTRAINT ck_ai_runs_purpose_not_blank CHECK (length(trim(purpose)) > 0), 
+    CONSTRAINT fk_ai_runs_agent_id_agents FOREIGN KEY(agent_id) REFERENCES agents (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_ai_runs_requested_by_user_id_users FOREIGN KEY(requested_by_user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_ai_runs_agent_id ON ai_runs (agent_id);
+
+CREATE INDEX ix_ai_runs_requested_by_user_id ON ai_runs (requested_by_user_id);
+
+CREATE INDEX ix_ai_runs_started_at ON ai_runs (started_at);
+
+CREATE INDEX ix_ai_runs_status_started ON ai_runs (status, started_at);
+
+ALTER TABLE system_controls ADD COLUMN ai_paused BOOLEAN DEFAULT false NOT NULL;
+
+ALTER TABLE system_controls ADD COLUMN ai_pause_reason VARCHAR(500);
+
+ALTER TABLE system_controls ADD COLUMN ai_pause_changed_at TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE system_controls ADD COLUMN ai_pause_changed_by_user_id UUID;
+
+ALTER TABLE system_controls ADD CONSTRAINT fk_system_controls_ai_pause_changed_by_user_id_users FOREIGN KEY(ai_pause_changed_by_user_id) REFERENCES users (id) ON DELETE SET NULL;
+
+ALTER TABLE system_controls ADD CONSTRAINT ck_system_controls_ai_pause_has_reason CHECK (NOT ai_paused OR length(trim(coalesce(ai_pause_reason, ''))) > 0);
+
+UPDATE alembic_version SET version_num='0011' WHERE alembic_version.version_num = '0010';
+
 COMMIT;
 

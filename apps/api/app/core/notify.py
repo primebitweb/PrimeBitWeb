@@ -44,6 +44,8 @@ TYPES: dict[str, tuple[str, str]] = {
     "lead.follow_up_due": ("leads", "info"),
     "system.emergency_stop_on": ("system", "error"),
     "system.emergency_stop_off": ("system", "success"),
+    "system.ai_paused": ("system", "warning"),
+    "system.ai_resumed": ("system", "success"),
 }
 CATEGORIES = ("approvals", "tasks", "leads", "system")
 
