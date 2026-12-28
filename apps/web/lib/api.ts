@@ -142,6 +142,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Sent on window when the API answers 401 (session expired, revoked or missing) to any call but sign-in. */
+export const SESSION_ENDED_EVENT = "pbw:session-ended";
+
 /** Call the PrimeBitWeb API. Sends the session cookie; times out; turns error bodies into ApiError. */
 export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutMs = 8000): Promise<T> {
   const controller = new AbortController();
@@ -164,6 +167,9 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
           : code === "database_unavailable"
             ? "Database unavailable"
             : `API responded with ${res.status}`;
+      if (res.status === 401 && path !== "/auth/login" && typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT, { detail: code ?? "not_authenticated" }));
+      }
       throw new ApiError(message, res.status, code, typeof detail === "object" && detail ? detail : undefined);
     }
     return res.status === 204 ? (undefined as T) : ((await res.json()) as T);

@@ -1,13 +1,14 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, getMe, logout as apiLogout, type Me, updateMe } from "./api";
+import { ApiError, getMe, logout as apiLogout, type Me, SESSION_ENDED_EVENT, updateMe } from "./api";
 import { usePrefs } from "./prefs";
 
 type SessionState =
   | { status: "loading" }
   | { status: "authenticated"; me: Me }
-  | { status: "anonymous" }
+  /** `ended`: the session stopped while the app was open (expired, signed out elsewhere, account disabled). */
+  | { status: "anonymous"; ended?: boolean }
   | { status: "error"; error: ApiError };
 
 type Session = SessionState & {
@@ -39,6 +40,14 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void refresh();
   }, [refresh]);
+
+  // Any API call answering 401 means the session is over: leave the page for sign-in
+  // instead of showing empty lists and English "Sign in required" errors.
+  useEffect(() => {
+    const onEnded = () => setState((s) => (s.status === "authenticated" ? { status: "anonymous", ended: true } : s));
+    window.addEventListener(SESSION_ENDED_EVENT, onEnded);
+    return () => window.removeEventListener(SESSION_ENDED_EVENT, onEnded);
+  }, []);
 
   // Language sync, in one effect so the two directions cannot race:
   // right after sign-in the account's language wins; after that, changing the

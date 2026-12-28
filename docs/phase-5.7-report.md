@@ -86,9 +86,27 @@ Fixed during testing:
 - An empty divider in the decision card of rejected requests.
 - One list-filter test step depended on leftovers from earlier runs.
 
+## Fix after the CEO's first try (2026-12-28)
+
+Reported: the action list in "Request approval" was empty and saving said "Sign in required".
+
+- Cause: the session had expired (sessions last 12 hours from sign-in) while the page was open. The app only checked the session when it first loaded, so later calls failed quietly.
+- Now:
+  - Any 401 from the API (other than sign-in itself) ends the session in the app.
+  - The app opens the sign-in page with a message explaining the session ended.
+  - After signing in, you go back to the same page.
+  - These errors now have Arabic text.
+  - If the action list can't load, the form shows the reason and a "Try again" button instead of an empty list.
+- Tests:
+  - Browser: session made 13 hours old while on /approvals → sign-in page with the message → sign in → back to /approvals?sort=newest → 7 actions, choosing works.
+  - Action list failing (500) → error + retry → 7 actions.
+  - Wrong password still shows the normal sign-in error.
+  - The approvals browser test (14 steps) re-run: PASS, no console errors.
+
 ## Known issues
 
 - Nothing executes yet; the guard is used only by tests until the AI runtime (Phase 7).
 - Requests can't be edited; withdraw and ask again, which keeps the fingerprint honest.
 - No notification when a request arrives or is about to expire (module 5.8).
+- Sessions still end 12 hours after sign-in, even while working (a security default, `SESSION_TTL_HOURS`); the app now takes you to sign in and back instead of failing quietly.
 - Expiry is applied when the queue, a request or the dashboard is opened, not by a background job; the guard always checks the time itself.

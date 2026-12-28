@@ -237,8 +237,10 @@ export function Guard({ children }: { children: React.ReactNode }) {
   // The current path is read in the browser only when redirecting, so Guard uses no
   // URL hooks and pages with dynamic segments can still be prerendered (Next.js 16).
   useEffect(() => {
-    if (session.status === "anonymous") router.replace(`/login?next=${encodeURIComponent(window.location.pathname)}`);
-  }, [session.status, router]);
+    if (session.status !== "anonymous") return;
+    const next = encodeURIComponent(window.location.pathname + window.location.search);
+    router.replace(`/login?next=${next}${session.ended ? "&ended=1" : ""}`);
+  }, [session, router]);
 
   if (session.status === "authenticated") return <>{children}</>;
 
