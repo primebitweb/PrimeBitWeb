@@ -26,6 +26,13 @@ from app import __version__
 
 USER_AGENT = f"PrimeBitWeb-AI-Company-OS/{__version__}"
 MAX_RESPONSE_BYTES = 2_000_000
+LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+
+# A provider on this computer (FreeLLMAPI's desktop app) is always reached directly: a proxy set in
+# Windows' Internet settings must not swallow or delay requests to 127.0.0.1. Remote providers still
+# follow the system proxy settings.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+_SYSTEM = urllib.request.build_opener()
 
 
 class ProviderError(Exception):
@@ -98,7 +105,8 @@ class OpenAICompatibleProvider:
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         started = time.monotonic()
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as res:  # noqa: S310 (configured http/https URL)
+            opener = _DIRECT if (urllib.parse.urlsplit(url).hostname or "").lower() in LOOPBACK else _SYSTEM
+            with opener.open(req, timeout=timeout) as res:
                 raw = res.read(MAX_RESPONSE_BYTES + 1)
                 status = res.status
         except urllib.error.HTTPError as e:

@@ -150,7 +150,11 @@ def clean(db):
 
 
 def settings(url, base, **kw):
-    return Settings(app_env="test", database_url=url, ai_provider="freellmapi", ai_base_url=base, ai_api_key=KEY, ai_model="auto", **kw)
+    """Everything AI-related is given here, so the developer's own .env (with a real key) never changes the tests."""
+    values = dict(app_env="test", database_url=url, ai_provider="freellmapi", ai_base_url=base, ai_api_key=KEY, ai_model="auto",
+                  ai_timeout_seconds=5, ai_max_output_tokens=1024, ai_daily_request_limit=500, ai_daily_token_limit=500_000)
+    values.update(kw)
+    return Settings(**values)
 
 
 def client(url, base, who=CEO, **kw):
@@ -176,13 +180,23 @@ MSG = [{"role": "user", "content": "Connection test"}]
 
 # ---------- settings ----------
 
-def test_settings_defaults_and_validation(url):
-    s = Settings(app_env="test", database_url=url, ai_provider="freellmapi", ai_api_key=KEY)
+@pytest.fixture
+def no_ai_env(monkeypatch):
+    """Defaults as on a fresh install: ignore AI_* from the environment and from .env."""
+    import os
+    for k in list(os.environ):
+        if k.upper().startswith("AI_"):
+            monkeypatch.delenv(k)
+    return {"_env_file": None}
+
+
+def test_settings_defaults_and_validation(url, no_ai_env):
+    s = Settings(app_env="test", database_url=url, ai_provider="freellmapi", ai_api_key=KEY, **no_ai_env)
     assert s.ai_base_url_effective == "http://127.0.0.1:31415/v1" and s.ai_model_effective == "auto"
-    s2 = Settings(app_env="test", database_url=url, ai_provider="openai_compatible", ai_base_url="http://host:9000/v1/")
+    s2 = Settings(app_env="test", database_url=url, ai_provider="openai_compatible", ai_base_url="http://host:9000/v1/", **no_ai_env)
     assert s2.ai_base_url_effective == "http://host:9000/v1" and s2.ai_model_effective == ""
     with pytest.raises(ValueError):
-        Settings(app_env="test", database_url=url, ai_base_url="ftp://x")
+        Settings(app_env="test", database_url=url, ai_base_url="ftp://x", **no_ai_env)
     assert KEY not in repr(s) and KEY not in str(s.model_dump())   # SecretStr hides the key
 
 
@@ -292,8 +306,8 @@ def test_provider_public_url_hides_credentials():
 
 # ---------- guards ----------
 
-def test_not_configured_is_blocked_and_logged(db, url):
-    s = Settings(app_env="test", database_url=url, ai_provider="none")
+def test_not_configured_is_blocked_and_logged(db, url, no_ai_env):
+    s = Settings(app_env="test", database_url=url, ai_provider="none", **no_ai_env)
     with pytest.raises(AIError) as e:
         complete(db, MSG, purpose="t", settings=s)
     assert e.value.code == "ai_not_configured" and e.value.status == 503
@@ -386,3 +400,14 @@ def test_permissions(url, stub):
     assert v.post("/api/v1/ai/pause", json={"active": True, "reason": "x"}, headers=ORIGIN).status_code == 403
     c = client(url, stub)
     assert c.post("/api/v1/ai/test", json={}, headers={"Origin": "https://evil.example"}).status_code == 403   # CSRF
+
+
+def test_local_provider_ignores_system_proxy(db, url, stub, monkeypatch):
+    """A proxy set for the whole computer must not catch requests to FreeLLMAPI on 127.0.0.1."""
+    dead = f"http://127.0.0.1:{free_port()}"
+    for k in ("HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"):
+        monkeypatch.setenv(k, dead)
+    for k in ("NO_PROXY", "no_proxy"):
+        monkeypatch.delenv(k, raising=False)
+    r = complete(db, MSG, purpose="t", settings=settings(url, stub))
+    assert db.get(AIRun, r.run_id).status == "success"
