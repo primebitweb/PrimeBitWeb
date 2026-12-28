@@ -593,7 +593,8 @@ export const deleteTask = (id: string) => apiFetch<void>(taskPath(id), { method:
 
 // ---------- Approvals + emergency stop (Phase 5.7) ----------
 
-export type ApprovalAction = "email.send" | "client.contact" | "social.publish" | "proposal.send" | "payment.make" | "website.modify" | "data.delete";
+export type ApprovalAction = "email.send" | "client.contact" | "social.publish" | "proposal.send" | "payment.make" | "website.modify" | "data.delete" | "team.announce";
+export type RiskLevel = "low" | "medium" | "high";
 export type ApprovalStatus = "pending" | "approved" | "rejected" | "cancelled" | "expired" | "executed";
 export const APPROVAL_STATUSES: ApprovalStatus[] = ["pending", "approved", "rejected", "cancelled", "expired", "executed"];
 
@@ -601,11 +602,12 @@ export type ApprovalItem = {
   id: string;
   code: string;
   action: ApprovalAction;
-  risk: "medium" | "high";
+  risk: RiskLevel;
   title: string;
   status: ApprovalStatus;
   requested_by_user: UserRef | null;
   requested_by_agent: { id: string; key: string; name: string } | null;
+  requested_by_workflow: { run_id: string; code: string; name: string } | null;
   related: { type: "lead" | "client" | "project" | "task"; id: string; name: string | null } | null;
   expires_at: string;
   created_at: string;
@@ -622,7 +624,8 @@ export type ApprovalDetail = ApprovalItem & {
 };
 
 export type ApprovalPage = { items: ApprovalItem[]; total: number; limit: number; offset: number };
-export type ApprovalCatalog = { actions: { key: ApprovalAction; risk: "medium" | "high"; money: boolean }[]; default_expiry_hours: number; max_expiry_hours: number };
+/** workflow_only: only a workflow may ask for it (team.announce); people never pick it. */
+export type ApprovalCatalog = { actions: { key: ApprovalAction; risk: RiskLevel; money: boolean; workflow_only?: boolean }[]; default_expiry_hours: number; max_expiry_hours: number };
 export type EmergencyState = { active: boolean; reason: string | null; changed_at: string | null };
 export type ApprovalInput = {
   action: ApprovalAction;
@@ -655,7 +658,7 @@ export const setEmergencyStop = (active: boolean, reason?: string) => apiPost<Em
 
 // ---------- notifications (5.8) ----------
 
-export const NOTIFICATION_CATEGORIES = ["approvals", "tasks", "leads", "system"] as const;
+export const NOTIFICATION_CATEGORIES = ["approvals", "tasks", "leads", "workflows", "system"] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 export type NotificationType =
   | "approval.requested"
@@ -670,7 +673,10 @@ export type NotificationType =
   | "task.overdue"
   | "lead.follow_up_due"
   | "system.emergency_stop_on"
-  | "system.emergency_stop_off";
+  | "system.emergency_stop_off"
+  | "workflow.notice"
+  | "workflow.failed"
+  | "team.announcement";
 
 export type NotificationItem = {
   id: string;
@@ -860,3 +866,89 @@ export const runAgentTask = (key: string, kind: AgentTaskKind, question?: string
 export const getAgentMemory = (key: string) => apiGet<AgentMemoryView>(`${agentPath(key)}/memory`);
 export const addAgentNote = (key: string, content: string) => apiPost<AgentMemoryItem>(`${agentPath(key)}/memory`, { content });
 export const deleteAgentMemory = (key: string, id: string) => apiFetch<void>(`${agentPath(key)}/memory/${encodeURIComponent(id)}`, { method: "DELETE" });
+
+// ---------- workflows (8) ----------
+
+export type WorkflowTrigger = "manual" | "daily" | "weekly";
+export type WorkflowRunStatus = "queued" | "running" | "waiting_approval" | "waiting_retry" | "succeeded" | "failed" | "rejected" | "cancelled";
+export const ACTIVE_RUN_STATUSES: WorkflowRunStatus[] = ["queued", "running", "waiting_approval", "waiting_retry"];
+export type WorkflowStepStatus = "pending" | "running" | "waiting" | "succeeded" | "failed" | "skipped";
+export type WorkflowRunRef = {
+  id: string;
+  code: string;
+  status: WorkflowRunStatus;
+  trigger: "manual" | "schedule";
+  created_at: string;
+  finished_at: string | null;
+  error_code: string | null;
+};
+export type WorkflowItem = {
+  key: string;
+  name: string;
+  name_ar: string | null;
+  description: string | null;
+  description_ar: string | null;
+  trigger: WorkflowTrigger;
+  trigger_time: string | null;
+  trigger_weekday: number | null; // 0 = Monday … 6 = Sunday
+  enabled: boolean;
+  built_in: boolean;
+  owner: UserRef | null;
+  steps_count: number;
+  next_run_at: string | null;
+  last_run: WorkflowRunRef | null;
+  active_run: WorkflowRunRef | null;
+};
+export type WorkflowStepDef = { key: string; type: "agent_task" | "notify" | "approval" | "announce"; title: { en: string; ar?: string | null } } & Record<string, unknown>;
+export type WorkflowDetail = WorkflowItem & { steps: WorkflowStepDef[]; runs: WorkflowRunRef[] };
+export type WorkflowStepView = {
+  key: string;
+  type: WorkflowStepDef["type"];
+  position: number;
+  title: { en: string; ar?: string };
+  status: WorkflowStepStatus;
+  attempts: number;
+  retries: number;
+  output: Record<string, unknown>;
+  errors: { at?: string; code?: string; message?: string; attempt?: number }[];
+  error_code: string | null;
+  error_message: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  agent_task: { id: string; code: string; agent_key: string; status: string } | null;
+  approval: { id: string; code: string; status: ApprovalStatus } | null;
+  use_tools: boolean | null;
+};
+export type WorkflowRunDetail = WorkflowRunRef & {
+  workflow_key: string;
+  workflow_name: string;
+  workflow_name_ar: string | null;
+  scheduled_for: string | null;
+  requested_by: UserRef | null;
+  current_step: string | null;
+  next_attempt_at: string | null;
+  error_message: string | null;
+  started_at: string | null;
+  steps: WorkflowStepView[];
+};
+export type WorkflowRunPage = { items: WorkflowRunDetail[]; total: number; limit: number; offset: number };
+export type WorkflowEngine = { worker_running: boolean; last_tick_at: string | null; last_error: string | null; poll_seconds: number; emergency_stop: boolean };
+export type WorkflowUpdate = { enabled?: boolean; trigger?: WorkflowTrigger; trigger_time?: string | null; trigger_weekday?: number | null };
+
+const workflowPath = (key: string) => `/workflows/${encodeURIComponent(key)}`;
+const runPath = (id: string) => `/workflows/runs/${encodeURIComponent(id)}`;
+export const listWorkflows = () => apiGet<WorkflowItem[]>("/workflows");
+export const getWorkflowEngine = () => apiGet<WorkflowEngine>("/workflows/engine");
+export const getWorkflow = (key: string) => apiGet<WorkflowDetail>(workflowPath(key));
+export const updateWorkflow = (key: string, body: WorkflowUpdate) => apiFetch<WorkflowDetail>(workflowPath(key), { method: "PATCH", body: JSON.stringify(body) });
+export const runWorkflow = (key: string) => apiPost<WorkflowRunDetail>(`${workflowPath(key)}/run`);
+export const listWorkflowRuns = (q: { workflow?: string; status?: string; limit?: number; offset?: number } = {}) => {
+  const p = new URLSearchParams({ limit: String(q.limit ?? 20) });
+  if (q.workflow) p.set("workflow", q.workflow);
+  if (q.status) p.set("status", q.status);
+  if (q.offset) p.set("offset", String(q.offset));
+  return apiGet<WorkflowRunPage>(`/workflows/runs?${p}`);
+};
+export const getWorkflowRun = (id: string) => apiGet<WorkflowRunDetail>(runPath(id));
+export const cancelWorkflowRun = (id: string) => apiPost<WorkflowRunDetail>(`${runPath(id)}/cancel`);
+export const retryWorkflowRun = (id: string) => apiPost<WorkflowRunDetail>(`${runPath(id)}/retry`);

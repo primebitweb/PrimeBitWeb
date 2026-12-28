@@ -32,6 +32,6 @@
      "description": "Founder and CEO. Full access, final approver.", "permissions": "*"},
     {"key": "viewer", "name": "Viewer", "is_system": true,
      "description": "Read-only access to company data.",
-     "permissions": ["users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "tasks.read", "approvals.read", "notifications.read"]}
+     "permissions": ["users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "tasks.read", "approvals.read", "workflows.read", "notifications.read"]}
   ]
 }

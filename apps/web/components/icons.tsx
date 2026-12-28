@@ -33,3 +33,5 @@ export const IconAlert = ({ className }: P) => base(<><path d="M12 3l10 18H2z" /
 export const IconLock = ({ className }: P) => base(<><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>, className);
 export const IconChevron = ({ className }: P) => base(<path d="M9 6l6 6-6 6" />, className);
 export const IconGlobe = ({ className }: P) => base(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z" /></>, className);
+export const IconWorkflow = ({ className }: P) => base(<><rect x="3" y="3" width="6" height="6" rx="1.5" /><rect x="15" y="15" width="6" height="6" rx="1.5" /><path d="M9 6h4a3 3 0 0 1 3 3v6" /><path d="M14 12l2 3 2-3" /></>, className);
+export const IconPlay = ({ className }: P) => base(<path d="M7 4l13 8-13 8z" />, className);

@@ -370,7 +370,10 @@ def test_schedule_creates_one_run_per_slot(url, model, db):
 
 def test_api_permissions_and_views(url, model):
     v = client(url, model, who=VIEWER)
-    assert v.get(W).status_code == 403 and v.post(f"{W}/daily-brief/run", headers=ORIGIN).status_code == 403
+    # the read-only role sees workflows and runs but can never start, change, cancel or retry them
+    assert v.get(W).status_code == 200 and v.get(f"{W}/runs").status_code == 200
+    assert v.post(f"{W}/daily-brief/run", headers=ORIGIN).status_code == 403
+    assert v.patch(f"{W}/daily-brief", json={"enabled": True}, headers=ORIGIN).status_code == 403
     c = client(url, model)
     items = {w["key"]: w for w in c.get(W).json()}
     assert items["daily-brief"]["steps_count"] == 3 and items["daily-brief"]["last_run"] is None

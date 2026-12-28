@@ -186,7 +186,7 @@ def _announce(db: Session, run: WorkflowRun, step: AnnounceStep, outputs: dict) 
     everyone = db.scalars(select(User).where(User.is_active.is_(True)))
     sent = notify(db, everyone, "team.announcement", title=req.title[:200], body=payload["content"][:2000],
                   params={"title": req.title, "content": payload["content"], "workflow": run.workflow_name, "code": req.code},
-                  link=f"/workflows/runs/{run.id}", entity=("workflow_run", run.id))
+                  link=None, entity=("workflow_run", run.id))  # the whole message is in the notification; most of the team cannot open runs
     return {"approval_code": req.code, "recipients": sent, "content": payload["content"]}
 
 

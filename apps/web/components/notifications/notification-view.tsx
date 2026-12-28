@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, type ReactNode, useState } from "react";
-import { IconBell, IconChecklist, IconShieldCheck, IconTarget } from "@/components/icons";
+import { IconBell, IconChecklist, IconShieldCheck, IconTarget, IconWorkflow } from "@/components/icons";
 import type { NotificationItem } from "@/lib/api";
 import { formatRelative } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
@@ -29,6 +29,14 @@ export function useNotificationText() {
 
   return (n: NotificationItem, now: number): { text: ReactNode; detail: ReactNode | null } => {
     const p = n.params ?? {};
+    // A workflow message is written by the workflow in both languages: show the reader's one as is.
+    if (n.type === "workflow.notice" && (p.message_en || p.message_ar)) {
+      const msg = String((lang === "ar" ? p.message_ar : p.message_en) || p.message_en || p.message_ar);
+      return {
+        text: <bdi className="whitespace-pre-line">{msg}</bdi>,
+        detail: fill(t("nd_workflow"), { name: p.workflow, code: p.code }),
+      };
+    }
     const key = n.type === "approval.requested" && p.by_agent ? "n_approval.requested_agent" : `n_${n.type}`;
     const template = td(key, "");
     // Unknown type, or a notification saved before 5.8 without values: show the stored title.
@@ -60,6 +68,14 @@ export function useNotificationText() {
       case "lead.follow_up_due":
         if (p.note) parts.push(<bdi key="note">{String(p.note)}</bdi>);
         break;
+      case "workflow.failed":
+        if (p.error) parts.push(td(`err_${p.error}`, String(p.error)));
+        break;
+      case "team.announcement":
+        // the whole approved message; the run itself is only for people who manage workflows
+        parts.length = 0;
+        if (p.content) parts.push(<bdi key="content" className="whitespace-pre-line">{String(p.content)}</bdi>);
+        break;
       case "system.emergency_stop_on":
         if (p.reason) parts.push(fill(t("nd_reason"), { reason: p.reason }));
         break;
@@ -84,7 +100,7 @@ const severityClass: Record<NotificationItem["severity"], string> = {
 };
 
 export function NotificationIcon({ n }: { n: NotificationItem }) {
-  const Icon = n.category === "approvals" ? IconShieldCheck : n.category === "tasks" ? IconChecklist : n.category === "leads" ? IconTarget : IconBell;
+  const Icon = n.category === "approvals" ? IconShieldCheck : n.category === "tasks" ? IconChecklist : n.category === "leads" ? IconTarget : n.category === "workflows" ? IconWorkflow : IconBell;
   return (
     <span className={`grid h-8 w-8 shrink-0 place-items-center ${severityClass[n.severity] ?? severityClass.info}`} aria-hidden="true">
       <Icon className="h-4 w-4" />

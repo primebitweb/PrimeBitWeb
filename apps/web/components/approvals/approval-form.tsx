@@ -12,6 +12,7 @@ import {
   ApiError,
   CURRENCIES,
   type Currency,
+  type RiskLevel,
   getApprovalCatalog,
   requestApproval,
 } from "@/lib/api";
@@ -20,9 +21,9 @@ import { usePrefs } from "@/lib/prefs";
 export const approvalStatusTone = (s: ApprovalStatus) =>
   (s === "pending" ? "warn" : s === "approved" ? "primary" : s === "executed" ? "accent" : s === "rejected" ? "danger" : "neutral") as "warn" | "primary" | "accent" | "danger" | "neutral";
 
-export function RiskBadge({ risk }: { risk: "medium" | "high" }) {
+export function RiskBadge({ risk }: { risk: RiskLevel }) {
   const { td } = usePrefs();
-  return <Badge tone={risk === "high" ? "danger" : "warn"}>{td(`risk_${risk}`, risk)}</Badge>;
+  return <Badge tone={risk === "high" ? "danger" : risk === "medium" ? "warn" : "neutral"}>{td(`risk_${risk}`, risk)}</Badge>;
 }
 
 /** "3 h" / "2 d" left until an ISO time, in the UI language. */
@@ -50,7 +51,8 @@ export function ApprovalForm({ onSaved, onCancel }: { onSaved: (a: ApprovalDetai
   const loadCatalog = useCallback(() => {
     setCatalogError(null);
     getApprovalCatalog()
-      .then(setCatalog)
+      // Workflow-only actions (team.announce) are asked for by workflows, never by people.
+      .then((c) => setCatalog({ ...c, actions: c.actions.filter((a) => !a.workflow_only) }))
       .catch((err) => setCatalogError(errorText(err)));
     // errorText only formats; loading once per open is enough.
     // eslint-disable-next-line react-hooks/exhaustive-deps
