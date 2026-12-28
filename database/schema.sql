@@ -583,5 +583,23 @@ INSERT INTO system_controls (id, emergency_stop) VALUES (1, false);
 
 UPDATE alembic_version SET version_num='0009' WHERE alembic_version.version_num = '0008';
 
+-- Running upgrade 0009 -> 0010
+
+ALTER TABLE notifications ADD COLUMN params JSONB DEFAULT '{}'::jsonb NOT NULL;
+
+ALTER TABLE notifications ADD COLUMN entity_type VARCHAR(30);
+
+ALTER TABLE notifications ADD COLUMN entity_id UUID;
+
+ALTER TABLE notifications ADD COLUMN dedupe_key VARCHAR(200);
+
+ALTER TABLE notifications ADD CONSTRAINT ck_notifications_entity_together CHECK ((entity_type IS NULL) = (entity_id IS NULL));
+
+CREATE INDEX ix_notifications_user_created ON notifications (user_id, created_at);
+
+CREATE UNIQUE INDEX uq_notifications_user_dedupe ON notifications (user_id, dedupe_key) WHERE dedupe_key IS NOT NULL;
+
+UPDATE alembic_version SET version_num='0010' WHERE alembic_version.version_num = '0009';
+
 COMMIT;
 

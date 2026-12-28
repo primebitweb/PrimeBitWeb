@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.core.notify import run_reminders
 from app.core.deps import AuthContext, get_auth, get_db, utcnow
 from app.models import Agent, AuditLog, Client, Department, Notification, User, UserSession
 
@@ -122,6 +123,9 @@ class DashboardSummary(BaseModel):
 @router.get("/summary", response_model=DashboardSummary, summary="Dashboard data for the signed-in user")
 def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)) -> DashboardSummary:
     now = utcnow()
+    if auth.can("notifications.read"):
+        run_reminders(db, auth.user)
+        db.commit()
     unread = db.scalar(
         select(func.count()).select_from(Notification).where(Notification.user_id == auth.user.id, Notification.read_at.is_(None))
     ) or 0

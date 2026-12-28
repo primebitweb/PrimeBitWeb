@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.policy import ACTION_RISK, APPROVAL_ACTIONS
 from app.core import audit
+from app.core.notify import notify, users_with_permission
 from app.models import Agent, ApprovalRequest, SystemControl, User
 
 MAX_PAYLOAD_BYTES = 20_000
@@ -77,16 +78,28 @@ def set_emergency_stop(db: Session, *, active: bool, reason: str | None, user: U
         raise ApprovalError(422, "reason_required", "Write why you are stopping everything", "reason")
     if c.emergency_stop == active:
         return c
+    previous_reason = c.emergency_reason
     c.emergency_stop = active
     c.emergency_reason = reason if active else None
     c.emergency_changed_at = now_utc()
     c.emergency_changed_by_user_id = user.id
     audit.record(db, "system.emergency_stop_on" if active else "system.emergency_stop_off", request=request, user=user,
-                 entity_type="system", details={"reason": reason} if active else {"previous_reason": c.emergency_reason})
+                 entity_type="system", details={"reason": reason} if active else {"previous_reason": previous_reason})
+    everyone = db.scalars(select(User).where(User.is_active.is_(True)))
+    if active:
+        notify(db, everyone, "system.emergency_stop_on", title="Emergency stop is ON", body=reason,
+               params={"reason": reason, "by": user.full_name}, link="/approvals", actor=user)
+    else:
+        notify(db, everyone, "system.emergency_stop_off", title="Emergency stop is off",
+               params={"by": user.full_name}, link="/approvals", actor=user)
     return c
 
 
 # ---------- requests ----------
+
+def _params(r: ApprovalRequest, **extra: Any) -> dict[str, Any]:
+    return {"code": r.code, "title": r.title, "action": r.action, "risk": r.risk, **{k: v for k, v in extra.items() if v is not None}}
+
 
 def expire_due(db: Session) -> int:
     """Mark pending requests whose time ran out as expired (audited as the system)."""
@@ -96,6 +109,9 @@ def expire_due(db: Session) -> int:
         r.status = "expired"
         audit.record(db, "approval.expired", actor_type="system", actor_label="system", entity_type="approval", entity_id=r.id,
                      details={"code": r.code, "action": r.action, "title": r.title, "expired_at": r.expires_at.isoformat()})
+        notify(db, [r.requested_by_user_id], "approval.expired", title=f"Expired without a decision: {r.code} {r.title}",
+               params=_params(r), link=f"/approvals/{r.id}", entity=("approval", r.id), need="approvals.read",
+               dedupe_key=f"approval.expired:{r.id}")
     if rows:
         db.flush()
     return len(rows)
@@ -141,6 +157,11 @@ def create_request(
         details={"code": r.code, "action": r.action, "risk": r.risk, "title": r.title, "payload_hash": r.payload_hash,
                  "expires_at": r.expires_at.isoformat(), **({"related": {"type": related[0], "id": str(related[1])}} if related else {})},
     )
+    by = requested_by_user.full_name if requested_by_user else requested_by_agent.name
+    notify(db, users_with_permission(db, "approvals.decide"), "approval.requested", title=f"Approval requested: {r.code} {r.title}",
+           params=_params(r, by=by, by_agent=bool(requested_by_agent) or None, expires_at=r.expires_at.isoformat()),
+           link=f"/approvals/{r.id}", entity=("approval", r.id), need="approvals.decide",
+           severity="warning" if r.risk == "high" else "info", actor=requested_by_user)
     return r
 
 
@@ -161,6 +182,10 @@ def decide(db: Session, r: ApprovalRequest, *, approve: bool, user: User, note: 
     audit.record(db, "approval.approved" if approve else "approval.rejected", request=request, user=user, entity_type="approval", entity_id=r.id,
                  details={"code": r.code, "action": r.action, "title": r.title, "note": note, "payload_hash": r.payload_hash,
                           "self_approved": bool(approve and r.requested_by_user_id == user.id)})
+    notify(db, [r.requested_by_user_id], "approval.approved" if approve else "approval.rejected",
+           title=f"{'Approved' if approve else 'Rejected'}: {r.code} {r.title}", body=note,
+           params=_params(r, by=user.full_name, note=note), link=f"/approvals/{r.id}", entity=("approval", r.id),
+           need="approvals.read", actor=user)
     return r
 
 
@@ -175,6 +200,9 @@ def cancel(db: Session, r: ApprovalRequest, *, user: User, note: str | None, req
     note = (note or "").strip() or None
     audit.record(db, "approval.cancelled", request=request, user=user, entity_type="approval", entity_id=r.id,
                  details={"code": r.code, "action": r.action, "title": r.title, "note": note})
+    notify(db, [r.requested_by_user_id], "approval.cancelled", title=f"Withdrawn: {r.code} {r.title}", body=note,
+           params=_params(r, by=user.full_name, note=note), link=f"/approvals/{r.id}", entity=("approval", r.id),
+           need="approvals.read", actor=user)
     return r
 
 
