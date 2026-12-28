@@ -213,6 +213,28 @@ class OpenAICompatibleProvider:
         return out
 
 
+UNIFIED_KEY_LENGTH = len("freellmapi-") + 48  # FreeLLMAPI: "freellmapi-" + 24 random bytes in hex
+
+
+def key_kind(provider: str, key: str) -> str:
+    """What kind of key is set, without revealing it: none / unified / licence / spaces / short / other / custom.
+
+    Only the public prefix and the length are looked at (FreeLLMAPI keys: "freellmapi-" + 48 hex
+    characters; "fla_..." is its Premium licence key, which is not an API key).
+    """
+    if not key:
+        return "none"
+    if provider != "freellmapi":
+        return "custom"
+    if key != key.strip() or any(c.isspace() for c in key) or key[:1] in "\"'" or key[-1:] in "\"'":
+        return "spaces"
+    if key.lower().startswith("fla_"):
+        return "licence"
+    if key.startswith("freellmapi-"):
+        return "unified" if len(key) == UNIFIED_KEY_LENGTH else "short"
+    return "other"
+
+
 def build_provider(settings) -> OpenAICompatibleProvider:
     if settings.ai_provider == "none":
         raise ProviderError("ai_not_configured", "No AI provider is configured (AI_PROVIDER=none)")

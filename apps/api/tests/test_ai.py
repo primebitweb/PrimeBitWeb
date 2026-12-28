@@ -411,3 +411,30 @@ def test_local_provider_ignores_system_proxy(db, url, stub, monkeypatch):
         monkeypatch.delenv(k, raising=False)
     r = complete(db, MSG, purpose="t", settings=settings(url, stub))
     assert db.get(AIRun, r.run_id).status == "success"
+
+
+@pytest.mark.parametrize("key,kind", [
+    ("freellmapi-" + "0a" * 24, "unified"), ("fla_premium_licence", "licence"), ("gsk_groqkey123", "other"),
+    ("freellmapi-cut", "short"), ('"freellmapi-' + "0a" * 24 + '"', "spaces"),
+])
+def test_status_says_what_kind_of_key_without_showing_it(url, stub, key, kind):
+    c = client(url, stub)
+    c.app.state.settings.ai_api_key = type(c.app.state.settings.ai_api_key)(key)
+    r = c.get("/api/v1/ai/status")
+    assert r.json()["key_kind"] == kind and key not in r.text
+
+
+def test_cli_ai_test_prints_key_kind_not_key(url, stub, capsys):
+    from app.cli import ai_test
+    s = settings(url, stub)
+    eng = create_engine(url)
+    with Session(eng) as db:
+        assert ai_test(db, s, None) == 0
+        s.ai_api_key = type(s.ai_api_key)("gsk_groqkey123")
+        assert ai_test(db, s, None) == 1
+    eng.dispose()
+    out = capsys.readouterr()
+    text = out.out + out.err
+    # the test key is shorter than a real one, so the check rightly says so (the request still works)
+    assert "CHECK IT: starts with freellmapi- but the length is wrong" in text and "WRONG KEY: does not start with freellmapi-" in text
+    assert "ai_auth_failed" in text and KEY not in text and "gsk_groqkey123" not in text

@@ -90,6 +90,17 @@ def read_password(from_stdin: bool) -> str:
     return first
 
 
+KEY_KIND_TEXT = {
+    "none": "not set",
+    "unified": "set (looks like a FreeLLMAPI unified key: freellmapi- + 48 characters)",
+    "licence": "WRONG KEY: this is the FreeLLMAPI licence key (fla_...). Copy the Unified API key from its Keys page",
+    "spaces": "CHECK IT: it has spaces or quotes around or inside it. Write it as AI_API_KEY=freellmapi-... on one line",
+    "short": "CHECK IT: starts with freellmapi- but the length is wrong (cut or extra characters). Copy it again",
+    "other": "WRONG KEY: does not start with freellmapi- (a Groq/Google key goes in FreeLLMAPI, not here)",
+    "custom": "set",
+}
+
+
 def ai_test(db: Session, settings, model: str | None) -> int:
     """Same check as the "Test connection" button; logged in the AI execution log as purpose=cli_test."""
     from app.ai.client import AIError, complete
@@ -106,7 +117,10 @@ def ai_test(db: Session, settings, model: str | None) -> int:
         print(f"ERROR: {e.message}", file=sys.stderr)
         return 2
     print(f"Model    : {model or settings.ai_model_effective or '-'}")
-    print(f"API key  : {'set' if settings.ai_api_key.get_secret_value() else 'not set'}")
+    from app.ai.providers import key_kind
+
+    kind = key_kind(settings.ai_provider, settings.ai_api_key.get_secret_value())
+    print(f"API key  : {KEY_KIND_TEXT.get(kind, kind)}")
     messages = [
         {"role": "system", "content": "You are the AI engine of PrimeBitWeb AI Company OS. This is a connection test from the command line."},
         {"role": "user", "content": "Connection test. Set ok to true and put one short, friendly sentence in Egyptian Arabic greeting the PrimeBitWeb team in message."},

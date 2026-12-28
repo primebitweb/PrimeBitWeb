@@ -88,9 +88,10 @@ Reported: `test_ai.py::test_settings_defaults_and_validation` failed, the run wa
 
 - **Test read the CEO's own `.env`.** The defaults test built settings without ignoring `.env`, so a real `AI_MODEL=auto` there made it fail. The AI tests now give every AI setting themselves, and the defaults tests ignore `AI_*` from the environment and `.env`.
 - **System proxy.** Python's `urllib` follows the proxy set in Windows' Internet settings. Requests to a provider on this computer (`127.0.0.1` / `localhost`, as FreeLLMAPI's desktop app) now always go direct; remote providers still follow the system proxy. A new test sets a dead proxy for everything: it failed on the old code (the request went to the proxy) and passes now. The AI tests also use a 5-second timeout, so a stuck request fails quickly instead of hanging.
+- **Which key is set.** The CEO's screenshot showed the real FreeLLMAPI answering 401 "Invalid API key": the provider was running and reachable, and only the key was wrong. FreeLLMAPI's source shows its Unified API key is `freellmapi-` + 48 hex characters (59 in total), and `fla_…` is a licence key, not an API key. `/ai/status`, the AI page and `ai-test` now say what kind of key `.env` holds (unified / licence / does not start with `freellmapi-` / wrong length / spaces or quotes) without showing it, and the error text says to restart `dev.ps1` after editing `.env`. `freellmapi-` and other code words now keep their direction inside Arabic sentences (checked by measuring character positions).
 - **`scripts\ai-test.ps1`.** Runs the check from the project folder (`-Model` optional) and ends with "AI provider: OK" or what to do.
 - Checked:
-  - AI tests 23/23 with CEO-like AI settings in the environment; full backend 293/293.
+  - AI tests with CEO-like AI settings in the environment; full backend 299/299 (key kind in status and CLI, never the key).
   - `ai-test.ps1` from a fresh clone of `main` in four cases:
     - not configured → exit 2 with the setup hint;
     - FreeLLMAPI-like server on `127.0.0.1:31415` → answer, model, time, tokens;
