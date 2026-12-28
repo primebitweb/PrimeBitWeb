@@ -20,8 +20,10 @@ from typing import Any
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
+from app.ai.webcheck import check_site
 from app.core.config import Settings
 from app.models import (
+    AgentTask,
     Agent,
     ApprovalRequest,
     AuditLog,
@@ -306,9 +308,32 @@ def lead_detail(ctx: ToolContext) -> dict[str, Any]:
         "website": x.website, "estimated_value": _money(x.estimated_value), "currency": x.currency if x.estimated_value is not None else None,
         "owner": names.get(x.owner_user_id), "notes": (x.notes or "")[:1500], "lost_reason": x.lost_reason,
         "days_in_pipeline": _days(x.created_at, now), "follow_up_at": _iso(x.next_follow_up_at), "follow_up_note": x.next_follow_up_note,
-        "has_email": bool(x.email), "has_phone": bool(x.phone),
+        "has_email": bool(x.email), "has_phone": bool(x.phone), "has_website": bool(x.website),
+        "latest_research": latest_research(db, x.id),
         "history": [{"kind": a.kind, "date": _iso(a.occurred_at), "by": names.get(a.created_by_user_id), "text": a.body[:400]} for a in acts],
     }
+
+
+def website_check(ctx: ToolContext) -> dict[str, Any]:
+    """The public website saved on the lead: a few pages read safely (see app/ai/webcheck.py)."""
+    x = ctx.db.get(Lead, ctx.lead_id)
+    if x is None:
+        raise LookupError("lead not found")
+    if not x.website:
+        return {"site": None, "note": "this lead has no website saved"}
+    return check_site(x.website, max_pages=ctx.settings.research_max_pages, allow_private=ctx.settings.research_allow_private_hosts)
+
+
+def latest_research(db: Session, lead_id: uuid.UUID) -> dict[str, Any] | None:
+    """The newest finished Sales Researcher report on a lead, in short (Phase 9.3), so others build on it."""
+    t = db.scalar(select(AgentTask).where(AgentTask.lead_id == lead_id, AgentTask.kind == "lead_research",
+                                          AgentTask.status == "succeeded").order_by(AgentTask.started_at.desc()).limit(1))
+    if t is None or not t.report:
+        return None
+    r = t.report
+    return {"task": t.code, "date": _iso(t.finished_at or t.started_at), "score": (t.checks or {}).get("score"), "summary": r.get("summary"),
+            "opportunities": [o.get("service") for o in (r.get("opportunities") or [])[:4]],
+            "questions": (r.get("questions") or [])[:4]}
 
 
 def clients_overview(ctx: ToolContext) -> dict[str, Any]:
@@ -331,6 +356,8 @@ TOOLS: list[Tool] = [
     Tool("team.workload", "company.read", "Each person's open tasks: overdue, due this week, urgent; unassigned tasks", team_workload),
     Tool("leads.pipeline", "company.read", "Every open lead: stage, value, last contact, follow-up; won and lost in 30 days", leads_pipeline),
     Tool("lead.detail", "company.read", "One lead and its history of calls, messages and meetings (only for a task about a lead)", lead_detail, needs_lead=True),
+    Tool("website.check", "research.public", "The lead's public website: a few pages read safely, with sources (only for a task about a lead)",
+         website_check, needs_lead=True),
     Tool("activity.recent", "audit.read", "What happened in the company in the period (from the activity log, without sign-ins)", activity_recent),
 ]
 BY_KEY = {t.key: t for t in TOOLS}

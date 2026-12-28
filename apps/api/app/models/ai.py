@@ -65,7 +65,7 @@ class AIRun(UUIDPrimaryKey, Base):
 # ---------- AI employee tasks and memory (Phase 7) ----------
 
 
-AGENT_TASK_KINDS = ("daily_brief", "weekly_report", "question", "project_review", "project_plan", "pipeline_review", "lead_strategy")
+AGENT_TASK_KINDS = ("daily_brief", "weekly_report", "question", "project_review", "project_plan", "pipeline_review", "lead_strategy", "lead_research")
 PROJECT_TASK_KINDS = ("project_review", "project_plan")  # Phase 9: Project Manager
 AGENT_TASK_STATUSES = ("running", "succeeded", "failed")
 MEMORY_KINDS = ("note", "report")

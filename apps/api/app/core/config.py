@@ -67,6 +67,10 @@ class Settings(BaseSettings):
     # Workflow engine (Phase 8): a thread inside the API checks schedules, approvals and retries.
     workflow_worker: bool = True
     workflow_poll_seconds: int = Field(15, ge=2, le=300)
+    # Sales Researcher (Phase 9.3): how many pages of a lead's website to read. Local and private
+    # network addresses are always refused; research_allow_private_hosts exists only for tests.
+    research_max_pages: int = Field(4, ge=1, le=6)
+    research_allow_private_hosts: bool = False
 
     # Usage limits per company day; 0 = no limit.
     ai_daily_request_limit: int = Field(500, ge=0)

@@ -69,7 +69,7 @@ class Runtime(BaseModel):
 
 
 class TaskBody(BaseModel):
-    kind: Literal["daily_brief", "weekly_report", "question", "project_review", "project_plan", "pipeline_review", "lead_strategy"]
+    kind: Literal["daily_brief", "weekly_report", "question", "project_review", "project_plan", "pipeline_review", "lead_strategy", "lead_research"]
     question: str | None = Field(None, max_length=2000)
     project_id: uuid.UUID | None = None
     lead_id: uuid.UUID | None = None

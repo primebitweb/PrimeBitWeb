@@ -123,6 +123,10 @@ def test_seed_agents_departments_and_safe_defaults(db):
             assert a.tools == ["tasks.overview", "projects.overview", "leads.overview", "approvals.overview", "clients.overview", "activity.recent"]
             assert a.permissions == ["company.read", "audit.read", "drafts.create"]  # nothing external
             assert a.memory_config == {"enabled": True, "recent_reports": 3}
+        elif a.key == "sales-researcher":  # Phase 9.3: reads leads and the lead's public website; never contacts anyone
+            assert a.tools == ["leads.pipeline", "lead.detail", "website.check"]
+            assert a.permissions == ["company.read", "drafts.create", "research.public"]
+            assert a.memory_config == {"enabled": True, "recent_reports": 3}
         elif a.key == "sales-manager":  # Phase 9.2: pipeline and lead tools; no external permission (drafts only)
             assert a.tools == ["leads.overview", "leads.pipeline", "lead.detail"]
             assert a.permissions == ["company.read", "drafts.create"]

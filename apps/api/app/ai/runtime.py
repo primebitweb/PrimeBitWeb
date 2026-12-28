@@ -1,4 +1,4 @@
-"""AI employee runtime (Phase 7: Executive Assistant; Phase 9: Project Manager, Sales Manager).
+"""AI employee runtime (Phase 7: Executive Assistant; Phase 9: Project Manager, Sales Manager, Sales Researcher).
 
 Each employee with a runtime has a profile (PROFILES): the kinds of task it does, which tools each
 kind reads, and the structured report it must return.
@@ -574,6 +574,138 @@ class SalesReport(_Lenient):
         return [t for t in (_text(x, 600) for x in _items(v, 10)) if t]
 
 
+# ---------- Sales Researcher report (Phase 9.3) ----------
+
+QUAL_CRITERIA = ("fit", "need", "budget", "decision_maker", "timing")
+QUAL_WEIGHTS = {"fit": 30, "need": 30, "budget": 20, "decision_maker": 10, "timing": 10}
+LEVEL_VALUE = {"strong": 1.0, "some": 0.5, "none": 0.0, "unknown": 0.0}
+
+
+class Sourced(_Lenient):
+    fact: str
+    source: str | None = None
+
+    @field_validator("fact", mode="before")
+    @classmethod
+    def _f(cls, v: Any) -> str:
+        return _text(v, 500)
+
+    @field_validator("source", mode="before")
+    @classmethod
+    def _s(cls, v: Any) -> str | None:
+        return _text(v, 400) or None
+
+
+class Criterion(_Lenient):
+    level: str = "unknown"
+    evidence: str | None = None
+    source: str | None = None
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def _l(cls, v: Any) -> str:
+        return _choice(v, ("strong", "some", "none", "unknown"), "unknown")
+
+    @field_validator("evidence", "source", mode="before")
+    @classmethod
+    def _e(cls, v: Any) -> str | None:
+        return _text(v, 500) or None
+
+
+class Opportunity(_Lenient):
+    service: str
+    why: str | None = None
+    source: str | None = None
+
+    @field_validator("service", mode="before")
+    @classmethod
+    def _s(cls, v: Any) -> str:
+        return _text(v, 200)
+
+    @field_validator("why", "source", mode="before")
+    @classmethod
+    def _o(cls, v: Any) -> str | None:
+        return _text(v, 500) or None
+
+
+class ResearchReport(_Lenient):
+    summary: str
+    answer: str | None = None
+    facts: list[Sourced] = []
+    qualification: dict[str, Criterion] = {}
+    opportunities: list[Opportunity] = []
+    questions: list[str] = []
+    risks: list[str] = []
+    missing_data: list[str] = []
+    proposed_actions: list[ProposedAction] = []
+
+    @classmethod
+    def prompt_shape(cls) -> str:
+        return (
+            '{"summary":"2-4 sentences","answer":"only for a question, else null",'
+            '"facts":[{"fact":"","source":"the page URL from DATA, or \'lead record\'"}],'
+            '"qualification":{"fit|need|budget|decision_maker|timing":{"level":"strong|some|none|unknown","evidence":"","source":""}},'
+            '"opportunities":[{"service":"what PrimeBitWeb could do","why":"","source":""}],'
+            '"questions":["what to ask the lead on the first call"],"risks":[""],"missing_data":[""],"proposed_actions":[]}'
+            " Use [] for empty lists. Every fact and criterion needs a source."
+        )
+
+    @field_validator("summary", mode="before")
+    @classmethod
+    def _s(cls, v: Any) -> str:
+        v = _text(v, 2000)
+        if not v:
+            raise ValueError("summary is required")
+        return v
+
+    @field_validator("answer", mode="before")
+    @classmethod
+    def _a(cls, v: Any) -> str | None:
+        return _text(v, 4000) or None
+
+    @field_validator("facts", mode="before")
+    @classmethod
+    def _f(cls, v: Any) -> list:
+        return [x for x in _as_objects(v, "fact", 20) if _text(x.get("fact"), 500)]
+
+    @field_validator("qualification", mode="before")
+    @classmethod
+    def _q(cls, v: Any) -> dict:
+        if not isinstance(v, dict):
+            return {}
+        out = {}
+        for k, c in v.items():
+            key = _text(k, 40).lower().replace(" ", "_").replace("-", "_")
+            if key in ("decision", "decisionmaker", "decision_makers"):
+                key = "decision_maker"
+            if key in QUAL_CRITERIA:
+                out[key] = c if isinstance(c, dict) else {"level": c}
+        return out
+
+    @field_validator("opportunities", mode="before")
+    @classmethod
+    def _o(cls, v: Any) -> list:
+        return [x for x in _as_objects(v, "service", 8) if _text(x.get("service"), 200)]
+
+    @field_validator("proposed_actions", mode="before")
+    @classmethod
+    def _pa(cls, v: Any) -> list:
+        return [x for x in _items(v, 5) if isinstance(x, dict)]
+
+    @field_validator("questions", "risks", "missing_data", mode="before")
+    @classmethod
+    def _l(cls, v: Any) -> list[str]:
+        return [t for t in (_text(x, 500) for x in _items(v, 10)) if t]
+
+
+def qualification_score(report: dict[str, Any]) -> int | None:
+    """0–100 from the five criteria, computed by the platform (never by the model). None without any criterion."""
+    q = report.get("qualification") or {}
+    if not q:
+        return None
+    return round(sum(QUAL_WEIGHTS[k] * LEVEL_VALUE.get((q.get(k) or {}).get("level", "unknown"), 0) for k in QUAL_CRITERIA))
+
+
 # ---------- prompt ----------
 
 TASK_TEXT = {
@@ -608,6 +740,21 @@ SM_TASK_TEXT = {
     "question": (
         "Answer the CEO's question below about {scope} using only DATA and MEMORY. Put the direct answer in `answer`, "
         "a one or two sentence `summary`, and only the leads or follow-ups that relate to the question."
+    ),
+}
+
+SR_TASK_TEXT = {
+    "lead_research": (
+        "Research {scope} for PrimeBitWeb (WordPress / WooCommerce websites and online stores) using only DATA: the lead "
+        "record and the pages of its public website in website.check. List the facts you found, each with its source (the "
+        "page URL from DATA, or 'lead record'). Rate each qualification criterion — fit (is it a business we serve), need "
+        "(what is missing or weak on its site), budget (signals only), decision_maker, timing — as strong / some / none / "
+        "unknown with evidence and source; say 'unknown' rather than guess. Then the opportunities (services we could offer "
+        "and why) and questions to ask on the first call. If the website could not be read, say so and work from the record."
+    ),
+    "question": (
+        "Answer the CEO's question below about {scope} using only DATA and MEMORY. Put the direct answer in `answer`, "
+        "a one or two sentence `summary`, and the facts (with sources) that support it."
     ),
 }
 
@@ -651,6 +798,11 @@ def _pm_tools(kind: str, one_project: bool) -> set[str]:
     return {"project.detail", "team.workload"} if one_project else {"projects.overview", "tasks.overview", "team.workload"}
 
 
+def _sr_tools(kind: str, one_lead: bool) -> set[str]:
+    # one lead: its record and its public website; otherwise the list of open leads (no web reading)
+    return {"lead.detail", "website.check"} if one_lead else {"leads.pipeline"}
+
+
 def _sm_tools(kind: str, one_lead: bool) -> set[str]:
     # one lead: only that lead's record and history; the pipeline list only for a pipeline review or a general question
     return {"lead.detail"} if one_lead else {"leads.pipeline", "leads.overview"}
@@ -662,6 +814,8 @@ PROFILES: dict[str, Profile] = {
                                project_kinds=("project_review", "project_plan", "question"), needs_project=("project_plan",)),
     "sales-manager": Profile(SalesReport, SM_TASK_TEXT, _sm_tools,
                              lead_kinds=("lead_strategy", "question"), needs_lead=("lead_strategy",)),
+    "sales-researcher": Profile(ResearchReport, SR_TASK_TEXT, _sr_tools,
+                                lead_kinds=("lead_research", "question"), needs_lead=("lead_research",)),
 }
 RUNTIMES = set(PROFILES)                     # employees whose runtime is built
 
@@ -783,6 +937,17 @@ def amounts_in(text: str) -> set[int]:
     return out
 
 
+def _norm_url(u: str) -> str:
+    u = u.strip().lower().split("#")[0]
+    u = re.sub(r"^https?://(www\.)?", "", u)
+    return u.rstrip("/")
+
+
+def _record_source(s: str) -> bool:
+    s = s.strip().lower()
+    return any(w in s for w in ("lead record", "record", "history", "سجل", "بيانات العميل", "lead.detail"))
+
+
 def lead_names_in(data: dict[str, Any]) -> set[str] | None:
     tools = data.get("tools") or {}
     names: set[str] = set()
@@ -811,6 +976,18 @@ def verify(report: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
     named = {x.get("name") for k in ("leads", "follow_ups") for x in report.get(k) or [] if x.get("name")}
     if named and leads is not None:
         out["unknown_leads"] = sorted(n for n in named if n.strip().casefold() not in leads)
+    web = (data.get("tools") or {}).get("website.check")
+    cited = [x.get("source") for x in report.get("facts") or []] + [c.get("source") for c in (report.get("qualification") or {}).values()]
+    cited += [o.get("source") for o in report.get("opportunities") or []]
+    if web is not None or report.get("facts") or report.get("qualification"):
+        # every source must be a page that was actually read, or the lead's own record
+        read = {_norm_url(p["url"]) for p in (web or {}).get("pages", [])}
+        out["unknown_sources"] = sorted({s for s in cited if s and not _record_source(s) and _norm_url(s) not in read})
+        out["unsourced"] = sum(1 for s in cited if not s)
+        out["pages_read"] = len(read)
+    score = qualification_score(report)
+    if score is not None:
+        out["score"] = score
     texts = [d.get("content") or "" for d in report.get("drafts") or []] + [a.get("content") or "" for a in report.get("proposed_actions") or []]
     if any(texts):
         # prices must come from the data (a lead's estimated value), never from the model
@@ -891,7 +1068,7 @@ def run_task(db: Session, agent: Agent, *, kind: str, question: str | None, user
     elif project is not None:
         scope = f"the project {project.code} ({project.name})"
     else:
-        scope = "all open leads" if agent.key == "sales-manager" else "all active projects"
+        scope = "all open leads" if agent.key in ("sales-manager", "sales-researcher") else "all active projects"
     messages = build_messages(agent, kind, question, data, memory, user.preferred_language, settings, now,
                               task_text=profile.texts[kind].replace("{scope}", scope))
 
@@ -924,7 +1101,7 @@ def run_task(db: Session, agent: Agent, *, kind: str, question: str | None, user
         if lead is not None:
             # where a message goes is taken from the lead's record by the platform, never from the model
             pa.target = (lead.email or lead.phone or "") if pa.action in ("email.send", "proposal.send", "client.contact") else ""
-        elif agent.key == "sales-manager":
+        elif agent.key in ("sales-manager", "sales-researcher"):
             pa.target = ""  # without one chosen lead there is no trusted address: the suggestion stays a draft
         reason = None
         if pa.action not in APPROVAL_ACTIONS:
