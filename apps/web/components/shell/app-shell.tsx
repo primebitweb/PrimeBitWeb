@@ -12,6 +12,7 @@ import type { MessageKey } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
 import { EmergencyBanner } from "@/components/approvals/emergency";
+import { NotificationBell } from "@/components/notifications/bell";
 
 type NavItem = { href: string; label: MessageKey; icon: (p: { className?: string }) => React.ReactNode; permission?: string };
 
@@ -212,6 +213,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Image src="/logo-on-light.svg" alt="PrimeBitWeb" width={1527} height={175} unoptimized className="h-4 w-auto lg:hidden dark:hidden" />
           <Image src="/logo-on-dark.svg" alt="" width={1527} height={175} unoptimized className="hidden h-4 w-auto dark:block dark:lg:hidden" />
           <div className="ms-auto flex items-center gap-1">
+            <NotificationBell />
             <LanguageToggle />
             <ThemeToggle />
             <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />

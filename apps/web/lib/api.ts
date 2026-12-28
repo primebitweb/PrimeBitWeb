@@ -632,3 +632,70 @@ export const rejectRequest = (id: string, note: string) => apiPost<ApprovalDetai
 export const cancelRequest = (id: string, note?: string) => apiPost<ApprovalDetail>(`${approvalPath(id)}/cancel`, { note: note || null });
 export const getEmergencyStop = () => apiGet<EmergencyState>("/system/emergency-stop");
 export const setEmergencyStop = (active: boolean, reason?: string) => apiPost<EmergencyState>("/system/emergency-stop", { active, reason: reason || null });
+
+// ---------- notifications (5.8) ----------
+
+export const NOTIFICATION_CATEGORIES = ["approvals", "tasks", "leads", "system"] as const;
+export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
+export type NotificationType =
+  | "approval.requested"
+  | "approval.approved"
+  | "approval.rejected"
+  | "approval.cancelled"
+  | "approval.expiring"
+  | "approval.expired"
+  | "task.assigned"
+  | "task.completed"
+  | "task.due_today"
+  | "task.overdue"
+  | "lead.follow_up_due"
+  | "system.emergency_stop_on"
+  | "system.emergency_stop_off";
+
+export type NotificationItem = {
+  id: string;
+  type: NotificationType | string;
+  category: NotificationCategory;
+  severity: "info" | "success" | "warning" | "error";
+  title: string;
+  body: string | null;
+  params: Record<string, string | number | boolean | null>;
+  link: string | null;
+  entity_type: string | null;
+  entity_id: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+export type NotificationPage = {
+  items: NotificationItem[];
+  total: number;
+  unread: number;
+  unread_by_category: Record<NotificationCategory, number>;
+  limit: number;
+  offset: number;
+};
+export type NotificationQuery = { status?: "all" | "unread"; category?: NotificationCategory | ""; limit?: number; offset?: number };
+export type UnreadNotifications = { unread: number; latest: NotificationItem[] };
+
+/** Sent on window after notifications change in this tab, so the bell and the page stay in step. */
+export const NOTIFICATIONS_CHANGED_EVENT = "pbw:notifications-changed";
+export const notificationsChanged = () => {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
+};
+
+/** Sent by the bell when its periodic check finds a different unread count (something new arrived). */
+export const NOTIFICATIONS_ARRIVED_EVENT = "pbw:notifications-arrived";
+
+export const listNotifications = (q: NotificationQuery = {}) => {
+  const p = new URLSearchParams();
+  if (q.status && q.status !== "all") p.set("status", q.status);
+  if (q.category) p.set("category", q.category);
+  p.set("limit", String(q.limit ?? 20));
+  if (q.offset) p.set("offset", String(q.offset));
+  return apiGet<NotificationPage>(`/notifications?${p}`);
+};
+export const getUnreadNotifications = (latest = 8) => apiGet<UnreadNotifications>(`/notifications/unread?latest=${latest}`);
+export const markNotificationRead = (id: string) => apiPost<NotificationItem>(`/notifications/${encodeURIComponent(id)}/read`);
+export const markNotificationUnread = (id: string) => apiPost<NotificationItem>(`/notifications/${encodeURIComponent(id)}/unread`);
+export const markAllNotificationsRead = (category?: NotificationCategory | "") =>
+  apiPost<void>(`/notifications/read-all${category ? `?category=${category}` : ""}`);

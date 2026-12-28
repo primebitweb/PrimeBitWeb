@@ -96,7 +96,9 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
         )}
         {d.departments && <Kpi testId="kpi-departments" icon={IconBuilding} label={t("kpiDepartments")} value={n(d.departments.filter((x) => x.is_active).length)} />}
         {d.users && <Kpi testId="kpi-users" icon={IconUsers} tone="accent" label={t("kpiUsers")} value={n(d.users.active)} sub={t("ofTotal", { n: n(d.users.total) })} />}
-        <Kpi testId="kpi-notifications" icon={IconBell} tone="accent" label={t("kpiNotifications")} value={n(d.unread_notifications)} />
+        <Link href="/notifications" className="block rounded-lg outline-none transition hover:-translate-y-px focus-visible:ring-2 focus-visible:ring-primary" data-testid="kpi-notifications-link">
+          <Kpi testId="kpi-notifications" icon={IconBell} tone="accent" label={t("kpiNotifications")} value={n(d.unread_notifications)} />
+        </Link>
       </div>
 
       {d.leads && (d.leads.due.length > 0 || d.leads.open > 0) && (
