@@ -798,24 +798,34 @@ export const setAIPause = (active: boolean, reason?: string) => apiPost<AIStatus
 
 // ---------- AI employee tasks and memory (7) ----------
 
-export type AgentTaskKind = "daily_brief" | "weekly_report" | "question";
+export type AgentTaskKind = "daily_brief" | "weekly_report" | "question" | "project_review" | "project_plan";
 export type AgentRuntime = {
   available: boolean;
   provider_configured: boolean;
   model: string | null;
   model_source: "agent" | "company" | "none";
   kinds: AgentTaskKind[];
+  project_kinds: AgentTaskKind[]; // can be about one project
+  needs_project: AgentTaskKind[]; // must be
   tools: { key: string; permission: string; assigned: boolean; permitted: boolean }[];
   memory_enabled: boolean;
   metrics: { tasks_30d: number; succeeded_30d: number; failed_30d: number; avg_latency_ms: number | null; tokens_30d: number; last_task_at: string | null };
 };
 export type ReportPriority = { title: string; why: string | null; owner: string | null; ref: string | null };
+export type PlanTask = { title: string; priority: "low" | "normal" | "high" | "urgent"; due: string | null; owner: string | null; acceptance: string | null };
+export type PlanMilestone = { title: string; due: string | null; tasks: PlanTask[] };
+/** One report shape for every employee: each fills the parts that belong to its work (Executive Assistant:
+ * priorities and escalations; Project Manager: projects, blockers, assignments and plan). */
 export type ExecutiveReport = {
   summary: string;
   answer: string | null;
-  priorities: ReportPriority[];
-  deadlines: { title: string; ref: string | null; due: string | null; state: "overdue" | "today" | "soon"; owner: string | null }[];
-  escalations: { decision: string; options: string[]; recommendation: string | null; urgency: "low" | "medium" | "high" }[];
+  priorities?: ReportPriority[];
+  deadlines?: { title: string; ref: string | null; due: string | null; state: "overdue" | "today" | "soon"; owner: string | null }[];
+  escalations?: { decision: string; options: string[]; recommendation: string | null; urgency: "low" | "medium" | "high" }[];
+  projects?: { ref: string | null; name: string; health: "on_track" | "at_risk" | "off_track"; why: string | null; next_steps: string[] }[];
+  blockers?: { title: string; ref: string | null; owner: string | null; suggestion: string | null }[];
+  assignments?: { ref: string | null; title: string; owner: string; why: string | null }[];
+  plan?: PlanMilestone[];
   risks: string[];
   missing_data: string[];
   proposed_actions: { action: string; title: string; target: string; content: string; reason: string | null }[];
@@ -837,6 +847,7 @@ export type AgentTaskItem = {
   summary: string | null;
   approvals: number;
   unknown_refs: number;
+  project: { id: string; code: string; name: string } | null;
 };
 export type AgentToolResult = { key: string; permission: string; ok: boolean; permitted: boolean; error?: string; data?: Record<string, unknown> };
 export type AgentTaskDetail = AgentTaskItem & {
@@ -847,6 +858,8 @@ export type AgentTaskDetail = AgentTaskItem & {
     tools_unavailable?: { tool: string; reason: string }[];
     approvals?: string[];
     dropped_actions?: { action: string; title: string; reason: string }[];
+    unknown_people?: string[];
+    applied?: { at: string; by: string; milestones: string[]; tasks: string[] };
   };
   tools: AgentToolResult[];
   approval_requests: { id: string; code: string; title: string; action: string; status: string }[];
@@ -861,8 +874,11 @@ export const getAgentRuntime = (key: string) => apiGet<AgentRuntime>(`${agentPat
 export const listAgentTasks = (key: string, offset = 0, limit = 10) => apiGet<AgentTaskPage>(`${agentPath(key)}/tasks?limit=${limit}&offset=${offset}`);
 export const getAgentTask = (key: string, id: string) => apiGet<AgentTaskDetail>(`${agentPath(key)}/tasks/${encodeURIComponent(id)}`);
 // Gathering data and asking the model can take a while (provider timeout + one correction).
-export const runAgentTask = (key: string, kind: AgentTaskKind, question?: string) =>
-  apiFetch<AgentTaskDetail>(`${agentPath(key)}/tasks`, { method: "POST", body: JSON.stringify({ kind, question: question || null }) }, 200_000);
+export const runAgentTask = (key: string, kind: AgentTaskKind, question?: string, projectId?: string) =>
+  apiFetch<AgentTaskDetail>(`${agentPath(key)}/tasks`, { method: "POST", body: JSON.stringify({ kind, question: question || null, project_id: projectId || null }) }, 200_000);
+/** Add the chosen milestones of a Project Manager's plan (with their tasks) to the project — once. */
+export const applyAgentPlan = (key: string, taskId: string, milestones: number[]) =>
+  apiPost<AgentTaskDetail>(`${agentPath(key)}/tasks/${encodeURIComponent(taskId)}/apply-plan`, { milestones });
 export const getAgentMemory = (key: string) => apiGet<AgentMemoryView>(`${agentPath(key)}/memory`);
 export const addAgentNote = (key: string, content: string) => apiPost<AgentMemoryItem>(`${agentPath(key)}/memory`, { content });
 export const deleteAgentMemory = (key: string, id: string) => apiFetch<void>(`${agentPath(key)}/memory/${encodeURIComponent(id)}`, { method: "DELETE" });

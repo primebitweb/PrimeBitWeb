@@ -30,7 +30,7 @@ export function BriefCard({ brief }: { brief: Brief }) {
         setNow(Date.now());
         setLatest({
           id: task.id, code: task.code, kind: task.kind, finished_at: task.finished_at ?? task.started_at, summary: task.report.summary,
-          priorities: task.report.priorities.slice(0, 3), escalations: task.report.escalations.length, unknown_refs: (task.checks.unknown_refs ?? []).length,
+          priorities: (task.report.priorities ?? []).slice(0, 3), escalations: (task.report.escalations ?? []).length, unknown_refs: (task.checks.unknown_refs ?? []).length,
         });
       } else {
         setError(td(`err_${task.error_code}`, task.error_message ?? ""));
