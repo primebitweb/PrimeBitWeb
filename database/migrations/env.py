@@ -18,6 +18,8 @@ if config.config_file_name is not None and config.attributes.get("configure_logg
 
 target_metadata = Base.metadata
 
+from app.db.alembic_filter import include_object  # noqa: E402  (LangGraph checkpoint tables are not ours)
+
 
 def _url() -> str:
     return config.get_main_option("sqlalchemy.url") or get_settings().database_url
@@ -25,7 +27,7 @@ def _url() -> str:
 
 def run_migrations_offline() -> None:
     """Emit SQL to stdout instead of executing it (alembic upgrade head --sql)."""
-    context.configure(url=_url(), target_metadata=target_metadata, literal_binds=True, compare_type=True)
+    context.configure(url=_url(), target_metadata=target_metadata, literal_binds=True, compare_type=True, include_object=include_object)
     with context.begin_transaction():
         context.run_migrations()
 
@@ -33,13 +35,13 @@ def run_migrations_offline() -> None:
 def run_migrations_online() -> None:
     connectable = config.attributes.get("connection")
     if connectable is not None:  # connection supplied by the caller (tests)
-        context.configure(connection=connectable, target_metadata=target_metadata, compare_type=True)
+        context.configure(connection=connectable, target_metadata=target_metadata, compare_type=True, include_object=include_object)
         with context.begin_transaction():
             context.run_migrations()
         return
     engine = create_engine(_url(), poolclass=pool.NullPool)
     with engine.connect() as connection:
-        context.configure(connection=connection, target_metadata=target_metadata, compare_type=True)
+        context.configure(connection=connection, target_metadata=target_metadata, compare_type=True, include_object=include_object)
         with context.begin_transaction():
             context.run_migrations()
 

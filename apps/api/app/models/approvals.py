@@ -20,7 +20,7 @@ from app.models.base import Base, Timestamps, UUIDPrimaryKey
 from app.models.clients import _in
 
 APPROVAL_STATUSES = ("pending", "approved", "rejected", "cancelled", "expired", "executed")
-RISK_LEVELS = ("medium", "high")
+RISK_LEVELS = ("low", "medium", "high")
 RELATED_TYPES = ("lead", "client", "project", "task")
 
 approval_number_seq = Sequence("approval_number_seq", metadata=Base.metadata)
@@ -36,6 +36,7 @@ class ApprovalRequest(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint("payload_hash ~ '^[0-9a-f]{64}$'", name="payload_hash_sha256"),
         # a person or an AI employee asks, never both (the service requires one; either may be removed later)
         CheckConstraint("requested_by_user_id IS NULL OR requested_by_agent_id IS NULL", name="single_requester"),
+        CheckConstraint("workflow_run_id IS NULL OR (requested_by_user_id IS NULL AND requested_by_agent_id IS NULL)", name="workflow_is_requester"),
         CheckConstraint("status = 'pending' OR decided_at IS NOT NULL OR status = 'expired'", name="decided_has_date"),
         CheckConstraint("status <> 'rejected' OR length(trim(coalesce(decision_note, ''))) > 0", name="rejection_has_reason"),
         CheckConstraint("status <> 'executed' OR executed_at IS NOT NULL", name="executed_has_date"),
@@ -52,6 +53,8 @@ class ApprovalRequest(UUIDPrimaryKey, Timestamps, Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="pending", index=True)
     requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True)
     requested_by_agent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="SET NULL"), index=True)
+    # Phase 8: a request made by a workflow run (an approval checkpoint) has no person or AI employee as requester.
+    workflow_run_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("workflow_runs.id", ondelete="SET NULL"), index=True)
     related_type: Mapped[str | None] = mapped_column(String(20))
     related_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)

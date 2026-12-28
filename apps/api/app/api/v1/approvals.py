@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.ai.policy import ACTION_RISK, APPROVAL_ACTIONS
+from app.ai.policy import ACTION_RISK, APPROVAL_ACTIONS, WORKFLOW_ACTIONS
 from app.api.v1.clients import UserRef, problem, user_ref
 from app.core.approvals import ApprovalError, cancel, create_request, decide, emergency_state, expire_due, set_emergency_stop
 from app.core.deps import AuthContext, get_auth, get_db, require_permission
@@ -27,7 +27,7 @@ REQUEST = require_permission("approvals.request")
 DECIDE = require_permission("approvals.decide")
 CONTROL = require_permission("agents.control")
 
-Action = Literal["email.send", "client.contact", "social.publish", "proposal.send", "payment.make", "website.modify", "data.delete"]
+Action = Literal["email.send", "client.contact", "social.publish", "proposal.send", "payment.make", "website.modify", "data.delete", "team.announce"]
 RelatedType = Literal["lead", "client", "project", "task"]
 RELATED_MODELS = {"lead": (Lead, "name"), "client": (Client, "name"), "project": (Project, "name"), "task": (Task, "title")}
 MONEY_ACTIONS = ("payment.make", "proposal.send")
@@ -61,6 +61,7 @@ class ApprovalItem(BaseModel):
     status: str
     requested_by_user: UserRef | None
     requested_by_agent: AgentRef | None
+    requested_by_workflow: dict[str, str] | None = None  # {run_id, code, name}: an approval checkpoint of a workflow run
     related: RelatedRef | None
     expires_at: datetime
     created_at: datetime
@@ -116,12 +117,22 @@ def related_name(db: Session, rtype: str | None, rid: uuid.UUID | None) -> Relat
     return RelatedRef(type=rtype, id=str(rid), name=getattr(obj, field) if obj else None)
 
 
+def _workflow_ref(db: Session, run_id) -> dict[str, str] | None:
+    if not run_id:
+        return None
+    from app.models import WorkflowRun
+
+    run = db.get(WorkflowRun, run_id)
+    return {"run_id": str(run.id), "code": run.code, "name": run.workflow_name} if run else None
+
+
 def item(db: Session, r: ApprovalRequest, users: dict, agents: dict) -> dict[str, Any]:
     agent = agents.get(r.requested_by_agent_id) if r.requested_by_agent_id else None
     return dict(
         id=str(r.id), code=r.code, action=r.action, risk=r.risk, title=r.title, status=r.status,
         requested_by_user=user_ref(users.get(r.requested_by_user_id)) if r.requested_by_user_id else None,
         requested_by_agent=AgentRef(id=str(agent.id), key=agent.key, name=agent.name) if agent else None,
+        requested_by_workflow=_workflow_ref(db, r.workflow_run_id),
         related=related_name(db, r.related_type, r.related_id), expires_at=r.expires_at, created_at=r.created_at, decided_at=r.decided_at,
     )
 
@@ -214,7 +225,8 @@ def list_approvals(
 
 @router.get("/approvals/catalog", summary="Actions that need approval and their risk")
 def catalog(_: AuthContext = Depends(READ)) -> dict:
-    return {"actions": [{"key": a, "risk": ACTION_RISK[a], "money": a in MONEY_ACTIONS} for a in APPROVAL_ACTIONS], "default_expiry_hours": 72, "max_expiry_hours": 720}
+    return {"actions": [{"key": a, "risk": ACTION_RISK[a], "money": a in MONEY_ACTIONS, "workflow_only": a in WORKFLOW_ACTIONS} for a in APPROVAL_ACTIONS],
+            "default_expiry_hours": 72, "max_expiry_hours": 720}
 
 
 @router.get("/approvals/summary", summary="Pending approvals and the emergency stop")

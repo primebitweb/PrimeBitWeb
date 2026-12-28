@@ -19,6 +19,8 @@ from sqlalchemy.engine import make_url
 os.environ.update({
     "AI_PROVIDER": "none", "AI_BASE_URL": "", "AI_API_KEY": "", "AI_MODEL": "", "AI_TIMEOUT_SECONDS": "60",
     "AI_MAX_OUTPUT_TOKENS": "4096", "AI_DAILY_REQUEST_LIMIT": "500", "AI_DAILY_TOKEN_LIMIT": "500000",
+    # Tests drive the workflow worker themselves (tick()); no background thread.
+    "WORKFLOW_WORKER": "false",
 })
 
 from app.core.config import Settings  # noqa: E402

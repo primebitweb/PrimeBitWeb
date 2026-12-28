@@ -46,8 +46,11 @@ TYPES: dict[str, tuple[str, str]] = {
     "system.emergency_stop_off": ("system", "success"),
     "system.ai_paused": ("system", "warning"),
     "system.ai_resumed": ("system", "success"),
+    "workflow.notice": ("workflows", "info"),
+    "workflow.failed": ("workflows", "error"),
+    "team.announcement": ("system", "info"),
 }
-CATEGORIES = ("approvals", "tasks", "leads", "system")
+CATEGORIES = ("approvals", "tasks", "leads", "workflows", "system")
 
 EXPIRING_WITHIN = timedelta(hours=24)
 READ_KEPT_DAYS = 90          # read notifications older than this are removed

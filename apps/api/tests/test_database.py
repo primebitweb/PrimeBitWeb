@@ -25,6 +25,7 @@ from tests.conftest import drop_database, needs_db, temp_database, url_for
 EXPECTED_TABLES = {
     "alembic_version", "users", "roles", "permissions", "user_roles", "role_permissions",
     "departments", "agents", "audit_logs", "notifications", "sessions", "clients", "leads", "lead_activities", "projects", "project_milestones", "tasks", "approval_requests", "system_controls", "ai_runs", "agent_tasks", "agent_memory",
+    "workflows", "workflow_runs", "workflow_run_steps",
 }
 
 pytestmark = needs_db
@@ -61,13 +62,18 @@ def expect_db_error(db: Session, exc_type, fn):
 # ---------- migration ----------
 
 def test_migration_creates_expected_tables(engine):
-    assert set(inspect(engine).get_table_names()) == EXPECTED_TABLES
+    """db-init = Alembic migrations + LangGraph's own checkpoint tables (Phase 8)."""
+    from app.db.alembic_filter import LANGGRAPH_TABLES
+
+    assert set(inspect(engine).get_table_names()) == EXPECTED_TABLES | LANGGRAPH_TABLES
 
 
 def test_models_match_migration(engine):
     """Autogenerate finds no difference: models.py and migration 0001 agree."""
     with engine.connect() as conn:
-        diff = compare_metadata(MigrationContext.configure(conn, opts={"compare_type": True}), Base.metadata)
+        from app.db.alembic_filter import include_object  # same filter Alembic uses: LangGraph's own tables are not ours
+
+        diff = compare_metadata(MigrationContext.configure(conn, opts={"compare_type": True, "include_object": include_object}), Base.metadata)
     assert diff == []
 
 
@@ -126,7 +132,7 @@ def test_seed_agents_departments_and_safe_defaults(db):
 
 def test_roles_and_permissions(db):
     roles = {r.key: r for r in db.scalars(select(Role))}
-    assert len(roles["ceo"].permissions) == 24
+    assert len(roles["ceo"].permissions) == 26
     assert {p.key for p in roles["viewer"].permissions} == {
         "users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "tasks.read", "approvals.read", "notifications.read",
     }

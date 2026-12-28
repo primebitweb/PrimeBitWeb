@@ -277,7 +277,7 @@ def test_filters_counts_and_marking(ceo, partner, db):
     new_task(ceo, assignee_user_id=str(uid(db, PARTNER)))
     page = mine(partner)
     assert page["total"] == 2 and page["unread"] == 2
-    assert page["unread_by_category"] == {"approvals": 1, "tasks": 1, "leads": 0, "system": 0}
+    assert page["unread_by_category"] == {"approvals": 1, "tasks": 1, "leads": 0, "workflows": 0, "system": 0}
     assert types(partner, category="tasks") == ["task.assigned"]
     first = page["items"][0]["id"]
     r = partner.post(f"{N}/{first}/read", headers=ORIGIN)

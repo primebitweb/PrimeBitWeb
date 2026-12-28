@@ -1,6 +1,7 @@
 """All ORM models. Importing this package registers every table on Base.metadata."""
 
 from app.models.activity import AuditLog, Notification
+from app.models.workflows import ACTIVE_RUN_STATUSES, RUN_STATUSES, STEP_STATUSES, TRIGGERS, Workflow, WorkflowRun, WorkflowRunStep
 from app.models.ai import AGENT_TASK_KINDS, AGENT_TASK_STATUSES, AI_RUN_STATUSES, MEMORY_KINDS, AgentMemory, AgentTask, AIRun
 from app.models.base import Base
 from app.models.clients import CLIENT_LANGUAGES, CLIENT_SOURCES, CLIENT_STATUSES, Client
@@ -12,6 +13,13 @@ from app.models.identity import Permission, Role, User, UserSession, role_permis
 from app.models.organization import AGENT_STATUSES, Agent, Department
 
 __all__ = [
+    "ACTIVE_RUN_STATUSES",
+    "RUN_STATUSES",
+    "STEP_STATUSES",
+    "TRIGGERS",
+    "Workflow",
+    "WorkflowRun",
+    "WorkflowRunStep",
     "AGENT_TASK_KINDS",
     "AGENT_TASK_STATUSES",
     "AgentMemory",

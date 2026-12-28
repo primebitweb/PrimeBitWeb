@@ -18,8 +18,23 @@ logger = logging.getLogger("app")
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings: Settings = app.state.settings
+    worker = None
+    if settings.workflow_worker:
+        from app.core.database import check_database, get_engine
+        from app.workflows.worker import Worker
+
+        ok, _ = check_database(settings.database_url, 3)
+        if ok:
+            worker = Worker(get_engine(settings.database_url), settings, settings.workflow_poll_seconds)
+            worker.start()
+        else:
+            logger.warning("Workflow worker not started: database unavailable")
+    app.state.workflow_worker = worker
     yield
+    if worker is not None:
+        worker.stop()
     dispose_engines()  # close pooled database connections on shutdown
 
 

@@ -727,5 +727,123 @@ UPDATE agents SET tools = '["tasks.overview", "projects.overview", "leads.overvi
 
 UPDATE alembic_version SET version_num='0012' WHERE alembic_version.version_num = '0011';
 
+-- Running upgrade 0012 -> 0013
+
+CREATE SEQUENCE workflow_run_number_seq START 1;
+
+CREATE TABLE workflows (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    key VARCHAR(50) NOT NULL, 
+    name VARCHAR(120) NOT NULL, 
+    name_ar VARCHAR(120), 
+    description TEXT, 
+    description_ar TEXT, 
+    steps JSONB NOT NULL, 
+    trigger VARCHAR(10) DEFAULT 'manual' NOT NULL, 
+    trigger_time VARCHAR(5), 
+    trigger_weekday INTEGER, 
+    enabled BOOLEAN DEFAULT false NOT NULL, 
+    enabled_at TIMESTAMP WITH TIME ZONE, 
+    owner_user_id UUID, 
+    built_in BOOLEAN DEFAULT false NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_workflows PRIMARY KEY (id), 
+    CONSTRAINT ck_workflows_has_steps CHECK (jsonb_typeof(steps) = 'array' AND jsonb_array_length(steps) > 0), 
+    CONSTRAINT ck_workflows_weekly_has_day CHECK (trigger <> 'weekly' OR (trigger_weekday BETWEEN 0 AND 6)), 
+    CONSTRAINT ck_workflows_scheduled_has_time CHECK (trigger = 'manual' OR trigger_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'), 
+    CONSTRAINT ck_workflows_trigger_valid CHECK (trigger IN ('manual', 'daily', 'weekly')), 
+    CONSTRAINT ck_workflows_enabled_has_owner CHECK (NOT enabled OR owner_user_id IS NOT NULL), 
+    CONSTRAINT fk_workflows_owner_user_id_users FOREIGN KEY(owner_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_workflows_key UNIQUE (key)
+);
+
+CREATE TABLE workflow_runs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number INTEGER DEFAULT nextval('workflow_run_number_seq') NOT NULL, 
+    workflow_id UUID, 
+    workflow_key VARCHAR(50) NOT NULL, 
+    workflow_name VARCHAR(120) NOT NULL, 
+    steps JSONB NOT NULL, 
+    trigger VARCHAR(10) NOT NULL, 
+    scheduled_for TIMESTAMP WITH TIME ZONE, 
+    status VARCHAR(20) DEFAULT 'queued' NOT NULL, 
+    requested_by_user_id UUID, 
+    current_step VARCHAR(50), 
+    next_attempt_at TIMESTAMP WITH TIME ZONE, 
+    claimed_at TIMESTAMP WITH TIME ZONE, 
+    error_code VARCHAR(50), 
+    error_message VARCHAR(500), 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    started_at TIMESTAMP WITH TIME ZONE, 
+    finished_at TIMESTAMP WITH TIME ZONE, 
+    CONSTRAINT pk_workflow_runs PRIMARY KEY (id), 
+    CONSTRAINT ck_workflow_runs_retry_has_time CHECK (status <> 'waiting_retry' OR next_attempt_at IS NOT NULL), 
+    CONSTRAINT ck_workflow_runs_status_valid CHECK (status IN ('queued', 'running', 'waiting_approval', 'waiting_retry', 'succeeded', 'failed', 'rejected', 'cancelled')), 
+    CONSTRAINT ck_workflow_runs_failure_has_code CHECK (status NOT IN ('failed', 'rejected') OR error_code IS NOT NULL), 
+    CONSTRAINT ck_workflow_runs_finished_has_date CHECK (status NOT IN ('succeeded', 'failed', 'rejected', 'cancelled') OR finished_at IS NOT NULL), 
+    CONSTRAINT ck_workflow_runs_scheduled_has_slot CHECK (trigger <> 'schedule' OR scheduled_for IS NOT NULL), 
+    CONSTRAINT ck_workflow_runs_trigger_valid CHECK (trigger IN ('manual', 'schedule')), 
+    CONSTRAINT fk_workflow_runs_requested_by_user_id_users FOREIGN KEY(requested_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_workflow_runs_workflow_id_workflows FOREIGN KEY(workflow_id) REFERENCES workflows (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_workflow_runs_number UNIQUE (number)
+);
+
+CREATE INDEX ix_workflow_runs_requested_by_user_id ON workflow_runs (requested_by_user_id);
+
+CREATE INDEX ix_workflow_runs_status ON workflow_runs (status, next_attempt_at);
+
+CREATE INDEX ix_workflow_runs_workflow_created ON workflow_runs (workflow_id, created_at);
+
+CREATE UNIQUE INDEX uq_workflow_runs_slot ON workflow_runs (workflow_id, scheduled_for) WHERE scheduled_for IS NOT NULL;
+
+CREATE TABLE workflow_run_steps (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    run_id UUID NOT NULL, 
+    step_key VARCHAR(50) NOT NULL, 
+    step_type VARCHAR(20) NOT NULL, 
+    position INTEGER NOT NULL, 
+    status VARCHAR(10) DEFAULT 'running' NOT NULL, 
+    attempts INTEGER DEFAULT 0 NOT NULL, 
+    output JSONB DEFAULT '{}'::jsonb NOT NULL, 
+    errors JSONB DEFAULT '[]'::jsonb NOT NULL, 
+    error_code VARCHAR(50), 
+    error_message VARCHAR(500), 
+    agent_task_id UUID, 
+    approval_id UUID, 
+    started_at TIMESTAMP WITH TIME ZONE, 
+    finished_at TIMESTAMP WITH TIME ZONE, 
+    CONSTRAINT pk_workflow_run_steps PRIMARY KEY (id), 
+    CONSTRAINT ck_workflow_run_steps_failure_has_code CHECK (status <> 'failed' OR error_code IS NOT NULL), 
+    CONSTRAINT ck_workflow_run_steps_status_valid CHECK (status IN ('running', 'waiting', 'succeeded', 'failed', 'skipped')), 
+    CONSTRAINT ck_workflow_run_steps_attempts_non_negative CHECK (attempts >= 0), 
+    CONSTRAINT fk_workflow_run_steps_agent_task_id_agent_tasks FOREIGN KEY(agent_task_id) REFERENCES agent_tasks (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_workflow_run_steps_approval_id_approval_requests FOREIGN KEY(approval_id) REFERENCES approval_requests (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_workflow_run_steps_run_id_workflow_runs FOREIGN KEY(run_id) REFERENCES workflow_runs (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_workflow_run_steps_run_step UNIQUE (run_id, step_key)
+);
+
+CREATE INDEX ix_workflow_run_steps_run_id ON workflow_run_steps (run_id);
+
+ALTER TABLE approval_requests ADD COLUMN workflow_run_id UUID;
+
+CREATE INDEX ix_approval_requests_workflow_run_id ON approval_requests (workflow_run_id);
+
+ALTER TABLE approval_requests ADD CONSTRAINT fk_approval_requests_workflow_run_id_workflow_runs FOREIGN KEY(workflow_run_id) REFERENCES workflow_runs (id) ON DELETE SET NULL;
+
+CREATE TRIGGER trg_workflows_updated_at BEFORE UPDATE ON workflows FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+ALTER TABLE approval_requests DROP CONSTRAINT ck_approval_requests_action_valid;
+
+ALTER TABLE approval_requests ADD CONSTRAINT ck_approval_requests_action_valid CHECK (action IN ('email.send', 'client.contact', 'social.publish', 'proposal.send', 'payment.make', 'website.modify', 'data.delete', 'team.announce'));
+
+ALTER TABLE approval_requests DROP CONSTRAINT ck_approval_requests_risk_valid;
+
+ALTER TABLE approval_requests ADD CONSTRAINT ck_approval_requests_risk_valid CHECK (risk IN ('low', 'medium', 'high'));
+
+ALTER TABLE approval_requests ADD CONSTRAINT ck_approval_requests_workflow_is_requester CHECK (workflow_run_id IS NULL OR (requested_by_user_id IS NULL AND requested_by_agent_id IS NULL));
+
+UPDATE alembic_version SET version_num='0013' WHERE alembic_version.version_num = '0012';
+
 COMMIT;
 

@@ -23,6 +23,8 @@
     {"key": "notifications.read", "description": "View own notifications"},
     {"key": "ai.read", "description": "View the AI provider status, usage and execution log"},
     {"key": "agents.run", "description": "Give tasks to AI employees and read their results and memory"},
+    {"key": "workflows.read", "description": "View workflows and their runs"},
+    {"key": "workflows.manage", "description": "Turn workflows on or off, set their schedule, run, retry or cancel them"},
     {"key": "settings.manage", "description": "Change company and system settings"}
   ],
   "roles": [

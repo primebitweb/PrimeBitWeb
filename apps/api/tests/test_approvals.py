@@ -184,7 +184,9 @@ def test_list_filters_and_summary(ceo, partner):
     assert s["pending"] == len(pending) and s["high_risk"] >= 1 and s["emergency_stop"]["active"] is False
     assert ceo.get(BASE, params={"status": "done"}).json()["detail"]["code"] == "invalid_status"
     cat = ceo.get(f"{BASE}/catalog").json()
-    assert {a["key"] for a in cat["actions"]} == {"email.send", "client.contact", "social.publish", "proposal.send", "payment.make", "website.modify", "data.delete"}
+    assert {a["key"] for a in cat["actions"]} == {"email.send", "client.contact", "social.publish", "proposal.send", "payment.make", "website.modify", "data.delete", "team.announce"}
+    # only a workflow may ask for team.announce (Phase 8); people pick from the rest
+    assert {a["key"] for a in cat["actions"] if a.get("workflow_only")} == {"team.announce"}
 
 
 # ---------- emergency stop ----------

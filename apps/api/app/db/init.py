@@ -101,6 +101,10 @@ def init_database(url: str, run_seed: bool = True, log=print) -> dict:
                 inserted = seed(s).inserted
             added = {k: v for k, v in inserted.items() if v}
             log(f"Seed: {'inserted ' + str(added) if added else 'nothing new (already seeded)'}")
+        # LangGraph keeps workflow progress in its own tables (Phase 8); its setup is idempotent.
+        from app.workflows.engine import setup_checkpointer
+
+        setup_checkpointer(url)
         counts = row_counts(engine)
         log("Rows: " + ", ".join(f"{k}={v}" for k, v in counts.items()))
         return {"created": created, "inserted": inserted, "counts": counts}
