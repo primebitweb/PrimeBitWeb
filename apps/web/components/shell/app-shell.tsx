@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  IconActivity, IconBot, IconBriefcase, IconBuilding, IconChecklist, IconShieldCheck, IconFolder, IconTarget, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
+  IconActivity, IconBot, IconBriefcase, IconBuilding, IconChecklist, IconShieldCheck, IconSparkle, IconFolder, IconTarget, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
 } from "@/components/icons";
 import { Skeleton } from "@/components/ui";
 import type { MessageKey } from "@/lib/i18n";
@@ -25,6 +25,7 @@ const NAV: NavItem[] = [
   { href: "/projects", label: "navProjects", icon: IconFolder, permission: "projects.read" },
   { href: "/tasks", label: "navTasks", icon: IconChecklist, permission: "tasks.read" },
   { href: "/approvals", label: "navApprovals", icon: IconShieldCheck, permission: "approvals.read" },
+  { href: "/ai", label: "navAI", icon: IconSparkle, permission: "ai.read" },
   { href: "/activity", label: "navActivity", icon: IconActivity, permission: "audit.read" },
   { href: "/status", label: "navStatus", icon: IconStatus },
 ];

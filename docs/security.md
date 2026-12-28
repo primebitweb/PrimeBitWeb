@@ -25,7 +25,7 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 ## Permissions (RBAC)
 
 - Users have roles; roles have permissions (`database/seeds/roles.json`).
-- `ceo`: all 22 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `notifications.read`.
+- `ceo`: all 23 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `notifications.read`.
 - New permissions are added to existing databases by `db-init` (the seed inserts what is missing).
 - Every protected endpoint declares what it needs. No session → **401**; missing permission → **403** with the permission name, and the denial is audited.
 
@@ -55,6 +55,9 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `POST /api/v1/approvals` | `approvals.request` |
 | `POST /api/v1/approvals/{id}/approve`, `/reject` | `approvals.decide` |
 | `POST /api/v1/approvals/{id}/cancel` | the person who asked (with `approvals.request`) or `approvals.decide` |
+| `GET /api/v1/ai/status`, `/api/v1/ai/runs...` | `ai.read` |
+| `POST /api/v1/ai/test`, `GET /api/v1/ai/models` (send requests to the provider) | `settings.manage` |
+| `POST /api/v1/ai/pause` | `agents.control` |
 | `GET /api/v1/system/emergency-stop` | any signed-in user |
 | `POST /api/v1/system/emergency-stop` | `agents.control` |
 | `POST /api/v1/leads/{id}/convert` | `leads.manage` **and** `clients.manage` |
@@ -81,6 +84,16 @@ Every external or irreversible action (the "external" group above) goes through 
 - A notification goes only to active users who are allowed to open what it links to (approval requests → `approvals.decide`; decisions → `approvals.read`; tasks → `tasks.read`; leads → `leads.read`). You are never notified about your own action.
 - Notifications are in-app only: no email, WhatsApp or push. Sending anything outside the system stays behind approvals.
 - Read notifications older than 90 days are removed; unread ones stay.
+
+## AI provider (Phase 6)
+
+- **The key stays on the server.** `AI_API_KEY` is read from `.env` into a secret value (`SecretStr`): it is never returned by the API (only "set / not set"), never logged, never stored in the database, the audit log or the execution log. Any provider error text that contains it is redacted before it is kept or shown. The address shown in the app has user/password/query removed.
+- **One way in.** Every request to the AI goes through `app.ai.client.complete()` (agents from Phase 7 too). Before calling the provider it refuses — and logs as `blocked` — when no provider is set up, the **emergency stop** is on, the **AI is paused**, or today's **request / token limit** is reached (`AI_DAILY_REQUEST_LIMIT`, `AI_DAILY_TOKEN_LIMIT`, company day).
+- **Global AI pause** (`agents.control`): reason required; stops every request for everyone until resumed; audited and notified to everyone else. The emergency stop also stops the AI.
+- **Timeouts** on every request (`AI_TIMEOUT_SECONDS`, 5–300, default 60); answers larger than 2 MB are refused.
+- **Execution log** (`ai_runs`, readable with `ai.read`, CEO only by default): who/what asked, model, result, error code, latency, tokens when the provider reports them, and short previews (500 / 1000 characters) of what was sent and received. The viewer role does not get `ai.read` because previews can contain business content.
+- **Structured answers are validated**, never trusted: a JSON answer is checked against a schema; one correction is asked for, then the call fails with `ai_invalid_output`.
+- Nothing the AI answers can act by itself: actions outside the system still need an approval (`consume_approval`).
 
 ## Emergency stop
 
@@ -123,6 +136,8 @@ Append-only (database trigger). Phase 3 records:
 | `approval.expired` | by the system |
 | `approval.executed`, `approval.execution_blocked` | by the executor; refusal reason |
 | `system.emergency_stop_on`, `system.emergency_stop_off` | reason |
+| `ai.test` | run id, success or failed with the error code (never the key) |
+| `ai.paused`, `ai.resumed` | reason / previous reason |
 | `lead.converted` | client id and name, whether it was created or linked, stage change; the new client also gets `client.created` with `from_lead` |
 | `agent.updated`, `agent.status_changed`, `agent.moved` | with `changes: {field: [old, new]}`; a move also records `head_of_old_department_cleared` |
 

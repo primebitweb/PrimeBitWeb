@@ -699,3 +699,72 @@ export const markNotificationRead = (id: string) => apiPost<NotificationItem>(`/
 export const markNotificationUnread = (id: string) => apiPost<NotificationItem>(`/notifications/${encodeURIComponent(id)}/unread`);
 export const markAllNotificationsRead = (category?: NotificationCategory | "") =>
   apiPost<void>(`/notifications/read-all${category ? `?category=${category}` : ""}`);
+
+// ---------- AI infrastructure (6) ----------
+
+export const AI_RUN_STATUSES = ["running", "success", "error", "blocked"] as const;
+export type AIRunStatus = (typeof AI_RUN_STATUSES)[number];
+export type AIStatus = {
+  configured: boolean;
+  provider: "none" | "freellmapi" | "openai_compatible";
+  base_url: string | null;
+  model: string | null;
+  key_configured: boolean;
+  timeout_seconds: number;
+  max_output_tokens: number;
+  paused: { active: boolean; reason: string | null; changed_at: string | null; changed_by: UserRef | null };
+  emergency_stop: boolean;
+  usage_today: { requests: number; tokens: number; request_limit: number; token_limit: number };
+  verified: boolean;
+  last_success: { at: string; model_used: string | null; latency_ms: number | null } | null;
+  last_failure: { at: string; error_code: string | null; error_message: string | null } | null;
+};
+export type AITestResult = {
+  ok: boolean;
+  run_id: string;
+  reply: string;
+  model_used: string | null;
+  latency_ms: number;
+  attempts: number;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
+};
+export type AIRunItem = {
+  id: string;
+  purpose: string;
+  provider: string;
+  model: string | null;
+  model_used: string | null;
+  status: AIRunStatus;
+  error_code: string | null;
+  error_message: string | null;
+  http_status: number | null;
+  latency_ms: number | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
+  usage_reported: boolean;
+  structured: boolean;
+  attempts: number;
+  requested_by: UserRef | null;
+  agent: { id: string; key: string; name: string } | null;
+  started_at: string;
+  finished_at: string | null;
+};
+export type AIRunDetail = AIRunItem & { input_preview: string | null; output_preview: string | null };
+export type AIRunPage = { items: AIRunItem[]; total: number; limit: number; offset: number };
+export type AIModelList = { models: { id: string; owned_by: string | null }[]; current: string | null };
+
+export const getAIStatus = () => apiGet<AIStatus>("/ai/status");
+// The provider may take up to AI_TIMEOUT_SECONDS (default 60) and one correction: wait long enough.
+export const testAI = (model?: string) => apiFetch<AITestResult>("/ai/test", { method: "POST", body: JSON.stringify({ model: model || null }) }, 190_000);
+export const listAIModels = () => apiFetch<AIModelList>("/ai/models", {}, 30_000);
+export const listAIRuns = (q: { status?: string; limit?: number; offset?: number } = {}) => {
+  const p = new URLSearchParams({ limit: String(q.limit ?? 25) });
+  if (q.status) p.set("status", q.status);
+  if (q.offset) p.set("offset", String(q.offset));
+  return apiGet<AIRunPage>(`/ai/runs?${p}`);
+};
+export const getAIRun = (id: string) => apiGet<AIRunDetail>(`/ai/runs/${encodeURIComponent(id)}`);
+export const setAIPause = (active: boolean, reason?: string) => apiPost<AIStatus>("/ai/pause", { active, reason: reason || null });

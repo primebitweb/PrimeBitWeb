@@ -27,7 +27,10 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/core/audit.py` | Writes audit entries with actor, IP and request id |
 | `app/api/v1/auth.py` | login, logout, me |
 | `app/api/v1/audit_logs.py` | `GET /api/v1/audit-logs` (cursor paging, action filter) |
-| `app/cli.py` | `create-user`, `set-password`, `list-users` |
+| `app/cli.py` | `create-user`, `set-password`, `list-users`, `ai-test` (one real request to the configured provider) |
+| `app/ai/providers.py` | Provider layer: `OpenAICompatibleProvider` (FreeLLMAPI and any OpenAI-compatible server) over `urllib` — chat completions, model list, error mapping to stable codes, key redaction |
+| `app/ai/client.py` | `complete()`: the only way to ask the AI — pause / emergency stop / daily limits, execution log in its own transaction, structured (JSON) answers validated with pydantic and corrected once; `set_ai_pause()` |
+| `app/api/v1/ai.py` | AI status, connection test, models, execution log, pause |
 | `app/api/v1/dashboard.py` | `GET /api/v1/dashboard/summary` (real counts; blocks by permission) |
 | `app/api/v1/departments.py` | Departments CRUD |
 | `app/api/v1/users.py` | `GET /api/v1/users` (read-only, for choosing a manager) |
@@ -52,6 +55,7 @@ Decisions:
 - **Clients with projects cannot be deleted** (database RESTRICT + 409 `client_has_projects`); their status is set to "former" instead.
 - **Tasks have one level of subtasks.** A subtask always lives in its parent's project; tasks of a deleted project are deleted with it. Assignees are people for now; AI employees get tasks once they can work (Phase 7+). Changing a task needs `tasks.manage` (no "own task only" rule yet).
 - **Notifications are written with the change they report** (`app/core/notify.py`, same transaction): never to the person who did it, only to active users with permission to open what they link to. Reminders (task overdue / due today, lead follow-up, approval expiring) are created when the bell, the notifications page or the dashboard is opened, once per user and key (`dedupe_key`), until background jobs exist (Phase 8). In-app only — nothing is emailed or messaged.
+- **AI behind one door.** Agents never call a provider directly; `complete()` checks the switches and limits, logs every attempt and validates structured answers. Providers are swappable through `.env` (`AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`) without touching agent code; an agent's own `model_name` overrides the default model. No new dependency: HTTP with the standard library.
 - **Nothing external happens without an approval for that exact content.** `app/core/approvals.py` holds the queue, the emergency stop and `consume_approval()`, the guard every executor (Phase 7+) must call. See security.md.
 - **No fake activity.** An AI employee can be `draft`, `paused` or `disabled`; `active` returns 409 `model_not_configured` until a model is connected in Phase 6. There are no tools yet, so `tools` only accepts `[]`.
 
@@ -113,6 +117,11 @@ Decisions:
 | POST | `/api/v1/approvals/{id}/approve` · `/reject` · `/cancel` | `{note?}` (reject needs it); see security.md |
 | GET / POST | `/api/v1/system/emergency-stop` | `{active, reason}`; read: any signed-in user, change: `agents.control` |
 | GET | `/api/v1/notifications` | your own, newest first; `?status=all|unread&category=approvals|tasks|leads|system&limit=&offset=`; total, unread, unread per category; `notifications.read` |
+| GET | `/api/v1/ai/status` | provider, address (no credentials), model, key set or not, pause, emergency stop, today's usage and limits, last success / failure; `ai.read` |
+| POST | `/api/v1/ai/test` | `{model?}` — real request asking for a structured answer; `{ok, reply, model_used, latency_ms, attempts, tokens}` or the error code with `run_id`; `settings.manage` |
+| GET | `/api/v1/ai/models` | models the provider can serve now (FreeLLMAPI: `?available=true`); `settings.manage` |
+| GET | `/api/v1/ai/runs` · `/api/v1/ai/runs/{id}` | execution log (`?status=&purpose=&limit=&offset=`), detail with previews; `ai.read` |
+| POST | `/api/v1/ai/pause` | `{active, reason}`; `agents.control` |
 | GET | `/api/v1/notifications/unread` | unread count + latest few (`?latest=8`) for the bell |
 | POST | `/api/v1/notifications/{id}/read` · `/unread` · `/api/v1/notifications/read-all?category=` | your own only (someone else's = 404) |
 | POST | `/api/v1/leads/{id}/convert` | `{client_id?}`: create a client from the lead (409 `name_taken` / `email_taken` with the existing client so the UI can offer linking) or link an existing one; stage becomes won; `leads.manage` + `clients.manage` |
@@ -142,4 +151,4 @@ See [database.md](database.md). Integrity rules live in PostgreSQL itself (check
 
 | Phase | Adds |
 |---|---|
-| 6+ | AI provider abstraction, agents, LangGraph workflows (approvals and the global stop exist since 5.7) |
+| 7+ | First AI employee on top of `complete()`; workflows (Phase 8) |

@@ -69,6 +69,28 @@ It asks for your email and name, then the password twice at a hidden prompt (at 
 
 Security details: [security.md](security.md).
 
+## 3d. AI provider (from Phase 6)
+
+The app talks to an AI provider through its backend; the key stays in `.env` and is never sent to the browser. Default and recommended on Windows: **FreeLLMAPI** (free models from several providers behind one key; light on memory).
+
+1. Install the FreeLLMAPI desktop app from the **Microsoft Store** (search "FreeLLMAPI"), or the `.exe` installer from https://github.com/tashfeenahmed/freellmapi/releases/latest.
+2. Open its dashboard from the tray icon and add at least one free provider key on the **Keys** page (for example Groq or Google AI Studio — each provider's site gives a free key). FreeLLMAPI checks each key.
+3. Copy the **unified key** (starts with `freellmapi-`) from the tray icon.
+4. In `.env`:
+   ```
+   AI_PROVIDER=freellmapi
+   AI_API_KEY=freellmapi-...
+   AI_MODEL=auto
+   ```
+   The desktop app listens on `http://127.0.0.1:31415/v1` (the default). If you run FreeLLMAPI from source or Docker instead, add `AI_BASE_URL=http://localhost:3001/v1`.
+5. Check it from PowerShell (sends one real request and prints the answer):
+   ```powershell
+   cd apps\api; .\.venv\Scripts\python -m app.cli ai-test; cd ..\..
+   ```
+   or restart `dev.ps1` and press **Test connection** on http://localhost:3000/ai.
+
+Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_compatible`, `AI_BASE_URL=...` and `AI_MODEL=...` (a model that server lists). Daily limits: `AI_DAILY_REQUEST_LIMIT`, `AI_DAILY_TOKEN_LIMIT` (0 = no limit).
+
 ## 4. Run
 
 ```powershell
@@ -105,6 +127,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
 | "Too many failed attempts" | Wait 15 minutes, or run `scripts\set-password.ps1`. |
 | Port 3000 or 8000 already in use | Close the old API/Web windows, or find the process: `Get-NetTCPConnection -LocalPort 8000`. |
 | `python` opens the Microsoft Store | Install Python with winget (above) and open a new window. |
+| AI test: **Can't reach the provider** (`ai_unreachable`) | FreeLLMAPI is not running: open it from the Start menu (tray icon). Check `AI_BASE_URL` (desktop app: `http://127.0.0.1:31415/v1`). |
+| AI test: **The provider refused the key** (`ai_auth_failed`) | `AI_API_KEY` must be the unified key from the tray icon (`freellmapi-...`), not a Groq/Google key. Restart `dev.ps1` after editing `.env`. |
+| AI test: **All free providers are busy** (`ai_rate_limited`) | No working provider key in FreeLLMAPI, or their free quota is used up: add a key on its Keys page or try later. |
 
 ## Working copy and GitHub
 
