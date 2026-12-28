@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type FormEvent, type ReactNode, useCallback, useState } from "react";
 import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorBox, Field, inputClass, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
@@ -288,6 +289,14 @@ export function PauseCard({ status, onChanged }: { status: AIStatus; onChanged: 
             {p.active && <Badge tone="warn">{t("aiStatus_blocked")}</Badge>}
           </p>
           <p className="mt-1 text-xs text-muted">{t("aiPauseHint")}</p>
+          <p className="mt-1 text-xs text-muted" data-testid="ai-pause-where">
+            {t("aiPauseWhere")}{" "}
+            {session.can("audit.read") && (
+              <Link href="/activity" className="font-semibold text-primary hover:underline">
+                {t("aiPauseWhereLink")}
+              </Link>
+            )}
+          </p>
           {p.active && (
             <p className="mt-1 text-xs text-warn" data-testid="ai-paused-info">
               {t("aiPausedBanner")} {p.reason && <bdi dir="auto">— {p.reason}</bdi>}
