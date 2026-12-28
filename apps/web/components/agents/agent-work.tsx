@@ -8,6 +8,8 @@ import {
   addAgentNote,
   applyAgentPlan,
   type AgentDetail,
+  QUAL_CRITERIA,
+  type WebsiteCheck,
   type AgentMemoryItem,
   type AgentRuntime,
   type AgentTaskDetail,
@@ -175,6 +177,7 @@ export function TaskReport({ task, agentKey, onChanged }: { task: AgentTaskDetai
           )}
           <ProjectSections task={task} unknown={unknown} />
           <SalesSections task={task} />
+          <ResearchSections task={task} />
           {r.risks.length > 0 && (
             <Section title={t("rpRisks")}>
               <ul className="grid list-disc gap-1 ps-5 text-sm">{r.risks.map((x, i) => <li key={i} dir="auto">{x}</li>)}</ul>
@@ -191,6 +194,150 @@ export function TaskReport({ task, agentKey, onChanged }: { task: AgentTaskDetai
       {agentKey && task.report?.plan && task.report.plan.length > 0 && <PlanCard task={task} agentKey={agentKey} onChanged={onChanged} />}
       <Checks task={task} />
     </div>
+  );
+}
+
+const LEVEL_TONE = { strong: "accent", some: "warn", none: "neutral", unknown: "neutral" } as const;
+
+const normUrl = (u: string) => u.trim().toLowerCase().split("#")[0].replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
+
+/** Sales Researcher parts of a report: score, qualification, sourced facts, opportunities, and the website that was read. */
+function ResearchSections({ task }: { task: AgentTaskDetail }) {
+  const { t, td } = usePrefs();
+  const r = task.report;
+  const web = task.tools.find((x) => x.key === "website.check" && x.ok)?.data as WebsiteCheck | undefined;
+  if (!r || (!r.qualification && !r.facts && !web)) return null;
+  const read = new Map((web?.pages ?? []).map((p) => [normUrl(p.url), p.url]));
+  const bad = new Set(task.checks.unknown_sources ?? []);
+  // A source is a link only when it is a page that was actually read; anything else stays text.
+  const Source = ({ s }: { s: string | null }) => {
+    if (!s) return <span className="text-muted">{t("rsNoSource")}</span>;
+    const page = read.get(normUrl(s));
+    if (page)
+      return (
+        <a href={page} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline" dir="ltr">
+          {page.replace(/^https?:\/\//, "")}
+        </a>
+      );
+    return bad.has(s) ? (
+      <bdi className="text-danger" title={t("rsUnknownSource")}>
+        {s} ⚠
+      </bdi>
+    ) : (
+      <span className="text-muted">{t("rsRecord")}</span>
+    );
+  };
+  const score = task.checks.score;
+  const q = r.qualification ?? {};
+  return (
+    <>
+      {score !== undefined && (
+        <Section title={t("rsScore")} testId="report-score">
+          <p className="flex flex-wrap items-baseline gap-3">
+            <span className={`text-3xl font-bold tabular-nums ${score >= 60 ? "text-accent" : score >= 35 ? "text-warn" : "text-muted"}`} data-testid="score-value">
+              {score}
+            </span>
+            <span className="text-sm text-muted">/ 100 · {t("rsScoreHint")}</span>
+          </p>
+        </Section>
+      )}
+      {Object.keys(q).length > 0 && (
+        <Section title={t("rsQualification")} testId="report-qualification">
+          <ul className="grid gap-2 text-sm">
+            {QUAL_CRITERIA.map((k) => {
+              const c = q[k];
+              return (
+                <li key={k} className="grid gap-0.5 sm:grid-cols-[150px_1fr]">
+                  <span className="flex items-center gap-2 font-semibold">
+                    {t(`qual_${k}`)} <Badge tone={LEVEL_TONE[c?.level ?? "unknown"]}>{td(`level_${c?.level ?? "unknown"}`, c?.level ?? "unknown")}</Badge>
+                  </span>
+                  <span className="text-xs" dir="auto">
+                    {c?.evidence ?? "—"}
+                    {c?.evidence && (
+                      <span className="text-muted">
+                        {" · "}
+                        <Source s={c.source} />
+                      </span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )}
+      {(r.facts ?? []).length > 0 && (
+        <Section title={t("rsFacts")} testId="report-facts">
+          <ul className="grid gap-1.5 text-sm">
+            {(r.facts ?? []).map((f, i) => (
+              <li key={i} dir="auto">
+                {f.fact}
+                <span className="block text-xs">
+                  <Source s={f.source} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {(r.opportunities ?? []).length > 0 && (
+        <Section title={t("rsOpportunities")} testId="report-opportunities">
+          <ul className="grid gap-1.5 text-sm">
+            {(r.opportunities ?? []).map((o, i) => (
+              <li key={i} dir="auto">
+                <span className="font-semibold">{o.service}</span>
+                {o.why && <span className="block text-xs text-muted">{o.why}</span>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {(r.questions ?? []).length > 0 && (
+        <Section title={t("rsQuestions")} testId="report-questions">
+          <ul className="grid list-disc gap-1 ps-5 text-sm">{(r.questions ?? []).map((x, i) => <li key={i} dir="auto">{x}</li>)}</ul>
+        </Section>
+      )}
+      {web && (
+        <Section title={t("rsWebsite")} testId="report-website">
+          {!web.site ? (
+            <p className="text-sm text-muted">{t("rsNoWebsite")}</p>
+          ) : (
+            <div className="grid gap-2 text-sm">
+              <p className="flex flex-wrap gap-2">
+                {(web.platform ?? []).map((p) => (
+                  <Badge key={p} tone="primary">{td(`platform_${p}`, p)}</Badge>
+                ))}
+                <Badge tone={web.https ? "accent" : "danger"}>{web.https ? "HTTPS" : t("rsNoHttps")}</Badge>
+                <Badge tone={web.mobile_viewport ? "accent" : "warn"}>{web.mobile_viewport ? t("rsMobileOk") : t("rsNoMobile")}</Badge>
+                {web.has_whatsapp_link && <Badge>{t("rsWhatsapp")}</Badge>}
+                {(web.social ?? []).map((s) => (
+                  <Badge key={s}>{s}</Badge>
+                ))}
+              </p>
+              <ul className="grid gap-1 text-xs" data-testid="website-pages">
+                {(web.pages ?? []).map((p) => (
+                  <li key={p.url} className="flex flex-wrap items-center gap-2">
+                    <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline" dir="ltr">
+                      {p.url.replace(/^https?:\/\//, "")}
+                    </a>
+                    <span className="text-muted tabular-nums" dir="ltr">
+                      {p.status} · {p.ms} ms
+                    </span>
+                    {p.title && <bdi className="text-muted">{p.title}</bdi>}
+                  </li>
+                ))}
+              </ul>
+              {(web.blocked_by_robots ?? []).length > 0 && (
+                <p className="text-xs text-muted" data-testid="website-robots">
+                  {t("rsRobots", { n: (web.blocked_by_robots ?? []).length })}
+                </p>
+              )}
+              {(web.errors ?? []).length > 0 && (web.pages ?? []).length === 0 && <p className="text-xs text-danger">{t("rsUnreadable")}</p>}
+            </div>
+          )}
+        </Section>
+      )}
+    </>
   );
 }
 
@@ -533,6 +680,11 @@ function Checks({ task }: { task: AgentTaskDetail }) {
             ))}
           </ul>
         </div>
+      )}
+      {(c.unknown_sources ?? []).length > 0 && (
+        <p className="text-danger" data-testid="checks-sources">
+          {t("rsUnknownSources", { n: (c.unknown_sources ?? []).length })}
+        </p>
       )}
       {(c.unknown_leads ?? []).length > 0 && (
         <p className="text-danger" data-testid="checks-leads">

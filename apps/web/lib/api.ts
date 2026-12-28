@@ -798,7 +798,7 @@ export const setAIPause = (active: boolean, reason?: string) => apiPost<AIStatus
 
 // ---------- AI employee tasks and memory (7) ----------
 
-export type AgentTaskKind = "daily_brief" | "weekly_report" | "question" | "project_review" | "project_plan" | "pipeline_review" | "lead_strategy";
+export type AgentTaskKind = "daily_brief" | "weekly_report" | "question" | "project_review" | "project_plan" | "pipeline_review" | "lead_strategy" | "lead_research";
 export type AgentRuntime = {
   available: boolean;
   provider_configured: boolean;
@@ -814,6 +814,23 @@ export type AgentRuntime = {
   metrics: { tasks_30d: number; succeeded_30d: number; failed_30d: number; avg_latency_ms: number | null; tokens_30d: number; last_task_at: string | null };
 };
 export type ReportPriority = { title: string; why: string | null; owner: string | null; ref: string | null };
+export const QUAL_CRITERIA = ["fit", "need", "budget", "decision_maker", "timing"] as const;
+export type QualCriterion = (typeof QUAL_CRITERIA)[number];
+/** What website.check returns (Phase 9.3): the pages of a lead's public website that were read. */
+export type WebsiteCheck = {
+  site: string | null;
+  final_url?: string;
+  note?: string;
+  https?: boolean;
+  mobile_viewport?: boolean;
+  platform?: string[];
+  has_whatsapp_link?: boolean;
+  analytics?: string[];
+  social?: string[];
+  pages?: { url: string; status: number | null; ms: number | null; title: string }[];
+  blocked_by_robots?: string[];
+  errors?: { url: string; error: string }[];
+};
 export type LeadStep = { name: string; stage: string | null; next_step: string; when: string | null; risk: "low" | "medium" | "high"; why: string | null };
 export type PlanTask = { title: string; priority: "low" | "normal" | "high" | "urgent"; due: string | null; owner: string | null; acceptance: string | null };
 export type PlanMilestone = { title: string; due: string | null; tasks: PlanTask[] };
@@ -834,6 +851,10 @@ export type ExecutiveReport = {
   insights?: string[];
   strategy?: string[];
   drafts?: { type: "follow_up" | "proposal" | "quotation"; title: string; content: string }[];
+  facts?: { fact: string; source: string | null }[];
+  qualification?: Partial<Record<QualCriterion, { level: "strong" | "some" | "none" | "unknown"; evidence: string | null; source: string | null }>>;
+  opportunities?: { service: string; why: string | null; source: string | null }[];
+  questions?: string[];
   risks: string[];
   missing_data: string[];
   proposed_actions: { action: string; title: string; target: string; content: string; reason: string | null }[];
@@ -870,6 +891,10 @@ export type AgentTaskDetail = AgentTaskItem & {
     unknown_people?: string[];
     unknown_leads?: string[];
     unverified_amounts?: number[];
+    score?: number;
+    unknown_sources?: string[];
+    unsourced?: number;
+    pages_read?: number;
     applied?: { at: string; by: string; milestones: string[]; tasks: string[] };
   };
   tools: AgentToolResult[];
