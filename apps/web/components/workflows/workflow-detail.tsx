@@ -42,7 +42,7 @@ function ScheduleForm({ w, onSaved }: { w: Detail; onSaved: (w: Detail) => void 
 
   return (
     <form onSubmit={save} className="grid gap-3" data-testid="schedule-form">
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3">
         <Field label={t("wfTrigger")}>
           <select value={form.trigger} onChange={(e) => setForm((f) => ({ ...f, trigger: e.target.value as WorkflowTrigger }))} className={inputClass} name="trigger">
             {(["manual", "daily", "weekly"] as const).map((x) => (
@@ -54,7 +54,7 @@ function ScheduleForm({ w, onSaved }: { w: Detail; onSaved: (w: Detail) => void 
         </Field>
         {form.trigger !== "manual" && (
           <Field label={t("wfTime")}>
-            <input type="time" value={form.time} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))} className={inputClass} name="time" dir="ltr" required />
+            <input type="time" value={form.time} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))} className={`${inputClass} text-start`} name="time" dir="ltr" required />
           </Field>
         )}
         {form.trigger === "weekly" && (
