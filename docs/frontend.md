@@ -102,3 +102,12 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - When the employee can't work, the page says why (no provider / not active / not built yet).
 
 `components/agents/brief-card.tsx` is the Executive Assistant's latest brief on the dashboard (with `agents.run`), with "Today's brief" to run a new one in place.
+
+## Workflows (Phase 8)
+
+- `/workflows`: the engine (running, last check, or why it is off; the emergency stop), each workflow with its schedule, next run, last or current run, **Run now** and **Turn on / off** (with `workflows.manage`), and the latest runs.
+- `/workflows/[key]`: what each step does (AI task with or without company data, notice to whom, approval, share), how many AI requests a run makes, the schedule editor (by hand / every day / every week, time in company time), the owner, and its runs.
+- `/workflows/runs/[id]`: the run as a timeline. Each step shows its status, output (report summary or answer, the notice in the reader's language, the message to approve or share), attempts and errors, and links to the AI report (dialog) and the approval request. While the run is active the page re-reads it (every 3 s while working, 10 s while waiting; a database read, no AI use). **Cancel** while it waits, **Try again** after a failure.
+- Approvals show "Workflow" as the requester with a link to the run, and the low-risk label; the request form never offers workflow-only actions.
+- Notifications: the "Workflows" category; workflow notices are written by the workflow in both languages and shown in the reader's language; team announcements show the whole message.
+
