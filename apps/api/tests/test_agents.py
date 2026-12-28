@@ -77,7 +77,9 @@ def test_catalog(ceo):
     c = ceo.get(f"{BASE}/catalog").json()
     ext = {p["key"] for p in c["permissions"] if p["requires_approval"]}
     assert {"email.send", "client.contact", "social.publish", "proposal.send", "payment.make", "website.modify", "data.delete"} == ext
-    assert c["tools"] == [] and c["activation_requires_model"] is True
+    assert {t["key"] for t in c["tools"]} == {"tasks.overview", "projects.overview", "leads.overview", "approvals.overview",
+                                               "clients.overview", "activity.recent"}
+    assert all(t["group"] == "read" for t in c["tools"]) and c["activation_requires_model"] is True
 
 
 def test_permissions(url):
@@ -185,6 +187,22 @@ def test_status_rules(ceo, db):
     assert ceo.patch(f"{BASE}/sales-researcher", json={"status": "draft"}, headers=ORIGIN).json()["status"] == "draft"
     assert ceo.patch(f"{BASE}/sales-researcher", json={"status": "working"}, headers=ORIGIN).status_code == 422
     assert ceo.patch(f"{BASE}/sales-researcher", json={"tools": ["browser"]}, headers=ORIGIN).json()["detail"]["code"] == "unknown_tool"
+
+
+def test_activation_needs_a_company_ai_provider(url, db):
+    """Phase 7: an AI employee can be activated once the company has an AI provider; its own model is optional."""
+    c = TestClient(create_app(Settings(app_env="test", database_url=url, ai_provider="freellmapi", ai_api_key="freellmapi-x")))
+    assert c.post("/api/v1/auth/login", json={"email": CEO[0], "password": CEO[1]}, headers=ORIGIN).status_code == 200
+    r = c.patch(f"{BASE}/project-manager", json={"status": "active", "model_name": " groq/llama-3.3-70b ", "memory_enabled": True,
+                                                 "memory_recent_reports": 2}, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["status"] == "active" and body["model_name"] == "groq/llama-3.3-70b" and body["model_provider"] == "freellmapi"
+    assert body["memory_config"] == {"enabled": True, "recent_reports": 2} and body["model_configured"] is True
+    changes = last(db, "agent.updated").details["changes"]
+    assert changes["model_name"] == [None, "groq/llama-3.3-70b"] and changes["status"] == ["draft", "active"]
+    r = c.patch(f"{BASE}/project-manager", json={"model_name": "", "status": "draft"}, headers=ORIGIN).json()
+    assert r["model_name"] is None and r["model_provider"] is None
 
 
 def test_move_department_clears_head(ceo, db):

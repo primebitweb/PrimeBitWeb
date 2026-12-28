@@ -24,7 +24,7 @@ from tests.conftest import drop_database, needs_db, temp_database, url_for
 
 EXPECTED_TABLES = {
     "alembic_version", "users", "roles", "permissions", "user_roles", "role_permissions",
-    "departments", "agents", "audit_logs", "notifications", "sessions", "clients", "leads", "lead_activities", "projects", "project_milestones", "tasks", "approval_requests", "system_controls", "ai_runs",
+    "departments", "agents", "audit_logs", "notifications", "sessions", "clients", "leads", "lead_activities", "projects", "project_milestones", "tasks", "approval_requests", "system_controls", "ai_runs", "agent_tasks", "agent_memory",
 }
 
 pytestmark = needs_db
@@ -113,7 +113,12 @@ def test_seed_agents_departments_and_safe_defaults(db):
     for a in rows.values():
         assert a.status == "draft"
         assert a.model_provider is None and a.model_name is None  # no invented models
-        assert a.tools == [] and a.permissions == []
+        if a.key == "executive-assistant":  # Phase 7: the only employee with a runtime gets read tools only
+            assert a.tools == ["tasks.overview", "projects.overview", "leads.overview", "approvals.overview", "clients.overview", "activity.recent"]
+            assert a.permissions == ["company.read", "audit.read", "drafts.create"]  # nothing external
+            assert a.memory_config == {"enabled": True, "recent_reports": 3}
+        else:
+            assert a.tools == [] and a.permissions == []
         assert "Never claim that you executed code" in a.system_instructions
         assert "CEO approval is required" in a.system_instructions
         assert len(a.responsibilities) >= 5
@@ -121,7 +126,7 @@ def test_seed_agents_departments_and_safe_defaults(db):
 
 def test_roles_and_permissions(db):
     roles = {r.key: r for r in db.scalars(select(Role))}
-    assert len(roles["ceo"].permissions) == 23
+    assert len(roles["ceo"].permissions) == 24
     assert {p.key for p in roles["viewer"].permissions} == {
         "users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "tasks.read", "approvals.read", "notifications.read",
     }

@@ -1,0 +1,248 @@
+"""Tools an AI employee can use (Phase 7). All read-only: they read company data, never change it.
+
+Each tool needs one of the agent's own permissions (app.ai.policy) AND must be assigned to the
+agent. The runtime calls the tools itself and gives their results to the model as data; the model
+never calls a tool directly and can never reach something outside this list.
+
+Results are small and bounded (lists capped, no contact details such as emails or phone numbers),
+and every task keeps exactly what was given to the model, so the CEO can check a report against it.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import and_, func, select
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.models import (
+    Agent,
+    ApprovalRequest,
+    AuditLog,
+    Client,
+    Lead,
+    Project,
+    ProjectMilestone,
+    SystemControl,
+    Task,
+    User,
+)
+from app.models.leads import OPEN_STAGES
+from app.models.projects import ACTIVE_PROJECT_STATUSES
+from app.models.tasks import OPEN_TASK_STATUSES
+
+LIST_CAP = 15
+
+
+@dataclass
+class ToolContext:
+    db: Session
+    settings: Settings
+    agent: Agent
+    today: date
+    now: datetime
+    period_days: int  # 1 for a daily brief, 7 for a weekly report
+
+
+@dataclass
+class Tool:
+    key: str
+    permission: str
+    description: str
+    run: Callable[[ToolContext], dict[str, Any]]
+
+
+def _names(db: Session, ids: set) -> dict:
+    ids = {i for i in ids if i}
+    return {u.id: u.full_name for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+
+
+def _iso(d: date | datetime | None) -> str | None:
+    return d.isoformat() if d else None
+
+
+def _money(v: Decimal | None) -> str | None:
+    return None if v is None else f"{v:.2f}"
+
+
+# ---------- tools ----------
+
+def tasks_overview(ctx: ToolContext) -> dict[str, Any]:
+    db, today = ctx.db, ctx.today
+    open_q = select(Task).where(Task.status.in_(OPEN_TASK_STATUSES))
+    by_status = dict(db.execute(select(Task.status, func.count()).where(Task.status.in_(OPEN_TASK_STATUSES)).group_by(Task.status)).all())
+    overdue = list(db.scalars(open_q.where(Task.due_date < today).order_by(Task.due_date, Task.number).limit(LIST_CAP)))
+    due_today = list(db.scalars(open_q.where(Task.due_date == today).order_by(Task.number).limit(LIST_CAP)))
+    soon = list(db.scalars(open_q.where(Task.due_date > today, Task.due_date <= today + timedelta(days=7)).order_by(Task.due_date).limit(LIST_CAP)))
+    unassigned = list(db.scalars(open_q.where(Task.assignee_user_id.is_(None), Task.priority.in_(("high", "urgent"))).order_by(Task.number).limit(10)))
+    since = ctx.now - timedelta(days=ctx.period_days)
+    done_recent = db.scalar(select(func.count()).select_from(Task).where(Task.status == "done", Task.completed_at >= since)) or 0
+    count = lambda cond: db.scalar(select(func.count()).select_from(Task).where(Task.status.in_(OPEN_TASK_STATUSES), cond)) or 0  # noqa: E731
+    rows = overdue + due_today + soon + unassigned
+    names = _names(db, {t.assignee_user_id for t in rows})
+    projects = {p.id: p.code for p in db.scalars(select(Project).where(Project.id.in_({t.project_id for t in rows if t.project_id})))} if rows else {}
+
+    def row(t: Task) -> dict[str, Any]:
+        r = {"code": t.code, "title": t.title, "status": t.status, "priority": t.priority, "due_date": _iso(t.due_date),
+             "assignee": names.get(t.assignee_user_id), "project": projects.get(t.project_id)}
+        if t.due_date and t.due_date < today:
+            r["days_overdue"] = (today - t.due_date).days
+        return r
+
+    return {
+        "open_by_status": by_status,
+        "open_total": sum(by_status.values()),
+        "overdue_total": count(Task.due_date < today),
+        "due_today_total": count(Task.due_date == today),
+        "due_next_7_days_total": count(and_(Task.due_date > today, Task.due_date <= today + timedelta(days=7))),
+        f"completed_last_{ctx.period_days}_days": done_recent,
+        "overdue": [row(t) for t in overdue],
+        "due_today": [row(t) for t in due_today],
+        "due_next_7_days": [row(t) for t in soon],
+        "unassigned_high_priority": [row(t) for t in unassigned],
+    }
+
+
+def projects_overview(ctx: ToolContext) -> dict[str, Any]:
+    db, today = ctx.db, ctx.today
+    by_status = dict(db.execute(select(Project.status, func.count()).group_by(Project.status)).all())
+    active = list(db.scalars(select(Project).where(Project.status.in_(ACTIVE_PROJECT_STATUSES))
+                             .order_by(Project.due_date.is_(None), Project.due_date, Project.number).limit(20)))
+    clients = {c.id: c.name for c in db.scalars(select(Client).where(Client.id.in_({p.client_id for p in active if p.client_id})))} if active else {}
+    managers = _names(db, {p.manager_user_id for p in active})
+    out = []
+    for p in active:
+        ms = list(db.scalars(select(ProjectMilestone).where(ProjectMilestone.project_id == p.id).order_by(ProjectMilestone.position)))
+        nxt = next((m for m in ms if not m.done), None)
+        r = {"code": p.code, "name": p.name, "status": p.status, "priority": p.priority, "due_date": _iso(p.due_date),
+             "client": clients.get(p.client_id), "manager": managers.get(p.manager_user_id),
+             "milestones_done": sum(1 for m in ms if m.done), "milestones_total": len(ms),
+             "next_milestone": {"title": nxt.title, "due_date": _iso(nxt.due_date)} if nxt else None}
+        if p.due_date:
+            r["days_to_due"] = (p.due_date - today).days
+        out.append(r)
+    overdue = db.scalar(select(func.count()).select_from(Project).where(Project.status.in_(ACTIVE_PROJECT_STATUSES), Project.due_date < today)) or 0
+    return {"by_status": by_status, "active_total": sum(v for k, v in by_status.items() if k in ACTIVE_PROJECT_STATUSES),
+            "overdue_total": overdue, "active": out}
+
+
+def leads_overview(ctx: ToolContext) -> dict[str, Any]:
+    db = ctx.db
+    by_stage = dict(db.execute(select(Lead.stage, func.count()).group_by(Lead.stage)).all())
+    value = db.execute(select(Lead.currency, func.sum(Lead.estimated_value)).where(Lead.stage.in_(OPEN_STAGES), Lead.estimated_value.is_not(None))
+                       .group_by(Lead.currency)).all()
+    due = list(db.scalars(select(Lead).where(Lead.stage.in_(OPEN_STAGES), Lead.next_follow_up_at.is_not(None), Lead.next_follow_up_at <= ctx.now)
+                          .order_by(Lead.next_follow_up_at).limit(LIST_CAP)))
+    upcoming = list(db.scalars(select(Lead).where(Lead.stage.in_(OPEN_STAGES), Lead.next_follow_up_at > ctx.now,
+                                                  Lead.next_follow_up_at <= ctx.now + timedelta(days=ctx.period_days))
+                               .order_by(Lead.next_follow_up_at).limit(LIST_CAP)))
+    names = _names(db, {lead.owner_user_id for lead in due + upcoming})
+    since = ctx.now - timedelta(days=max(ctx.period_days, 7))
+
+    def row(lead: Lead) -> dict[str, Any]:
+        return {"name": lead.name, "stage": lead.stage, "service": lead.service, "owner": names.get(lead.owner_user_id),
+                "follow_up_at": _iso(lead.next_follow_up_at), "follow_up_note": lead.next_follow_up_note,
+                "estimated_value": _money(lead.estimated_value), "currency": lead.currency if lead.estimated_value is not None else None}
+
+    return {
+        "by_stage": by_stage,
+        "open_estimated_value": {cur: _money(v) for cur, v in value},
+        "follow_ups_due": [row(x) for x in due],
+        "follow_ups_upcoming": [row(x) for x in upcoming],
+        f"new_last_{max(ctx.period_days, 7)}_days": db.scalar(select(func.count()).select_from(Lead).where(Lead.created_at >= since)) or 0,
+        "won_last_30_days": db.scalar(select(func.count()).select_from(Lead).where(Lead.stage == "won", Lead.updated_at >= ctx.now - timedelta(days=30))) or 0,
+        "lost_last_30_days": db.scalar(select(func.count()).select_from(Lead).where(Lead.stage == "lost", Lead.updated_at >= ctx.now - timedelta(days=30))) or 0,
+    }
+
+
+def approvals_overview(ctx: ToolContext) -> dict[str, Any]:
+    db = ctx.db
+    pending_q = select(ApprovalRequest).where(ApprovalRequest.status == "pending", ApprovalRequest.expires_at > ctx.now)
+    pending = list(db.scalars(pending_q.order_by(ApprovalRequest.expires_at).limit(LIST_CAP)))
+    users = _names(db, {r.requested_by_user_id for r in pending})
+    agents = {a.id: a.name for a in db.scalars(select(Agent).where(Agent.id.in_({r.requested_by_agent_id for r in pending if r.requested_by_agent_id})))} if pending else {}
+    c = db.get(SystemControl, 1)
+    total = db.scalar(select(func.count()).select_from(ApprovalRequest).where(ApprovalRequest.status == "pending", ApprovalRequest.expires_at > ctx.now)) or 0
+    return {
+        "pending_total": total,
+        "pending": [{"code": r.code, "title": r.title, "action": r.action, "risk": r.risk, "expires_at": _iso(r.expires_at),
+                     "requested_by": users.get(r.requested_by_user_id) or agents.get(r.requested_by_agent_id)} for r in pending],
+        "expiring_within_24h": sum(1 for r in pending if r.expires_at <= ctx.now + timedelta(hours=24)),
+        "high_risk": sum(1 for r in pending if r.risk == "high"),
+        "emergency_stop": bool(c and c.emergency_stop),
+        "ai_paused": bool(c and c.ai_paused),
+    }
+
+
+# Activity that matters to the CEO; sign-ins, profile and preference changes are left out.
+NOISE = ("auth.", "user.preferences", "user.profile", "permission.denied")
+DETAIL_FIELDS = ("code", "title", "name", "key", "status", "stage", "action")
+
+
+def activity_recent(ctx: ToolContext) -> dict[str, Any]:
+    db = ctx.db
+    since = ctx.now - timedelta(days=ctx.period_days)
+    not_noise = and_(*[~AuditLog.action.startswith(n) for n in NOISE])
+    counts = db.execute(select(AuditLog.action, func.count()).where(AuditLog.occurred_at >= since, not_noise)
+                        .group_by(AuditLog.action).order_by(func.count().desc()).limit(20)).all()
+    events = list(db.scalars(select(AuditLog).where(AuditLog.occurred_at >= since, not_noise).order_by(AuditLog.occurred_at.desc()).limit(25)))
+
+    def summary(e: AuditLog) -> dict[str, Any]:
+        d = e.details or {}
+        small = {k: d[k] for k in DETAIL_FIELDS if isinstance(d.get(k), (str, int))}
+        return {"at": _iso(e.occurred_at), "action": e.action, "by": e.actor_label or e.actor_type, **small}
+
+    return {"since": _iso(since), "by_action": dict(counts), "total": sum(n for _, n in counts), "recent": [summary(e) for e in events]}
+
+
+def clients_overview(ctx: ToolContext) -> dict[str, Any]:
+    db = ctx.db
+    since = ctx.now - timedelta(days=30)
+    return {
+        "total": db.scalar(select(func.count()).select_from(Client)) or 0,
+        "new_last_30_days": db.scalar(select(func.count()).select_from(Client).where(Client.created_at >= since)) or 0,
+        "with_active_projects": db.scalar(select(func.count(func.distinct(Project.client_id))).where(Project.status.in_(ACTIVE_PROJECT_STATUSES), Project.client_id.is_not(None))) or 0,
+    }
+
+
+TOOLS: list[Tool] = [
+    Tool("tasks.overview", "company.read", "Open tasks: overdue, due today and in the next 7 days, unassigned urgent ones", tasks_overview),
+    Tool("projects.overview", "company.read", "Active projects: status, due dates, milestones, clients", projects_overview),
+    Tool("leads.overview", "company.read", "Sales pipeline: leads by stage, follow-ups due, estimated value", leads_overview),
+    Tool("approvals.overview", "company.read", "Approval requests waiting for a decision; emergency stop and AI pause", approvals_overview),
+    Tool("clients.overview", "company.read", "Client counts", clients_overview),
+    Tool("activity.recent", "audit.read", "What happened in the company in the period (from the activity log, without sign-ins)", activity_recent),
+]
+BY_KEY = {t.key: t for t in TOOLS}
+
+
+def run_tools(ctx: ToolContext) -> list[dict[str, Any]]:
+    """Run every tool assigned to the agent that its permissions allow. One failing tool does not stop the others."""
+    out = []
+    assigned = set(ctx.agent.tools or [])
+    perms = set(ctx.agent.permissions or [])
+    for tool in TOOLS:
+        if tool.key not in assigned:
+            continue
+        entry: dict[str, Any] = {"key": tool.key, "permission": tool.permission}
+        if tool.permission not in perms:
+            entry.update(ok=False, permitted=False, error="not_permitted")
+            out.append(entry)
+            continue
+        try:
+            with ctx.db.begin_nested():
+                entry.update(ok=True, permitted=True, data=tool.run(ctx))
+        except Exception as e:  # noqa: BLE001 - recorded, the report says the data is missing
+            entry.update(ok=False, permitted=True, error=type(e).__name__)
+        out.append(entry)
+    return out
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+

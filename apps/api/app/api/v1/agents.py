@@ -125,8 +125,12 @@ class AgentUpdate(BaseModel):
     permissions: list[str] | None = None
     tools: list[str] | None = None
     status: Literal["draft", "active", "paused", "disabled"] | None = None
+    # Phase 7: empty = the company model (AI_MODEL); memory on/off and how many recent reports it re-reads.
+    model_name: str | None = Field(None, max_length=100)
+    memory_enabled: bool | None = None
+    memory_recent_reports: int | None = Field(None, ge=0, le=5)
 
-    _s = field_validator("name", "name_ar", "job_title", "job_title_ar", "description", "avatar_initials", mode="before")(
+    _s = field_validator("name", "name_ar", "job_title", "job_title_ar", "description", "avatar_initials", "model_name", mode="before")(
         lambda cls, v: _strip(v)
     )
 
@@ -142,7 +146,7 @@ def item(a: Agent) -> dict[str, Any]:
         id=str(a.id), key=a.key, name=a.name, name_ar=a.name_ar, job_title=a.job_title, job_title_ar=a.job_title_ar,
         avatar_initials=a.avatar_initials, status=a.status, department=dept_ref(a.department),
         is_department_head=a.department.head_agent_id == a.id,
-        model_configured=bool(a.model_provider and a.model_name), updated_at=a.updated_at,
+        model_configured=bool(a.model_name), updated_at=a.updated_at,
     )
 
 
@@ -168,7 +172,7 @@ def snapshot(a: Agent) -> dict[str, Any]:
         "department": a.department.key if a.department else None, "avatar_initials": a.avatar_initials,
         "description": a.description, "responsibilities": list(a.responsibilities or []),
         "role_instructions": split_instructions(a.system_instructions), "permissions": list(a.permissions or []),
-        "tools": list(a.tools or []), "status": a.status,
+        "tools": list(a.tools or []), "status": a.status, "model_name": a.model_name, "memory_config": dict(a.memory_config or {}),
     }
 
 
@@ -302,10 +306,11 @@ def update_agent(key: str, body: AgentUpdate, request: Request, auth: AuthContex
     before = snapshot(a)
     extra: dict[str, Any] = {}
 
-    if "status" in sent and body.status == "active" and not (a.model_provider and a.model_name):
+    settings = request.app.state.settings
+    if "status" in sent and body.status == "active" and a.status != "active" and settings.ai_provider == "none":
         raise problem(
             409, "model_not_configured",
-            "An AI employee can only be activated after an AI model is connected (Phase 6).", "status",
+            "An AI employee can only be activated after an AI provider is set up (AI page / AI_PROVIDER in .env).", "status",
         )
     if "tools" in sent:
         unknown = sorted(set(body.tools or []) - TOOL_KEYS)
@@ -339,6 +344,16 @@ def update_agent(key: str, body: AgentUpdate, request: Request, auth: AuthContex
         a.tools = list(body.tools or [])
     if "status" in sent:
         a.status = body.status
+    if "model_name" in sent:
+        a.model_name = body.model_name or None
+        a.model_provider = settings.ai_provider if a.model_name else None
+    if "memory_enabled" in sent or "memory_recent_reports" in sent:
+        cfg = dict(a.memory_config or {})
+        if body.memory_enabled is not None:
+            cfg["enabled"] = body.memory_enabled
+        if body.memory_recent_reports is not None:
+            cfg["recent_reports"] = body.memory_recent_reports
+        a.memory_config = cfg
     db.flush()
     db.refresh(a)
     after = snapshot(a)

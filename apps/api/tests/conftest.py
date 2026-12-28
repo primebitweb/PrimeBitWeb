@@ -13,9 +13,17 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
-from app.core.config import Settings
-from app.core.database import check_database, dispose_engines
-from app.db.init import init_database
+# The developer's own .env may hold a real AI provider and key (Phase 6). Environment variables
+# win over .env, so pin every AI setting to "not configured": no test depends on, or calls, a real
+# provider. Tests that need a provider pass their own values (see tests/test_ai.py).
+os.environ.update({
+    "AI_PROVIDER": "none", "AI_BASE_URL": "", "AI_API_KEY": "", "AI_MODEL": "", "AI_TIMEOUT_SECONDS": "60",
+    "AI_MAX_OUTPUT_TOKENS": "4096", "AI_DAILY_REQUEST_LIMIT": "500", "AI_DAILY_TOKEN_LIMIT": "500000",
+})
+
+from app.core.config import Settings  # noqa: E402
+from app.core.database import check_database, dispose_engines  # noqa: E402
+from app.db.init import init_database  # noqa: E402
 
 BASE_URL = os.environ.get("DATABASE_URL", Settings().database_url)
 DB_AVAILABLE = check_database(BASE_URL, 3)[0]

@@ -94,12 +94,13 @@ def seed(session: Session) -> SeedResult:
                 "description": e["description"],
                 "responsibilities": e["responsibilities"],
                 "system_instructions": build_instructions(e["instructions"]),
-                # No model, tools or permissions until Phase 6/7 verify a real provider and tools.
+                # The company model (AI_MODEL) is used unless one is set on the employee. Tools and
+                # permissions only for employees whose runtime exists (Phase 7: the Executive Assistant).
                 "model_provider": None,
                 "model_name": None,
-                "tools": [],
-                "permissions": [],
-                "memory_config": {"enabled": False},
+                "tools": e.get("tools", []),
+                "permissions": e.get("permissions", []),
+                "memory_config": e.get("memory_config", {"enabled": False}),
                 "status": "draft",
             }
         )

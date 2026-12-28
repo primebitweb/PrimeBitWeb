@@ -63,7 +63,7 @@ class Settings(BaseSettings):
     ai_api_key: SecretStr = SecretStr("")
     ai_model: str = ""             # empty = "auto" for FreeLLMAPI (its router picks)
     ai_timeout_seconds: int = Field(60, ge=5, le=300)
-    ai_max_output_tokens: int = Field(1024, ge=16, le=16384)
+    ai_max_output_tokens: int = Field(4096, ge=16, le=16384)  # a structured report in Arabic needs room
     # Usage limits per company day; 0 = no limit.
     ai_daily_request_limit: int = Field(500, ge=0)
     ai_daily_token_limit: int = Field(500_000, ge=0)

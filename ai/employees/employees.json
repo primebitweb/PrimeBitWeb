@@ -7,7 +7,10 @@
     "responsibilities": ["Manage daily priorities", "Summarize company activity", "Track deadlines and overdue tasks",
       "Prepare daily and weekly reports", "Coordinate departments and employees", "Escalate important decisions to the CEO",
       "Provide an overview of company performance"],
-    "instructions": "ai/prompts/executive-assistant.md"
+    "instructions": "ai/prompts/executive-assistant.md",
+    "tools": ["tasks.overview", "projects.overview", "leads.overview", "approvals.overview", "clients.overview", "activity.recent"],
+    "permissions": ["company.read", "audit.read", "drafts.create"],
+    "memory_config": {"enabled": true, "recent_reports": 3}
   },
   {
     "key": "sales-researcher", "department": "sales",
