@@ -28,9 +28,13 @@ AGENT_PERMISSIONS: list[dict] = [
 ]
 PERMISSION_KEYS = {p["key"] for p in AGENT_PERMISSIONS}
 
+# Actions only a workflow can ask for (Phase 8): inside the platform, still decided by a person.
+WORKFLOW_ACTIONS = ["team.announce"]
+
 # Actions that always go through the approval queue (Phase 5.7), and how risky each one is.
-APPROVAL_ACTIONS = [p["key"] for p in AGENT_PERMISSIONS if p["requires_approval"]]
+APPROVAL_ACTIONS = [p["key"] for p in AGENT_PERMISSIONS if p["requires_approval"]] + WORKFLOW_ACTIONS
 ACTION_RISK = {
+    "team.announce": "low",
     "email.send": "medium",
     "client.contact": "medium",
     "social.publish": "medium",

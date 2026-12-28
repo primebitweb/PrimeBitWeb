@@ -1,0 +1,44 @@
+[
+  {
+    "key": "daily-brief",
+    "name": "Daily executive brief",
+    "name_ar": "الملخص اليومي",
+    "description": "Every working morning the Executive Assistant prepares today's brief and tells you it is ready. If decisions need you, you get a second notice.",
+    "description_ar": "كل صباح المساعد التنفيذي بيجهّز ملخص النهارده ويبلّغك إنه جاهز. ولو فيه قرارات محتاجاك بيوصلك تنبيه تاني.",
+    "trigger": "daily",
+    "trigger_time": "08:30",
+    "steps": [
+      {"key": "brief", "type": "agent_task", "title": {"en": "Today's brief", "ar": "ملخص النهارده"},
+       "agent": "executive-assistant", "kind": "daily_brief", "retries": 2},
+      {"key": "tell_ceo", "type": "notify", "title": {"en": "Tell the CEO", "ar": "بلّغ المدير التنفيذي"}, "to": "owner",
+       "message": {"en": "Today's brief is ready ({{steps.brief.task_code}}): {{steps.brief.summary}}",
+                   "ar": "ملخص النهارده جاهز ({{steps.brief.task_code}}): {{steps.brief.summary}}"}},
+      {"key": "decisions", "type": "notify", "title": {"en": "Decisions that need you", "ar": "قرارات محتاجاك"}, "to": "owner",
+       "when": {"step": "brief", "field": "escalations", "op": "not_empty"},
+       "message": {"en": "{{steps.brief.escalations_count}} decision(s) need you today:\n{{steps.brief.escalations}}",
+                   "ar": "فيه {{steps.brief.escalations_count}} قرار محتاجك النهارده:\n{{steps.brief.escalations}}"}}
+    ]
+  },
+  {
+    "key": "weekly-review",
+    "name": "Weekly review and team priorities",
+    "name_ar": "مراجعة الأسبوع وأولويات الفريق",
+    "description": "The Executive Assistant writes the weekly report, then drafts next week's priorities for the team from it. You approve the message before it is shared with the team inside the platform.",
+    "description_ar": "المساعد التنفيذي بيكتب تقرير الأسبوع، وبعدين يكتب منه رسالة أولويات الأسبوع الجاي للفريق. الرسالة بتستنى موافقتك قبل ما تتنشر للفريق جوه السيستم.",
+    "trigger": "weekly",
+    "trigger_time": "09:00",
+    "trigger_weekday": 6,
+    "steps": [
+      {"key": "report", "type": "agent_task", "title": {"en": "Weekly report", "ar": "تقرير الأسبوع"},
+       "agent": "executive-assistant", "kind": "weekly_report", "retries": 2},
+      {"key": "plan", "type": "agent_task", "title": {"en": "Draft the team's priorities", "ar": "كتابة أولويات الفريق"},
+       "agent": "executive-assistant", "kind": "question", "retries": 2, "use_tools": false,
+       "question": "From this week's report below, write a short message to the PrimeBitWeb team (at most 6 lines) with next week's top priorities and who should act. Put only the message in `answer`.\n\nReport summary: {{steps.report.summary}}\nPriorities:\n{{steps.report.priorities}}\nDeadlines:\n{{steps.report.deadlines}}"},
+      {"key": "approve", "type": "approval", "title": {"en": "Your approval", "ar": "موافقتك"},
+       "action": "team.announce",
+       "request_title": {"en": "Share next week's priorities with the team", "ar": "نشر أولويات الأسبوع الجاي للفريق"},
+       "content": "{{steps.plan.answer}}", "expires_in_hours": 48},
+      {"key": "share", "type": "announce", "title": {"en": "Share with the team", "ar": "النشر للفريق"}, "approval_step": "approve"}
+    ]
+  }
+]

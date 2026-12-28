@@ -194,6 +194,20 @@ class ExecutiveReport(_Lenient):
     proposed_actions: list[ProposedAction] = Field(
         [], description="Only external actions you recommend (action: email.send, client.contact, social.publish, proposal.send, website.modify, data.delete). Not executed: each becomes an approval request for the CEO if you are permitted.")
 
+    @classmethod
+    def prompt_shape(cls) -> str:
+        """Compact description sent to the model instead of the full JSON schema (about 5 times shorter)."""
+        return (
+            '{"summary":"2-4 sentences","answer":"only for a question, else null",'
+            '"priorities":[{"title":"","why":"","owner":"","ref":"TSK-0001|PRJ-0001|APR-0001|null"}] (max 7, most important first),'
+            '"deadlines":[{"title":"","ref":"","due":"YYYY-MM-DD","state":"overdue|today|soon","owner":""}],'
+            '"escalations":[{"decision":"","options":[""],"recommendation":"","urgency":"low|medium|high"}],'
+            '"risks":[""],"missing_data":[""],'
+            '"proposed_actions":[{"action":"email.send|client.contact|social.publish|proposal.send|website.modify|data.delete",'
+            '"title":"","target":"","content":"","reason":""}] (only if an external action is needed; never executed)}'
+            " Use [] for empty lists."
+        )
+
     @field_validator("summary", mode="before")
     @classmethod
     def _s(cls, v: Any) -> str:
@@ -262,9 +276,24 @@ RUNTIME_RULES = """## How this task works
 - Write every text value in {language}."""
 
 
+def _prune(v: Any) -> Any:
+    """Drop null, empty strings, empty lists and empty objects: they cost tokens and say nothing."""
+    if isinstance(v, dict):
+        out = {k: _prune(x) for k, x in v.items()}
+        return {k: x for k, x in out.items() if x not in (None, "", [], {})}
+    if isinstance(v, list):
+        return [x for x in (_prune(y) for y in v) if x not in (None, "", [], {})]
+    return v
+
+
+def _dumps(v: Any) -> str:
+    return json.dumps(v, ensure_ascii=False, default=str, separators=(",", ":"))
+
+
 def _shrink(data: dict[str, Any]) -> str:
-    """JSON for the prompt, cutting long lists until it fits."""
-    text = json.dumps(data, ensure_ascii=False, default=str)
+    """Compact JSON for the prompt, cutting long lists until it fits."""
+    data = _prune(data)
+    text = _dumps(data)
     for cap in (10, 6, 3):
         if len(text) <= CONTEXT_CHARS:
             break
@@ -274,7 +303,7 @@ def _shrink(data: dict[str, Any]) -> str:
             if isinstance(v, dict):
                 return {k: cut(x) for k, x in v.items()}
             return v
-        text = json.dumps(cut(data), ensure_ascii=False, default=str)
+        text = _dumps(cut(data))
     return text[:CONTEXT_CHARS]
 
 
@@ -300,7 +329,7 @@ def build_messages(agent: Agent, kind: str, question: str | None, data: dict[str
     parts = [f"TASK: {TASK_TEXT[kind]}"]
     if question:
         parts.append(f"QUESTION FROM THE CEO:\n{question}")
-    parts.append("MEMORY:\n" + json.dumps(memory or {}, ensure_ascii=False))
+    parts.append("MEMORY:\n" + _dumps(_prune(memory or {})))
     parts.append("DATA:\n" + _shrink(data))
     return [{"role": "system", "content": f"{instructions}\n\n{rules}"}, {"role": "user", "content": "\n\n".join(parts)}]
 
@@ -351,7 +380,9 @@ def check_can_run(agent: Agent, settings: Settings) -> None:
 
 
 def run_task(db: Session, agent: Agent, *, kind: str, question: str | None, user: User, settings: Settings,
-             request: Request | None = None) -> AgentTask:
+             request: Request | None = None, use_tools: bool = True) -> AgentTask:
+    """use_tools=False: the task works only from the question (e.g. a workflow step that builds on an
+    earlier step's text) — no company data is read or sent, which saves tokens."""
     check_can_run(agent, settings)
     mark_stale(db, agent)
     db.commit()
@@ -368,7 +399,7 @@ def run_task(db: Session, agent: Agent, *, kind: str, question: str | None, user
     now = now_utc()
     ctx = ToolContext(db=db, settings=settings, agent=agent, today=now.astimezone(settings.company_tz).date(), now=now,
                       period_days=7 if kind == "weekly_report" else 1)
-    tools = run_tools(ctx)
+    tools = run_tools(ctx) if use_tools else []
     task.tools = tools
     db.commit()
     data = {"tools": {t["key"]: t["data"] for t in tools if t.get("ok")},

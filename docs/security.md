@@ -25,7 +25,7 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 ## Permissions (RBAC)
 
 - Users have roles; roles have permissions (`database/seeds/roles.json`).
-- `ceo`: all 24 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `notifications.read`.
+- `ceo`: all 26 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `workflows.read`, `notifications.read`.
 - New permissions are added to existing databases by `db-init` (the seed inserts what is missing).
 - Every protected endpoint declares what it needs. No session → **401**; missing permission → **403** with the permission name, and the denial is audited.
 
@@ -64,6 +64,8 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `GET /api/v1/system/emergency-stop` | any signed-in user |
 | `POST /api/v1/system/emergency-stop` | `agents.control` |
 | `POST /api/v1/leads/{id}/convert` | `leads.manage` **and** `clients.manage` |
+| `GET /api/v1/workflows...` (list, detail, runs, engine) | `workflows.read` |
+| `PATCH /api/v1/workflows/{key}`, `POST .../run`, `POST .../runs/{id}/cancel`, `/retry` | `workflows.manage` (turning on, running or retrying a workflow with AI steps also needs `agents.run`) |
 
 ## AI employee permissions
 
@@ -107,6 +109,15 @@ Every external or irreversible action (the "external" group above) goes through 
 - **Nothing is executed.** Suggested external actions become approval requests (pending, with the exact content, requested by the AI employee) **only** if the employee holds that permission; otherwise they are listed as "not sent for approval" with the reason. AI employees never propose payments. Approval and execution then follow the rules above.
 - **Memory cannot be written by the AI.** Notes are added by people with `agents.manage`; the runtime keeps only the employee's own report summaries, for 14 days (last 10). Memory can be turned off per employee.
 - Everything is logged: the task (with the exact tool data and checks), the AI run (model, tokens, latency, previews) and the audit entry.
+
+## Workflows (Phase 8)
+
+- **Switched off until the CEO turns them on.** Built-in workflows are seeded disabled. Whoever turns one on becomes its owner: its notices go to them and its AI steps run with their permissions, checked again at every step (`owner_not_permitted` if `agents.run` was taken away).
+- **Approval checkpoints.** An approval step creates a normal approval request (requested by the workflow run, shown as such) and the run waits. Rejected, expired or withdrawn → the run stops there. Only `approved` lets it continue, and the next step must still pass `consume_approval()` for that exact content, once.
+- **What a workflow may do without a person:** read company data through the employee's permitted tools, write reports, and send in-app notices. The one action it can take after approval is `team.announce`: an in-app message to every active user. It is a **workflow-only** action (people cannot request it; risk low). Nothing leaves the platform: no email, message, post, payment or website change.
+- **Emergency stop:** while on, no run starts, continues, retries or resumes, and no scheduled run is created.
+- **One run at a time per workflow**; runs are claimed with `FOR UPDATE SKIP LOCKED`, so two API processes never run the same run. A run left "running" for 20 minutes (server stopped) is picked up again; finished steps are not repeated.
+- **Audit:** turning on/off and schedule changes (`workflow.enabled`, `workflow.disabled`, `workflow.updated`), run now, cancel, retry. Approval events requested by a run show the actor "workflow WFR-…". The AI work of each step is logged as a normal AI employee task and AI run.
 
 ## Emergency stop
 

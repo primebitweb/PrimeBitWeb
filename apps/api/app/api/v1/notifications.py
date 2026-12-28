@@ -22,7 +22,7 @@ from app.models import Notification
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 READ = require_permission("notifications.read")
 
-Category = Literal["approvals", "tasks", "leads", "system"]
+Category = Literal["approvals", "tasks", "leads", "workflows", "system"]
 assert set(Category.__args__) == set(CATEGORIES)
 
 

@@ -52,6 +52,9 @@ def test_only_real_routes_are_exposed():
         "/api/v1/ai/status", "/api/v1/ai/test", "/api/v1/ai/models", "/api/v1/ai/runs", "/api/v1/ai/runs/{run_id}", "/api/v1/ai/pause",
         "/api/v1/agents/{key}/runtime", "/api/v1/agents/{key}/tasks", "/api/v1/agents/{key}/tasks/{task_id}",
         "/api/v1/agents/{key}/memory", "/api/v1/agents/{key}/memory/{memory_id}",
+        "/api/v1/workflows", "/api/v1/workflows/engine", "/api/v1/workflows/runs", "/api/v1/workflows/runs/{run_id}",
+        "/api/v1/workflows/runs/{run_id}/cancel", "/api/v1/workflows/runs/{run_id}/retry",
+        "/api/v1/workflows/{key}", "/api/v1/workflows/{key}/run",
         "/api/v1/system/emergency-stop",
     }
 

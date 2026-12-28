@@ -236,7 +236,14 @@ export function ApprovalDetail({ approvalId }: { approvalId: string }) {
           <Card>
             <dl className="grid gap-4 text-sm">
               <Row label={t("apRequestedBy")} testId="approval-requester">
-                {a.requested_by_agent ? (
+                {a.requested_by_workflow ? (
+                  <span className="flex flex-wrap items-center gap-2" data-testid="approval-by-workflow">
+                    <Link href={`/workflows/runs/${a.requested_by_workflow.run_id}`} className="font-semibold text-primary hover:underline">
+                      <bdi>{a.requested_by_workflow.name}</bdi> · <bdi className="font-mono">{a.requested_by_workflow.code}</bdi>
+                    </Link>
+                    <Badge tone="primary">{t("apWorkflowBadge")}</Badge>
+                  </span>
+                ) : a.requested_by_agent ? (
                   <span className="flex flex-wrap items-center gap-2">
                     <Link href={`/agents/${a.requested_by_agent.key}`} className="font-semibold text-primary hover:underline">
                       {a.requested_by_agent.name}

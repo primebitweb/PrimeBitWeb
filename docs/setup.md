@@ -100,6 +100,14 @@ Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_c
 4. The report shows what it read and how it was checked. Codes it mentions that are not in the company data are marked ⚠. Nothing is sent outside the system; external suggestions become approval requests only if you gave it that permission.
 5. **Memory**: write notes it should always follow (for example "keep reports short"). The dashboard shows the latest brief.
 
+## 3f. Workflows (from Phase 8)
+
+1. Phase 8 adds Python packages (LangGraph). After pulling, run `scripts\setup.ps1` once, then `scripts\db-init.ps1` (it creates the workflow tables and LangGraph's tables).
+2. The workflow engine runs inside the API (`WORKFLOW_WORKER=true` in `.env`, the default; it checks every `WORKFLOW_POLL_SECONDS`, default 15). Nothing else to start.
+3. Open http://localhost:3000/workflows. Both built-in workflows are **off**. Press **Run now** to try one, or **Turn on** to let it run on its schedule (the daily brief at 08:30, the weekly review on Sunday at 09:00 — change it on the workflow's page). Turning on doesn't run times that already passed.
+4. The weekly review waits for your approval before sharing the team message: open the request from the run page or **Approvals**.
+5. Each run uses the AI only for its AI steps (the page shows how many). The PC must be on and `dev.ps1` running at the scheduled time.
+
 ## 4. Run
 
 ```powershell

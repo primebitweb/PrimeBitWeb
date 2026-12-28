@@ -11,3 +11,10 @@ email-validator==2.4.0
 phonenumbers==9.0.46
 # Time-zone data: Windows has none built in, zoneinfo needs it there.
 tzdata==2026.6
+# Workflow engine (Phase 8): LangGraph runs workflow steps; its PostgreSQL checkpointer keeps each
+# run's progress so a run can wait for an approval or retry a failed step without redoing the others.
+# langchain-core comes with LangGraph; nothing here calls LangSmith (tracing stays off unless asked).
+langgraph==1.3.6
+langgraph-checkpoint==4.4.2
+langgraph-checkpoint-postgres==3.3.0
+langchain-core==1.9.7

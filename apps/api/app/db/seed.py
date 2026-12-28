@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -50,6 +50,22 @@ def _insert_missing(session: Session, model, rows: list[dict]) -> int:
         insert(model).values(rows).on_conflict_do_nothing(index_elements=["key"]).returning(model.key)
     )
     return len(result.all())
+
+
+def _seed_workflows(session: Session, agent_keys: set[str]) -> int:
+    from app.models import Workflow
+    from app.workflows.definitions import parse_steps
+
+    agent_keys = agent_keys | set(session.scalars(select(Agent.key)))
+    rows = []
+    for w in _load(AI_DIR / "workflows" / "workflows.json"):
+        parse_steps(w["steps"], agents=agent_keys)  # a broken definition stops db-init with a clear message
+        rows.append({
+            "key": w["key"], "name": w["name"], "name_ar": w.get("name_ar"), "description": w.get("description"),
+            "description_ar": w.get("description_ar"), "steps": w["steps"], "trigger": w.get("trigger", "manual"),
+            "trigger_time": w.get("trigger_time"), "trigger_weekday": w.get("trigger_weekday"), "enabled": False, "built_in": True,
+        })
+    return _insert_missing(session, Workflow, rows)
 
 
 def seed(session: Session) -> SeedResult:
@@ -105,6 +121,11 @@ def seed(session: Session) -> SeedResult:
             }
         )
     res.inserted["agents"] = _insert_missing(session, Agent, agents)
+
+    # Built-in workflows (Phase 8): inserted once and switched off; the CEO turns them on.
+    # db-init upgrades the schema before seeding; on an older schema there is nothing to insert yet.
+    if inspect(session.connection()).has_table("workflows"):
+        res.inserted["workflows"] = _seed_workflows(session, {a["key"] for a in agents})
 
     if res.total:
         session.add(

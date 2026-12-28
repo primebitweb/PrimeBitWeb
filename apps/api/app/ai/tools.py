@@ -180,7 +180,8 @@ def approvals_overview(ctx: ToolContext) -> dict[str, Any]:
 
 
 # Activity that matters to the CEO; sign-ins, profile and preference changes are left out.
-NOISE = ("auth.", "user.preferences", "user.profile", "permission.denied")
+# The AI's own housekeeping (connection tests, its tasks and memory) is not company work either.
+NOISE = ("auth.", "user.preferences", "user.profile", "permission.denied", "ai.", "agent.task_run", "agent.memory")
 DETAIL_FIELDS = ("code", "title", "name", "key", "status", "stage", "action")
 
 
@@ -189,13 +190,14 @@ def activity_recent(ctx: ToolContext) -> dict[str, Any]:
     since = ctx.now - timedelta(days=ctx.period_days)
     not_noise = and_(*[~AuditLog.action.startswith(n) for n in NOISE])
     counts = db.execute(select(AuditLog.action, func.count()).where(AuditLog.occurred_at >= since, not_noise)
-                        .group_by(AuditLog.action).order_by(func.count().desc()).limit(20)).all()
-    events = list(db.scalars(select(AuditLog).where(AuditLog.occurred_at >= since, not_noise).order_by(AuditLog.occurred_at.desc()).limit(25)))
+                        .group_by(AuditLog.action).order_by(func.count().desc()).limit(15)).all()
+    events = list(db.scalars(select(AuditLog).where(AuditLog.occurred_at >= since, not_noise).order_by(AuditLog.occurred_at.desc()).limit(12)))
 
     def summary(e: AuditLog) -> dict[str, Any]:
         d = e.details or {}
         small = {k: d[k] for k in DETAIL_FIELDS if isinstance(d.get(k), (str, int))}
-        return {"at": _iso(e.occurred_at), "action": e.action, "by": e.actor_label or e.actor_type, **small}
+        return {"at": e.occurred_at.astimezone(ctx.settings.company_tz).strftime("%Y-%m-%d %H:%M"), "action": e.action,
+                "by": e.actor_label or e.actor_type, **small}
 
     return {"since": _iso(since), "by_action": dict(counts), "total": sum(n for _, n in counts), "recent": [summary(e) for e in events]}
 

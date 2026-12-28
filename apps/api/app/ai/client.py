@@ -141,6 +141,23 @@ JSON_INSTRUCTION = (
 )
 
 
+def _strip_titles(v: Any) -> Any:
+    if isinstance(v, dict):
+        return {k: _strip_titles(x) for k, x in v.items() if k != "title" or not isinstance(x, str)}
+    if isinstance(v, list):
+        return [_strip_titles(x) for x in v]
+    return v
+
+
+def schema_for_prompt(schema: type[BaseModel]) -> str:
+    """The shortest faithful description of the expected JSON: a schema may give its own compact
+    shape (`prompt_shape`); otherwise its JSON schema without titles or spaces. Fewer tokens per call."""
+    shape = getattr(schema, "prompt_shape", None)
+    if callable(shape):
+        return shape()
+    return json.dumps(_strip_titles(schema.model_json_schema()), ensure_ascii=False, separators=(",", ":"))
+
+
 def _extract_json(text: str) -> Any:
     s = text.strip()
     fenced = re.match(r"^```(?:json)?\s*(.*?)\s*```$", s, re.S | re.I)
@@ -216,7 +233,7 @@ def complete(
     max_tokens = max_tokens or settings.ai_max_output_tokens
     msgs = [dict(m) for m in messages]
     if schema is not None:
-        instruction = JSON_INSTRUCTION.format(schema=json.dumps(schema.model_json_schema(), ensure_ascii=False))
+        instruction = JSON_INSTRUCTION.format(schema=schema_for_prompt(schema))
         if msgs and msgs[0].get("role") == "system":
             msgs[0]["content"] = f"{msgs[0]['content']}\n\n{instruction}"
         else:

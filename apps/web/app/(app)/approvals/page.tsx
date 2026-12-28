@@ -15,7 +15,7 @@ import { useSession } from "@/lib/session";
 
 const PAGE_SIZE = 25;
 const selectClass = "h-10 border border-border bg-surface px-3 text-sm outline-none focus:border-primary";
-const ACTIONS = ["email.send", "client.contact", "social.publish", "proposal.send", "payment.make", "website.modify", "data.delete"];
+const ACTIONS = ["email.send", "client.contact", "social.publish", "proposal.send", "payment.make", "website.modify", "data.delete", "team.announce"];
 
 function ApprovalsPage() {
   const { t, td, lang } = usePrefs();
@@ -107,7 +107,11 @@ function ApprovalsPage() {
                         <bdi className="font-mono">{a.code}</bdi>
                         <span>· {td(`perm_${a.action}`, a.action)}</span>
                         <span>
-                          · {a.requested_by_agent ? `${a.requested_by_agent.name} (${t("apAgentBadge")})` : a.requested_by_user?.full_name ?? "—"}
+                          · {a.requested_by_workflow
+                            ? `${a.requested_by_workflow.name} (${t("apWorkflowBadge")})`
+                            : a.requested_by_agent
+                              ? `${a.requested_by_agent.name} (${t("apAgentBadge")})`
+                              : a.requested_by_user?.full_name ?? "—"}
                         </span>
                         <bdi className="tabular-nums">· {formatShortDateTime(lang, a.created_at)}</bdi>
                       </p>

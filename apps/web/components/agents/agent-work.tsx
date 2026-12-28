@@ -378,7 +378,7 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
   );
 }
 
-function TaskLoader({ agentKey, id }: { agentKey: string; id: string }) {
+export function TaskLoader({ agentKey, id }: { agentKey: string; id: string }) {
   const errorMessage = useErrorMessage();
   const load = useCallback(() => getAgentTask(agentKey, id), [agentKey, id]);
   const { state } = useApi(load);

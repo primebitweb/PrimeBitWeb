@@ -21,7 +21,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.ai.policy import ACTION_RISK, APPROVAL_ACTIONS
+from app.ai.policy import ACTION_RISK, APPROVAL_ACTIONS, WORKFLOW_ACTIONS
 from app.core import audit
 from app.core.notify import notify, users_with_permission
 from app.models import Agent, ApprovalRequest, SystemControl, User
@@ -125,14 +125,17 @@ def create_request(
     payload: dict[str, Any],
     requested_by_user: User | None = None,
     requested_by_agent: Agent | None = None,
+    requested_by_workflow_run: Any | None = None,  # WorkflowRun (Phase 8 approval checkpoint)
     related: tuple[str, uuid.UUID] | None = None,
     expires_in_hours: int = DEFAULT_EXPIRY_HOURS,
     request: Request | None = None,
 ) -> ApprovalRequest:
     if action not in APPROVAL_ACTIONS:
         raise ApprovalError(422, "invalid_action", "This action does not go through approvals", "action")
-    if (requested_by_user is None) == (requested_by_agent is None):
-        raise ApprovalError(422, "requester_required", "A request needs exactly one requester (a person or an AI employee)")
+    if sum(x is not None for x in (requested_by_user, requested_by_agent, requested_by_workflow_run)) != 1:
+        raise ApprovalError(422, "requester_required", "A request needs exactly one requester (a person, an AI employee or a workflow)")
+    if action in WORKFLOW_ACTIONS and requested_by_workflow_run is None:
+        raise ApprovalError(422, "workflow_only", "Only a workflow can ask for this action", "action")
     if requested_by_agent is not None and action not in (requested_by_agent.permissions or []):
         # An AI employee may only ask for actions it has been allowed to do (AI employee permissions, 5.2).
         raise ApprovalError(403, "agent_not_permitted", "This AI employee is not allowed to ask for this action")
@@ -144,6 +147,7 @@ def create_request(
         action=action, risk=ACTION_RISK[action], title=" ".join(title.split()), payload=payload, payload_hash=payload_hash(payload),
         status="pending", requested_by_user_id=requested_by_user.id if requested_by_user else None,
         requested_by_agent_id=requested_by_agent.id if requested_by_agent else None,
+        workflow_run_id=requested_by_workflow_run.id if requested_by_workflow_run is not None else None,
         related_type=related[0] if related else None, related_id=related[1] if related else None,
         expires_at=now_utc() + timedelta(hours=expires_in_hours),
     )
@@ -152,14 +156,22 @@ def create_request(
     db.refresh(r)
     audit.record(
         db, "approval.requested", request=request, user=requested_by_user,
-        actor_type="agent" if requested_by_agent else None, actor_label=requested_by_agent.name if requested_by_agent else None,
+        actor_type="agent" if requested_by_agent else ("system" if requested_by_workflow_run is not None else None),
+        actor_label=requested_by_agent.name if requested_by_agent else (
+            f"workflow {requested_by_workflow_run.code}" if requested_by_workflow_run is not None else None),
         entity_type="approval", entity_id=r.id,
         details={"code": r.code, "action": r.action, "risk": r.risk, "title": r.title, "payload_hash": r.payload_hash,
                  "expires_at": r.expires_at.isoformat(), **({"related": {"type": related[0], "id": str(related[1])}} if related else {})},
     )
-    by = requested_by_user.full_name if requested_by_user else requested_by_agent.name
+    if requested_by_user:
+        by = requested_by_user.full_name
+    elif requested_by_agent:
+        by = requested_by_agent.name
+    else:
+        by = requested_by_workflow_run.workflow_name
     notify(db, users_with_permission(db, "approvals.decide"), "approval.requested", title=f"Approval requested: {r.code} {r.title}",
-           params=_params(r, by=by, by_agent=bool(requested_by_agent) or None, expires_at=r.expires_at.isoformat()),
+           params=_params(r, by=by, by_agent=bool(requested_by_agent) or None, by_workflow=(requested_by_workflow_run is not None) or None,
+                          expires_at=r.expires_at.isoformat()),
            link=f"/approvals/{r.id}", entity=("approval", r.id), need="approvals.decide",
            severity="warning" if r.risk == "high" else "info", actor=requested_by_user)
     return r
