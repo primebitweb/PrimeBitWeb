@@ -71,6 +71,7 @@ Wrong combinations are refused before the model is asked: `lead_required`, `lead
 | 7 | Weekly sales review workflow: one AI request; the second notice lists "lead: next step" | PASS |
 | 8 | ESLint, `tsc`, `next build` | PASS |
 | 9 | Browser, 17 checks: Laila's own buttons and lead picker (no project picker); strategy needs a lead; review shows next steps, follow-ups, performance, risk and the invented lead ⚠; strategy shows 2 drafts, flags only the invented 2,500 (not 30,000), reads one tool; **Copy puts the draft on the clipboard**; drafts-only note; history shows the lead; workflow listed; English; 390 px; no page errors | PASS 17/17 |
+| 11 | **CEO** (2026-12-28 19:29): "كله تمام" — approved | **PASS** |
 | 10 | Upgrade from 9.1 with data (0014 → 0015): Laila's tools set, the workflow added (off), data kept; `test.ps1` "All checks passed" | PASS |
 
 Found and fixed while testing:
@@ -79,7 +80,6 @@ Found and fixed while testing:
 
 ## Known issues
 
-- **A real run on the CEO's PC is still to do.**
 - There is no price list for PrimeBitWeb's packages in the platform. Quotations use the lead's estimated value or [PRICE]. A packages catalog could come with the business modules (Phase 10).
 - Leads have no readable code, so they are referred to and checked by name.
 - Next: 9.3 Sales Researcher. It needs public web research, so it starts by choosing a safe way to search, and stays apart from the Lead Generation Center (Phase 11b).
