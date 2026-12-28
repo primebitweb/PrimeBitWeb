@@ -117,6 +117,13 @@ Every external or irreversible action (the "external" group above) goes through 
 - **Owners are checked**: any person the report suggests must be in `team.workload`; unknown names are flagged on the report and never assigned.
 - **Plans are drafts.** `apply-plan` needs `agents.run`, `projects.manage` **and** `tasks.manage`, works once per plan, writes `task.created` for each task plus `agent.plan_applied`, and notifies assignees like any new task.
 
+## Sales Manager (Phase 9.2)
+
+- Read-only tools: `leads.pipeline` (open leads: stage, value, last contact, follow-ups, won/lost and reasons) and `lead.detail` (one lead and its history). **Never** the email, phone or contact person; the model only learns whether an email or phone exists.
+- Default permissions `company.read` + `drafts.create`: no external action. Drafts are shown, never sent.
+- If a sending permission is granted later, the approval request's target is the lead's own email or phone, set by the platform; the model's address is ignored. Approval and the execution guard apply as always.
+- Checks: lead names must exist in the data (`unknown_leads`); amounts in drafts not found in the data are listed (`unverified_amounts`).
+
 ## Workflows (Phase 8)
 
 - **Switched off until the CEO turns them on.** Built-in workflows are seeded disabled. Whoever turns one on becomes its owner: its notices go to them and its AI steps run with their permissions, checked again at every step (`owner_not_permitted` if `agents.run` was taken away).

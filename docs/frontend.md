@@ -118,3 +118,9 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - **Plan (draft)**: milestones with their tasks, dates, owners and "done when". With `projects.manage` and `tasks.manage`, tick milestones and press "Add … to the project"; afterwards the report shows who added it, when, and the new task codes.
 - History rows show the project code.
 
+## Sales Manager (Phase 9.2)
+
+- A **lead picker** ("All open leads" or one lead; a strategy needs one). The hint says contact details are never sent to the AI.
+- The report adds: follow-ups due, next step per lead (with risk), sales performance, "how to win it", and **drafts** (follow-up message, proposal, quotation) with a **Copy** button and the note "drafts only: nothing is sent". Unknown leads and amounts not in the data are red with ⚠.
+- History rows show the lead's name.
+
