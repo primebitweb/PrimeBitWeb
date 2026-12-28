@@ -172,7 +172,10 @@ def test_runtime_info(url, model):
     r = c.get(f"{EA}/runtime").json()
     assert r["available"] and r["provider_configured"] and r["model"] == "auto" and r["model_source"] == "company"
     assert r["kinds"] == ["daily_brief", "weekly_report", "question"] and r["memory_enabled"]
-    assert all(t["assigned"] and t["permitted"] for t in r["tools"]) and r["metrics"]["tasks_30d"] == 0
+    assigned = {t["key"] for t in r["tools"] if t["assigned"]}
+    assert assigned == {"tasks.overview", "projects.overview", "leads.overview", "approvals.overview", "clients.overview", "activity.recent"}
+    assert all(t["permitted"] for t in r["tools"] if t["assigned"]) and r["metrics"]["tasks_30d"] == 0
+    assert r["project_kinds"] == [] and r["needs_project"] == []
     other = c.get("/api/v1/agents/sales-manager/runtime").json()
     assert other["available"] is False and other["kinds"] == []
 

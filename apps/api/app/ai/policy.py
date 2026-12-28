@@ -52,6 +52,8 @@ TOOLS: list[dict] = [
     {"key": "leads.overview", "permission": "company.read", "group": "read"},
     {"key": "approvals.overview", "permission": "company.read", "group": "read"},
     {"key": "clients.overview", "permission": "company.read", "group": "read"},
+    {"key": "project.detail", "permission": "company.read", "group": "read"},
+    {"key": "team.workload", "permission": "company.read", "group": "read"},
     {"key": "activity.recent", "permission": "audit.read", "group": "read"},
 ]
 TOOL_KEYS = {t["key"] for t in TOOLS}

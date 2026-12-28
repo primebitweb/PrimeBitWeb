@@ -845,5 +845,22 @@ ALTER TABLE approval_requests ADD CONSTRAINT ck_approval_requests_workflow_is_re
 
 UPDATE alembic_version SET version_num='0013' WHERE alembic_version.version_num = '0012';
 
+-- Running upgrade 0013 -> 0014
+
+ALTER TABLE agent_tasks ADD COLUMN project_id UUID;
+
+CREATE INDEX ix_agent_tasks_project_id ON agent_tasks (project_id);
+
+ALTER TABLE agent_tasks ADD CONSTRAINT fk_agent_tasks_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE SET NULL;
+
+ALTER TABLE agent_tasks DROP CONSTRAINT ck_agent_tasks_kind_valid;
+
+ALTER TABLE agent_tasks ADD CONSTRAINT ck_agent_tasks_kind_valid CHECK (kind IN ('daily_brief', 'weekly_report', 'question', 'project_review', 'project_plan'));
+
+UPDATE agents SET tools = '["projects.overview", "tasks.overview", "project.detail", "team.workload"]'::jsonb, permissions = '["company.read", "drafts.create"]'::jsonb, memory_config = '{"enabled": true, "recent_reports": 3}'::jsonb
+            WHERE key = 'project-manager' AND status = 'draft' AND tools = '[]'::jsonb AND permissions = '[]'::jsonb;
+
+UPDATE alembic_version SET version_num='0014' WHERE alembic_version.version_num = '0013';
+
 COMMIT;
 

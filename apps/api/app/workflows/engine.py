@@ -128,7 +128,12 @@ def _agent_task(db: Session, ctx: RunContext, run: WorkflowRun, step: AgentTaskS
     return {"task_id": str(task.id), "task_code": task.code, "summary": r.get("summary"), "answer": r.get("answer"),
             "priorities": r.get("priorities") or [], "deadlines": r.get("deadlines") or [], "escalations": r.get("escalations") or [],
             "risks": r.get("risks") or [], "escalations_count": len(r.get("escalations") or []),
-            "unknown_refs": len((task.checks or {}).get("unknown_refs", []))}
+            "unknown_refs": len((task.checks or {}).get("unknown_refs", [])),
+            # Project Manager (Phase 9): projects that are not on track, and blockers
+            "projects_at_risk": [{"title": p.get("name") or p.get("ref") or "", "ref": p.get("ref")}
+                                 for p in r.get("projects") or [] if p.get("health") != "on_track"],
+            "projects_at_risk_count": sum(1 for p in r.get("projects") or [] if p.get("health") != "on_track"),
+            "blockers": r.get("blockers") or []}
 
 
 def _recipients(db: Session, to: str, owner: User | None) -> list[User]:

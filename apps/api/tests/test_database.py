@@ -119,9 +119,13 @@ def test_seed_agents_departments_and_safe_defaults(db):
     for a in rows.values():
         assert a.status == "draft"
         assert a.model_provider is None and a.model_name is None  # no invented models
-        if a.key == "executive-assistant":  # Phase 7: the only employee with a runtime gets read tools only
+        if a.key == "executive-assistant":  # employees with a runtime get read tools only
             assert a.tools == ["tasks.overview", "projects.overview", "leads.overview", "approvals.overview", "clients.overview", "activity.recent"]
             assert a.permissions == ["company.read", "audit.read", "drafts.create"]  # nothing external
+            assert a.memory_config == {"enabled": True, "recent_reports": 3}
+        elif a.key == "project-manager":  # Phase 9: read tools for projects and the team; nothing external
+            assert a.tools == ["projects.overview", "tasks.overview", "project.detail", "team.workload"]
+            assert a.permissions == ["company.read", "drafts.create"]
             assert a.memory_config == {"enabled": True, "recent_reports": 3}
         else:
             assert a.tools == [] and a.permissions == []

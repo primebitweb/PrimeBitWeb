@@ -1,7 +1,8 @@
 """Workflow definitions (Phase 8): the step types, their validation, templates and conditions.
 
 A definition is a list of steps run in order. Step types:
-- agent_task: give a task to an AI employee (daily_brief / weekly_report / question). The question
+- agent_task: give a task to an AI employee (a kind that employee does: daily_brief / weekly_report /
+  question for the Executive Assistant, project_review / question for the Project Manager). The question
   can quote earlier steps, so one AI employee can build on another's work (collaboration).
 - notify:     an in-app notification to the workflow's owner or to everyone with a permission.
 - approval:   an approval checkpoint: creates an approval request and the run waits for the decision.
@@ -69,7 +70,7 @@ class _Step(BaseModel):
 class AgentTaskStep(_Step):
     type: Literal["agent_task"]
     agent: str
-    kind: Literal["daily_brief", "weekly_report", "question"]
+    kind: Literal["daily_brief", "weekly_report", "question", "project_review"]  # project_plan needs a chosen project
     question: str | None = Field(None, max_length=4000)
     retries: int = Field(2, ge=0, le=3)
     # False: work only from the question (which quotes earlier steps); company data is not read or
@@ -145,6 +146,11 @@ def parse_steps(raw: list[dict[str, Any]], *, agents: set[str] | None = None) ->
                 raise ValueError(f"step {s.key!r}: approval_step must be an earlier approval step")
         if isinstance(s, AgentTaskStep) and agents is not None and s.agent not in agents:
             raise ValueError(f"step {s.key!r}: unknown AI employee {s.agent!r}")
+        if isinstance(s, AgentTaskStep):
+            from app.ai.runtime import PROFILES  # local: the runtime imports a lot; definitions stay light
+            profile = PROFILES.get(s.agent)
+            if profile is not None and s.kind not in profile.texts:
+                raise ValueError(f"step {s.key!r}: {s.agent!r} does not do {s.kind!r} tasks")
         seen[s.key] = s
     return steps
 
