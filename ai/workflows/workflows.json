@@ -61,5 +61,26 @@
        "message": {"en": "{{steps.review.projects_at_risk_count}} project(s) are not on track:\n{{steps.review.projects_at_risk}}",
                    "ar": "فيه {{steps.review.projects_at_risk_count}} مشروع مش ماشي كويس:\n{{steps.review.projects_at_risk}}"}}
     ]
+  },
+  {
+    "key": "sales-review",
+    "name": "Weekly sales review",
+    "name_ar": "مراجعة المبيعات الأسبوعية",
+    "description": "The Sales Manager reviews the whole pipeline: the next step for each open lead, follow-ups that are due, leads nobody contacted for two weeks, and the month's results. You get a notice, and a second one listing the follow-ups if any are due.",
+    "description_ar": "مدير المبيعات بيراجع كل العملاء المحتملين: الخطوة الجاية لكل واحد، المتابعات اللي ميعادها جه، اللي محدش كلمهم من أسبوعين، ونتايج الشهر. بيوصلك تنبيه، وتنبيه تاني فيه المتابعات لو فيه متابعات مستحقة.",
+    "trigger": "weekly",
+    "trigger_time": "11:00",
+    "trigger_weekday": 6,
+    "steps": [
+      {"key": "review", "type": "agent_task", "title": {"en": "Pipeline review", "ar": "مراجعة المبيعات"},
+       "agent": "sales-manager", "kind": "pipeline_review", "retries": 2},
+      {"key": "tell_ceo", "type": "notify", "title": {"en": "Tell the CEO", "ar": "بلّغ المدير التنفيذي"}, "to": "owner",
+       "message": {"en": "Sales review is ready ({{steps.review.task_code}}): {{steps.review.summary}}",
+                   "ar": "مراجعة المبيعات جاهزة ({{steps.review.task_code}}): {{steps.review.summary}}"}},
+      {"key": "follow_ups", "type": "notify", "title": {"en": "Follow-ups due", "ar": "متابعات مستحقة"}, "to": "owner",
+       "when": {"step": "review", "field": "follow_ups", "op": "not_empty"},
+       "message": {"en": "{{steps.review.follow_ups_count}} follow-up(s) are due:\n{{steps.review.follow_ups}}",
+                   "ar": "فيه {{steps.review.follow_ups_count}} متابعة مستحقة:\n{{steps.review.follow_ups}}"}}
+    ]
   }
 ]

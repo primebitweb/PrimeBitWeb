@@ -78,7 +78,8 @@ def test_catalog(ceo):
     ext = {p["key"] for p in c["permissions"] if p["requires_approval"]}
     assert {"email.send", "client.contact", "social.publish", "proposal.send", "payment.make", "website.modify", "data.delete"} == ext
     assert {t["key"] for t in c["tools"]} == {"tasks.overview", "projects.overview", "leads.overview", "approvals.overview",
-                                               "clients.overview", "activity.recent", "project.detail", "team.workload"}
+                                               "clients.overview", "activity.recent", "project.detail", "team.workload",
+                                               "leads.pipeline", "lead.detail"}
     assert all(t["group"] == "read" for t in c["tools"]) and c["activation_requires_model"] is True
 
 

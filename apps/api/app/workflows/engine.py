@@ -133,7 +133,10 @@ def _agent_task(db: Session, ctx: RunContext, run: WorkflowRun, step: AgentTaskS
             "projects_at_risk": [{"title": p.get("name") or p.get("ref") or "", "ref": p.get("ref")}
                                  for p in r.get("projects") or [] if p.get("health") != "on_track"],
             "projects_at_risk_count": sum(1 for p in r.get("projects") or [] if p.get("health") != "on_track"),
-            "blockers": r.get("blockers") or []}
+            "blockers": r.get("blockers") or [],
+            # Sales Manager (Phase 9.2): follow-ups that are due, as "lead: what to do"
+            "follow_ups": [{"title": f"{f.get('name')}: {f.get('next_step')}".rstrip(": ")} for f in r.get("follow_ups") or []],
+            "follow_ups_count": len(r.get("follow_ups") or [])}
 
 
 def _recipients(db: Session, to: str, owner: User | None) -> list[User]:

@@ -65,7 +65,7 @@ class AIRun(UUIDPrimaryKey, Base):
 # ---------- AI employee tasks and memory (Phase 7) ----------
 
 
-AGENT_TASK_KINDS = ("daily_brief", "weekly_report", "question", "project_review", "project_plan")
+AGENT_TASK_KINDS = ("daily_brief", "weekly_report", "question", "project_review", "project_plan", "pipeline_review", "lead_strategy")
 PROJECT_TASK_KINDS = ("project_review", "project_plan")  # Phase 9: Project Manager
 AGENT_TASK_STATUSES = ("running", "succeeded", "failed")
 MEMORY_KINDS = ("note", "report")
@@ -110,6 +110,8 @@ class AgentTask(UUIDPrimaryKey, Base):
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     # the project a project review or plan is about (Phase 9); a deleted project keeps the task
     project_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("projects.id", ondelete="SET NULL"), index=True)
+    # the lead a lead strategy (or a question) is about (Phase 9.2)
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("leads.id", ondelete="SET NULL"), index=True)
 
     @property
     def code(self) -> str:

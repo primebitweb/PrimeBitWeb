@@ -27,6 +27,7 @@ from app.models import (
     AuditLog,
     Client,
     Lead,
+    LeadActivity,
     Project,
     ProjectMilestone,
     SystemControl,
@@ -48,7 +49,8 @@ class ToolContext:
     today: date
     now: datetime
     period_days: int  # 1 for a daily brief, 7 for a weekly report
-    project_id: uuid.UUID | None = None  # the project a project review / plan is about (Phase 9)
+    project_id: uuid.UUID | None = None  # the project a project review / plan is about (Phase 9.1)
+    lead_id: uuid.UUID | None = None     # the lead a lead strategy is about (Phase 9.2)
 
 
 @dataclass
@@ -58,6 +60,7 @@ class Tool:
     description: str
     run: Callable[[ToolContext], dict[str, Any]]
     needs_project: bool = False  # only runs when the task is about one project
+    needs_lead: bool = False     # only runs when the task is about one lead
 
 
 def _names(db: Session, ids: set) -> dict:
@@ -258,6 +261,56 @@ def team_workload(ctx: ToolContext) -> dict[str, Any]:
     }
 
 
+def _days(since: datetime | None, now: datetime) -> int | None:
+    return (now - since).days if since else None
+
+
+def leads_pipeline(ctx: ToolContext) -> dict[str, Any]:
+    """Every open lead with what sales needs to decide the next step. Never contact details."""
+    db, now = ctx.db, ctx.now
+    leads = list(db.scalars(select(Lead).where(Lead.stage.in_(OPEN_STAGES))
+                            .order_by(Lead.next_follow_up_at.is_(None), Lead.next_follow_up_at, Lead.created_at).limit(40)))
+    last = dict(db.execute(select(LeadActivity.lead_id, func.max(LeadActivity.occurred_at))
+                           .where(LeadActivity.lead_id.in_([x.id for x in leads])).group_by(LeadActivity.lead_id)).all()) if leads else {}
+    names = _names(db, {x.owner_user_id for x in leads})
+    rows = []
+    for x in leads:
+        r = {"name": x.name, "stage": x.stage, "service": x.service, "source": x.source, "country": x.country,
+             "estimated_value": _money(x.estimated_value), "currency": x.currency if x.estimated_value is not None else None,
+             "owner": names.get(x.owner_user_id), "days_in_pipeline": _days(x.created_at, now),
+             "days_since_last_contact": _days(last.get(x.id), now), "follow_up_at": _iso(x.next_follow_up_at),
+             "follow_up_note": x.next_follow_up_note}
+        if x.next_follow_up_at and x.next_follow_up_at < now:
+            r["follow_up_overdue_days"] = (now - x.next_follow_up_at).days
+        rows.append(r)
+    month = now - timedelta(days=30)
+    won = db.scalar(select(func.count()).select_from(Lead).where(Lead.stage == "won", Lead.updated_at >= month)) or 0
+    lost = db.scalar(select(func.count()).select_from(Lead).where(Lead.stage == "lost", Lead.updated_at >= month)) or 0
+    reasons = [r for (r,) in db.execute(select(Lead.lost_reason).where(Lead.stage == "lost", Lead.updated_at >= month,
+                                                                     Lead.lost_reason.is_not(None)).limit(10)).all()]
+    return {"open_leads": rows, "open_total": db.scalar(select(func.count()).select_from(Lead).where(Lead.stage.in_(OPEN_STAGES))) or 0,
+            "won_last_30_days": won, "lost_last_30_days": lost, "lost_reasons_last_30_days": reasons,
+            "no_contact_14_days": sum(1 for r in rows if (r["days_since_last_contact"] or r["days_in_pipeline"] or 0) >= 14)}
+
+
+def lead_detail(ctx: ToolContext) -> dict[str, Any]:
+    """One lead and its history (calls, messages, meetings, notes). Never the email, phone or contact person."""
+    db, now = ctx.db, ctx.now
+    x = db.get(Lead, ctx.lead_id)
+    if x is None:
+        raise LookupError("lead not found")
+    acts = list(db.scalars(select(LeadActivity).where(LeadActivity.lead_id == x.id).order_by(LeadActivity.occurred_at.desc()).limit(20)))
+    names = _names(db, {x.owner_user_id} | {a.created_by_user_id for a in acts})
+    return {
+        "name": x.name, "stage": x.stage, "service": x.service, "source": x.source, "country": x.country, "city": x.city,
+        "website": x.website, "estimated_value": _money(x.estimated_value), "currency": x.currency if x.estimated_value is not None else None,
+        "owner": names.get(x.owner_user_id), "notes": (x.notes or "")[:1500], "lost_reason": x.lost_reason,
+        "days_in_pipeline": _days(x.created_at, now), "follow_up_at": _iso(x.next_follow_up_at), "follow_up_note": x.next_follow_up_note,
+        "has_email": bool(x.email), "has_phone": bool(x.phone),
+        "history": [{"kind": a.kind, "date": _iso(a.occurred_at), "by": names.get(a.created_by_user_id), "text": a.body[:400]} for a in acts],
+    }
+
+
 def clients_overview(ctx: ToolContext) -> dict[str, Any]:
     db = ctx.db
     since = ctx.now - timedelta(days=30)
@@ -276,6 +329,8 @@ TOOLS: list[Tool] = [
     Tool("clients.overview", "company.read", "Client counts", clients_overview),
     Tool("project.detail", "company.read", "One project in full: milestones and all its tasks (only for a task about a project)", project_detail, needs_project=True),
     Tool("team.workload", "company.read", "Each person's open tasks: overdue, due this week, urgent; unassigned tasks", team_workload),
+    Tool("leads.pipeline", "company.read", "Every open lead: stage, value, last contact, follow-up; won and lost in 30 days", leads_pipeline),
+    Tool("lead.detail", "company.read", "One lead and its history of calls, messages and meetings (only for a task about a lead)", lead_detail, needs_lead=True),
     Tool("activity.recent", "audit.read", "What happened in the company in the period (from the activity log, without sign-ins)", activity_recent),
 ]
 BY_KEY = {t.key: t for t in TOOLS}
@@ -290,7 +345,8 @@ def run_tools(ctx: ToolContext, only: set[str] | None = None) -> list[dict[str, 
     assigned = set(ctx.agent.tools or [])
     perms = set(ctx.agent.permissions or [])
     for tool in TOOLS:
-        if tool.key not in assigned or (only is not None and tool.key not in only) or (tool.needs_project and ctx.project_id is None):
+        if (tool.key not in assigned or (only is not None and tool.key not in only)
+                or (tool.needs_project and ctx.project_id is None) or (tool.needs_lead and ctx.lead_id is None)):
             continue
         entry: dict[str, Any] = {"key": tool.key, "permission": tool.permission}
         if tool.permission not in perms:

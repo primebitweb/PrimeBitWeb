@@ -1,4 +1,4 @@
-"""AI employee runtime (Phase 7: Executive Assistant; Phase 9: Project Manager).
+"""AI employee runtime (Phase 7: Executive Assistant; Phase 9: Project Manager, Sales Manager).
 
 Each employee with a runtime has a profile (PROFILES): the kinds of task it does, which tools each
 kind reads, and the structured report it must return.
@@ -37,7 +37,7 @@ from app.ai.tools import ToolContext, run_tools
 from app.core import audit
 from app.core.approvals import ApprovalError, create_request
 from app.core.config import Settings
-from app.models import Agent, AgentMemory, AgentTask, Project, User
+from app.models import Agent, AgentMemory, AgentTask, Lead, Project, User
 
 STALE_AFTER = timedelta(minutes=15)
 REPORT_MEMORY_DAYS = 14
@@ -463,6 +463,117 @@ class ProjectReport(_Lenient):
         return [t for t in (_text(x, 500) for x in _items(v, 10)) if t]
 
 
+# ---------- Sales Manager report (Phase 9.2) ----------
+
+class LeadStep(_Lenient):
+    name: str
+    stage: str | None = None
+    next_step: str = ""
+    when: str | None = None
+    risk: str = "medium"
+    why: str | None = None
+
+    @field_validator("name", "next_step", mode="before")
+    @classmethod
+    def _t(cls, v: Any) -> str:
+        return _text(v, 300)
+
+    @field_validator("stage", "why", mode="before")
+    @classmethod
+    def _o(cls, v: Any) -> str | None:
+        return _text(v, 500) or None
+
+    @field_validator("when", mode="before")
+    @classmethod
+    def _w(cls, v: Any) -> str | None:
+        return _date(v)
+
+    @field_validator("risk", mode="before")
+    @classmethod
+    def _r(cls, v: Any) -> str:
+        return _choice(v, ("low", "medium", "high"), "medium")
+
+
+class Draft(_Lenient):
+    type: str = "follow_up"
+    title: str = ""
+    content: str
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def _ty(cls, v: Any) -> str:
+        return _choice(v, ("follow_up", "proposal", "quotation"), "follow_up")
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _t(cls, v: Any) -> str:
+        return _text(v, 200)
+
+    @field_validator("content", mode="before")
+    @classmethod
+    def _c(cls, v: Any) -> str:
+        return _text(v, 5000)
+
+
+class SalesReport(_Lenient):
+    summary: str
+    answer: str | None = None
+    leads: list[LeadStep] = []
+    follow_ups: list[LeadStep] = []
+    insights: list[str] = []
+    strategy: list[str] = []
+    drafts: list[Draft] = []
+    risks: list[str] = []
+    missing_data: list[str] = []
+    proposed_actions: list[ProposedAction] = []
+
+    @classmethod
+    def prompt_shape(cls) -> str:
+        return (
+            '{"summary":"2-4 sentences","answer":"only for a question, else null",'
+            '"leads":[{"name":"exactly as in DATA","stage":"","next_step":"","when":"YYYY-MM-DD","risk":"low|medium|high","why":""}],'
+            '"follow_ups":[{"name":"","next_step":"what to say or do","when":"YYYY-MM-DD"}] (due or overdue follow-ups),'
+            '"insights":["sales performance from the numbers in DATA"],"strategy":["steps to win this lead"] (lead strategy only),'
+            '"drafts":[{"type":"follow_up|proposal|quotation","title":"","content":"the full text, in the lead\'s language"}] (lead strategy only),'
+            '"risks":[""],"missing_data":[""],'
+            '"proposed_actions":[{"action":"email.send|client.contact|proposal.send","title":"","content":"","reason":""}] (only for a lead strategy; never executed)}'
+            " Use [] for empty lists."
+        )
+
+    @field_validator("summary", mode="before")
+    @classmethod
+    def _s(cls, v: Any) -> str:
+        v = _text(v, 2000)
+        if not v:
+            raise ValueError("summary is required")
+        return v
+
+    @field_validator("answer", mode="before")
+    @classmethod
+    def _a(cls, v: Any) -> str | None:
+        return _text(v, 4000) or None
+
+    @field_validator("leads", "follow_ups", mode="before")
+    @classmethod
+    def _l(cls, v: Any) -> list:
+        return [x for x in _as_objects(v, "name", 30) if _text(x.get("name"), 300)]
+
+    @field_validator("drafts", mode="before")
+    @classmethod
+    def _d(cls, v: Any) -> list:
+        return [x for x in _as_objects(v, "content", 4) if _text(x.get("content"), 5000)]
+
+    @field_validator("proposed_actions", mode="before")
+    @classmethod
+    def _pa(cls, v: Any) -> list:
+        return [x for x in _items(v, 5) if isinstance(x, dict)]
+
+    @field_validator("insights", "strategy", "risks", "missing_data", mode="before")
+    @classmethod
+    def _ls(cls, v: Any) -> list[str]:
+        return [t for t in (_text(x, 600) for x in _items(v, 10)) if t]
+
+
 # ---------- prompt ----------
 
 TASK_TEXT = {
@@ -479,6 +590,24 @@ TASK_TEXT = {
     "question": (
         "Answer the CEO's question below using only DATA and MEMORY. Put the direct answer in `answer`, "
         "a one or two sentence `summary`, and only the priorities, deadlines or escalations that relate to the question."
+    ),
+}
+
+SM_TASK_TEXT = {
+    "pipeline_review": (
+        "Review the sales pipeline: for each open lead (most valuable or most urgent first) the next step and when, with "
+        "its risk; the follow-ups that are due or overdue; leads with no contact for 14 days or more; and sales performance "
+        "from the numbers in DATA (won and lost in 30 days and why, open value by stage). Refer to leads by their name exactly as in DATA."
+    ),
+    "lead_strategy": (
+        "Prepare the sales strategy for {scope}: where it stands, the steps to win it, the next step and when, risks, and "
+        "drafts the CEO can review: a short follow-up message and, if the lead is at qualified or proposal stage, a proposal "
+        "or quotation. Write drafts in the lead's language (Arabic for Egypt and the Gulf unless the history shows English). "
+        "NEVER invent prices or packages: use only the lead's estimated value from DATA, otherwise write [PRICE] for the CEO to fill."
+    ),
+    "question": (
+        "Answer the CEO's question below about {scope} using only DATA and MEMORY. Put the direct answer in `answer`, "
+        "a one or two sentence `summary`, and only the leads or follow-ups that relate to the question."
     ),
 }
 
@@ -509,6 +638,8 @@ class Profile:
     tools: Callable[[str, bool], set[str] | None]        # (kind, about one project?) -> tools to run; None = all assigned
     project_kinds: tuple[str, ...] = ()                  # kinds that may be about one project
     needs_project: tuple[str, ...] = ()                  # kinds that must be
+    lead_kinds: tuple[str, ...] = ()                     # kinds that may be about one lead (Phase 9.2)
+    needs_lead: tuple[str, ...] = ()
 
     @property
     def kinds(self) -> list[str]:
@@ -520,10 +651,17 @@ def _pm_tools(kind: str, one_project: bool) -> set[str]:
     return {"project.detail", "team.workload"} if one_project else {"projects.overview", "tasks.overview", "team.workload"}
 
 
+def _sm_tools(kind: str, one_lead: bool) -> set[str]:
+    # one lead: only that lead's record and history; the pipeline list only for a pipeline review or a general question
+    return {"lead.detail"} if one_lead else {"leads.pipeline", "leads.overview"}
+
+
 PROFILES: dict[str, Profile] = {
     "executive-assistant": Profile(ExecutiveReport, TASK_TEXT, lambda kind, one: None),
     "project-manager": Profile(ProjectReport, PM_TASK_TEXT, _pm_tools,
                                project_kinds=("project_review", "project_plan", "question"), needs_project=("project_plan",)),
+    "sales-manager": Profile(SalesReport, SM_TASK_TEXT, _sm_tools,
+                             lead_kinds=("lead_strategy", "question"), needs_lead=("lead_strategy",)),
 }
 RUNTIMES = set(PROFILES)                     # employees whose runtime is built
 
@@ -627,6 +765,39 @@ def suggested_owners(report: dict[str, Any]) -> set[str]:
     return {n for n in names if n}
 
 
+MONEY_RE = re.compile(r"(?<![\w.-])(\d{1,3}(?:[,٬]\d{3})+|\d{3,})(?:\.\d+)?(?![\w-])")
+DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+
+def amounts_in(text: str) -> set[int]:
+    """Whole numbers of 3+ digits (prices) in a text, Arabic digits included; dates, codes and phone-like strings are skipped."""
+    text = CODE_RE.sub(" ", text.translate(DIGITS))
+    text = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", text)
+    out = set()
+    for m in MONEY_RE.finditer(text):
+        raw = m.group(1)
+        n = int(raw.replace(",", "").replace("٬", ""))
+        if len(raw) == 4 and 1990 <= n <= 2100:  # a year, not a price
+            continue
+        out.add(n)
+    return out
+
+
+def lead_names_in(data: dict[str, Any]) -> set[str] | None:
+    tools = data.get("tools") or {}
+    names: set[str] = set()
+    seen = False
+    if "leads.pipeline" in tools:
+        seen = True
+        names |= {x["name"] for x in tools["leads.pipeline"].get("open_leads", [])}
+    if "lead.detail" in tools:
+        seen = True
+        names.add(tools["lead.detail"]["name"])
+    if "leads.overview" in tools:
+        names |= {x["name"] for k in ("follow_ups_due", "follow_ups_upcoming") for x in tools["leads.overview"].get(k, [])}
+    return {n.strip().casefold() for n in names} if seen else None
+
+
 def verify(report: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
     known = codes_in(data)
     used = codes_in({k: v for k, v in report.items() if k != "proposed_actions"})
@@ -636,6 +807,15 @@ def verify(report: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
     if owners and team is not None:
         # an owner must be a real, active person — never a made-up name
         out["unknown_people"] = sorted(n for n in owners if n.strip().casefold() not in team)
+    leads = lead_names_in(data)
+    named = {x.get("name") for k in ("leads", "follow_ups") for x in report.get(k) or [] if x.get("name")}
+    if named and leads is not None:
+        out["unknown_leads"] = sorted(n for n in named if n.strip().casefold() not in leads)
+    texts = [d.get("content") or "" for d in report.get("drafts") or []] + [a.get("content") or "" for a in report.get("proposed_actions") or []]
+    if any(texts):
+        # prices must come from the data (a lead's estimated value), never from the model
+        known = amounts_in(_dumps(data))
+        out["unverified_amounts"] = sorted({n for t in texts for n in amounts_in(t)} - known)
     return out
 
 
@@ -661,7 +841,7 @@ def check_can_run(agent: Agent, settings: Settings) -> None:
         raise AgentRunError(409, "ai_not_configured", "No AI provider is configured (AI_PROVIDER in .env)")
 
 
-def check_kind(agent: Agent, kind: str, project: Project | None) -> Profile:
+def check_kind(agent: Agent, kind: str, project: Project | None, lead: Lead | None = None) -> Profile:
     profile = PROFILES[agent.key]
     if kind not in profile.texts:
         raise AgentRunError(422, "kind_not_supported", "This AI employee does not do this kind of task")
@@ -669,20 +849,25 @@ def check_kind(agent: Agent, kind: str, project: Project | None) -> Profile:
         raise AgentRunError(422, "project_required", "Choose the project")
     if project is not None and kind not in profile.project_kinds:
         raise AgentRunError(422, "project_not_supported", "This kind of task is not about one project")
+    if kind in profile.needs_lead and lead is None:
+        raise AgentRunError(422, "lead_required", "Choose the lead")
+    if lead is not None and kind not in profile.lead_kinds:
+        raise AgentRunError(422, "lead_not_supported", "This kind of task is not about one lead")
     return profile
 
 
 def run_task(db: Session, agent: Agent, *, kind: str, question: str | None, user: User, settings: Settings,
-             request: Request | None = None, use_tools: bool = True, project: Project | None = None) -> AgentTask:
+             request: Request | None = None, use_tools: bool = True, project: Project | None = None,
+             lead: Lead | None = None) -> AgentTask:
     """use_tools=False: the task works only from the question (e.g. a workflow step that builds on an
     earlier step's text) — no company data is read or sent, which saves tokens.
     project: the one project a project review, plan or question is about (Project Manager)."""
     check_can_run(agent, settings)
-    profile = check_kind(agent, kind, project)
+    profile = check_kind(agent, kind, project, lead)
     mark_stale(db, agent)
     db.commit()
     task = AgentTask(agent_id=agent.id, kind=kind, input_text=question if kind == "question" else None, status="running",
-                     requested_by_user_id=user.id, project_id=project.id if project else None)
+                     requested_by_user_id=user.id, project_id=project.id if project else None, lead_id=lead.id if lead else None)
     db.add(task)
     try:
         db.commit()
@@ -693,14 +878,20 @@ def run_task(db: Session, agent: Agent, *, kind: str, question: str | None, user
 
     now = now_utc()
     ctx = ToolContext(db=db, settings=settings, agent=agent, today=now.astimezone(settings.company_tz).date(), now=now,
-                      period_days=7 if kind == "weekly_report" else 1, project_id=project.id if project else None)
-    tools = run_tools(ctx, only=profile.tools(kind, project is not None)) if use_tools else []
+                      period_days=7 if kind == "weekly_report" else 1, project_id=project.id if project else None,
+                      lead_id=lead.id if lead else None)
+    tools = run_tools(ctx, only=profile.tools(kind, project is not None or lead is not None)) if use_tools else []
     task.tools = tools
     db.commit()
     data = {"tools": {t["key"]: t["data"] for t in tools if t.get("ok")},
             "unavailable": [{"tool": t["key"], "reason": t.get("error")} for t in tools if not t.get("ok")]}
     memory = memory_for_prompt(db, agent, now)
-    scope = f"the project {project.code} ({project.name})" if project else "all active projects"
+    if lead is not None:
+        scope = f"the lead {lead.name}"
+    elif project is not None:
+        scope = f"the project {project.code} ({project.name})"
+    else:
+        scope = "all open leads" if agent.key == "sales-manager" else "all active projects"
     messages = build_messages(agent, kind, question, data, memory, user.preferred_language, settings, now,
                               task_text=profile.texts[kind].replace("{scope}", scope))
 
@@ -730,6 +921,11 @@ def run_task(db: Session, agent: Agent, *, kind: str, question: str | None, user
     checks["tools_unavailable"] = data["unavailable"]
     created, dropped = [], []
     for pa in report.proposed_actions[:MAX_PROPOSED]:
+        if lead is not None:
+            # where a message goes is taken from the lead's record by the platform, never from the model
+            pa.target = (lead.email or lead.phone or "") if pa.action in ("email.send", "proposal.send", "client.contact") else ""
+        elif agent.key == "sales-manager":
+            pa.target = ""  # without one chosen lead there is no trusted address: the suggestion stays a draft
         reason = None
         if pa.action not in APPROVAL_ACTIONS:
             reason = "unknown_action"

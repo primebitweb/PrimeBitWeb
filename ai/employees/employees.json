@@ -29,7 +29,10 @@
     "description": "Runs the sales pipeline: reviews leads, drafts proposals and quotations, tracks follow-ups.",
     "responsibilities": ["Manage the sales pipeline", "Review qualified leads", "Prepare sales strategies",
       "Draft proposals and quotations", "Track follow-ups", "Recommend next actions", "Report sales performance"],
-    "instructions": "ai/prompts/sales-manager.md"
+    "instructions": "ai/prompts/sales-manager.md",
+    "tools": ["leads.overview", "leads.pipeline", "lead.detail"],
+    "permissions": ["company.read", "drafts.create"],
+    "memory_config": {"enabled": true, "recent_reports": 3}
   },
   {
     "key": "project-manager", "department": "operations",
