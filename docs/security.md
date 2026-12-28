@@ -124,6 +124,14 @@ Every external or irreversible action (the "external" group above) goes through 
 - If a sending permission is granted later, the approval request's target is the lead's own email or phone, set by the platform; the model's address is ignored. Approval and the execution guard apply as always.
 - Checks: lead names must exist in the data (`unknown_leads`); amounts in drafts not found in the data are listed (`unverified_amounts`).
 
+## Sales Researcher (Phase 9.3) — reading public websites
+
+- Only the website saved on a lead is read; there is no search and no address from the model is ever fetched.
+- **SSRF protection** (`app/ai/webcheck.py`): http/https on ports 80/443 only, no user:password in the address; every resolved address must be public (loopback, private ranges, link-local incl. cloud metadata 169.254.169.254, carrier-grade NAT, multicast and reserved are refused); the connection is made to the checked IP with the real host name for TLS, so a second DNS answer cannot redirect it; each redirect (max 3) is checked again. `RESEARCH_ALLOW_PRIVATE_HOSTS` exists only for tests.
+- `robots.txt` is respected for our user agent; GET only, no cookies, forms or scripts; HTML only, 1.5 MB and 10 s per page, at most 4 pages (`RESEARCH_MAX_PAGES`, 1–6), same site only.
+- Needs the `research.public` permission (the tool is not run without it). No external permission: Omar never contacts anyone.
+- Contact details of the lead are never sent to the model. Sources that are not pages that were read are flagged and shown as plain text — only read pages become links (`rel="noopener noreferrer nofollow"`).
+
 ## Workflows (Phase 8)
 
 - **Switched off until the CEO turns them on.** Built-in workflows are seeded disabled. Whoever turns one on becomes its owner: its notices go to them and its AI steps run with their permissions, checked again at every step (`owner_not_permitted` if `agents.run` was taken away).

@@ -124,3 +124,9 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - The report adds: follow-ups due, next step per lead (with risk), sales performance, "how to win it", and **drafts** (follow-up message, proposal, quotation) with a **Copy** button and the note "drafts only: nothing is sent". Unknown leads and amounts not in the data are red with ⚠.
 - History rows show the lead's name.
 
+## Sales Researcher (Phase 9.3)
+
+- Same lead picker; "Research this lead" needs one lead.
+- The report adds: the **qualification score** (computed by the system), the five criteria with level, evidence and source, what was found (each with its source), opportunities, questions for the first call, and **the website that was read** (pages with status and time, platform, HTTPS, mobile, WhatsApp, social, pages skipped by robots.txt).
+- A source is a link only if it is a page that was read; any other source is red text with ⚠.
+
