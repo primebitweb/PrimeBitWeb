@@ -25,6 +25,12 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const errorText = useApiErrorText();
+  // Read in the browser after load: the page is prerendered, so the URL isn't known at first render.
+  const [ended, setEnded] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEnded(new URLSearchParams(window.location.search).get("ended") === "1");
+  }, []);
 
   // Already signed in -> go on.
   useEffect(() => {
@@ -78,6 +84,11 @@ export default function LoginPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t("signInTitle")}</h1>
           <p className="mt-1 text-sm text-muted">{t("signInSubtitle")}</p>
 
+          {ended && !error && (
+            <p role="status" data-testid="session-ended" className="mt-6 border-s-2 border-mint bg-surface p-3 text-sm">
+              {t("sessionEnded")}
+            </p>
+          )}
           <form onSubmit={onSubmit} className="mt-8 grid gap-4" noValidate>
             <label className="grid gap-1.5 text-sm font-semibold">
               {t("email")}

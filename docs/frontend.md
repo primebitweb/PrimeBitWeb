@@ -78,3 +78,7 @@ Each page has loading (skeleton), error (message + retry) and empty states. Sign
 ## Next.js 16 note
 
 With Cache Components, a layout must always render `{children}`. The sign-in check therefore lives in each page (`<Guard>`), not in the layout. `Guard` uses no URL hooks (it reads `window.location` only when redirecting), so pages with dynamic segments can be prerendered.
+
+## Ended sessions
+
+`apiFetch` sends a `pbw:session-ended` event on any 401 except sign-in. `SessionProvider` then switches to signed-out, and `Guard` opens `/login?next=<page>&ended=1`. The sign-in page explains that the session ended and returns to `next` afterwards.
