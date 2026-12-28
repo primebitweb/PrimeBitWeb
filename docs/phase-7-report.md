@@ -94,7 +94,7 @@ Migration `0012`: `agent_tasks` (AGT-0001), `agent_memory`, and Nour's setup. Te
 | 13 | Migration upgrade → downgrade → upgrade; Nour's setup only if untouched; `schema.sql` regenerated | PASS |
 | 14 | ESLint, `tsc`, `next build` | PASS |
 | 15 | Browser (Arabic): <ul><li>dashboard says to activate Nour; profile shows company model (auto) and 6 tools; work panel locked until active</li><li>today's brief: "working…", then the report with the real code and `TSK-9999 ⚠`, "not found in the company data", tools, the suggested email "not sent for approval — it does not have this permission"</li><li>question and answer; history and dialog; memory note and 2 report summaries</li><li>untick the activity tool → weekly report without it; metrics</li><li>dashboard brief and running it from the dashboard</li><li>English + dark; mobile 390 px without overflow; viewer sees no tasks, memory or brief and can't change tools; no page errors</li></ul> | PASS |
-| 16 | **Real task with FreeLLMAPI on the CEO's PC** | **Pending** (steps in the delivery message) |
+| 16 | **Real tasks with FreeLLMAPI on the CEO's PC** (2026-12-28, screenshot): AGT-0001 today's brief (12:28), AGT-0002 question "إيه أهم حاجة لازم أعملها النهارده" (12:29), AGT-0003 today's brief (12:31) — all three succeeded; the briefs name the real overdue tasks ("تعديل الهيدر والفوتر", "إعادة تصميم الموقع") and the day's AI activity; last 30 days: 3 tasks, 3 succeeded, average 2,588 ms, 15,309 tokens | **PASS** |
 
 Found and fixed while testing:
 - The dashboard brief said "in 2 seconds" after running it from the dashboard.
@@ -104,7 +104,6 @@ Found and fixed while testing:
 
 ## Known issues
 
-- **The real FreeLLMAPI has not run a task yet.** Test 16 must pass on the CEO's PC.
 - Tasks run while the page waits (up to the timeout plus one correction). Background runs and a daily schedule come with the workflow engine (Phase 8).
 - The model does not choose which tools to call: the runtime runs all permitted ones. That is enough for briefs and reports; model-driven tool use can come with Phase 8.
 - The checks catch invented task, project and approval codes, not every invented number or name. The report shows the data it was given, so the CEO can check it.
