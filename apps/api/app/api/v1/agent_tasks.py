@@ -1,7 +1,8 @@
-"""Tasks and memory of AI employees (Phase 7).
+"""Tasks and memory of AI employees (Phase 7; Project Manager tasks and plans: Phase 9).
 
 Runtime info: agents.read · Give a task, read tasks and memory: agents.run · Add or remove memory
-notes: agents.manage. A task runs while the request waits (background jobs arrive in Phase 8).
+notes: agents.manage · Add a Project Manager's plan to the project: agents.run + projects.manage +
+tasks.manage. A task given here runs while the request waits; workflows run them in the background.
 """
 
 import uuid
@@ -14,13 +15,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai.policy import TOOLS
-from app.ai.runtime import RUNTIMES, AgentRunError, run_task
+from app.ai.runtime import PROFILES, RUNTIMES, AgentRunError, run_task
 from app.api.v1.agents import get_or_404, problem
 from app.api.v1.clients import UserRef, user_ref
 from app.core import audit
 from app.core.config import Settings
 from app.core.deps import AuthContext, get_db, require_permission
-from app.models import AGENT_TASK_KINDS, AgentMemory, AgentTask, AIRun, ApprovalRequest, User
+from app.api.v1.tasks import notify_assigned, snapshot
+from app.models import AgentMemory, AgentTask, AIRun, ApprovalRequest, Project, ProjectMilestone, Task, User
 
 router = APIRouter(prefix="/agents", tags=["agent tasks"])
 READ = require_permission("agents.read")
@@ -57,14 +59,17 @@ class Runtime(BaseModel):
     model: str | None
     model_source: Literal["agent", "company", "none"]
     kinds: list[str]
+    project_kinds: list[str]          # kinds that can be about one project
+    needs_project: list[str]          # kinds that must be
     tools: list[ToolState]
     memory_enabled: bool
     metrics: Metrics
 
 
 class TaskBody(BaseModel):
-    kind: Literal["daily_brief", "weekly_report", "question"]
+    kind: Literal["daily_brief", "weekly_report", "question", "project_review", "project_plan"]
     question: str | None = Field(None, max_length=2000)
+    project_id: uuid.UUID | None = None
 
     @field_validator("question", mode="before")
     @classmethod
@@ -89,6 +94,11 @@ class TaskItem(BaseModel):
     summary: str | None
     approvals: int
     unknown_refs: int
+    project: dict[str, str] | None = None     # {id, code, name} of the project a task is about
+
+
+class ApplyPlanBody(BaseModel):
+    milestones: list[int] = Field(min_length=1, max_length=8, description="Which milestones of the plan to add (0-based)")
 
 
 class ApprovalRef(BaseModel):
@@ -148,15 +158,22 @@ def _users(db: Session, ids: set) -> dict:
     return {u.id: u for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
 
 
-def task_item(t: AgentTask, users: dict) -> dict[str, Any]:
+def task_item(t: AgentTask, users: dict, projects: dict | None = None) -> dict[str, Any]:
     checks = t.checks or {}
+    p = (projects or {}).get(t.project_id) if t.project_id else None
     return dict(
         id=str(t.id), code=t.code, kind=t.kind, input_text=t.input_text, status=t.status, error_code=t.error_code,
         error_message=t.error_message, requested_by=user_ref(users.get(t.requested_by_user_id)) if t.requested_by_user_id else None,
         started_at=t.started_at, finished_at=t.finished_at, model_used=t.model_used, total_tokens=t.total_tokens,
         latency_ms=t.latency_ms, summary=(t.report or {}).get("summary"), approvals=len(t.approval_ids or []),
         unknown_refs=len(checks.get("unknown_refs", [])),
+        project={"id": str(p.id), "code": p.code, "name": p.name} if p else None,
     )
+
+
+def _projects(db: Session, ids: set) -> dict:
+    ids = {i for i in ids if i}
+    return {p.id: p for p in db.scalars(select(Project).where(Project.id.in_(ids)))} if ids else {}
 
 
 def task_detail(db: Session, t: AgentTask) -> dict[str, Any]:
@@ -164,7 +181,7 @@ def task_detail(db: Session, t: AgentTask) -> dict[str, Any]:
     ids = [uuid.UUID(x) for x in (t.approval_ids or [])]
     approvals = list(db.scalars(select(ApprovalRequest).where(ApprovalRequest.id.in_(ids)))) if ids else []
     run = db.get(AIRun, t.ai_run_id) if t.ai_run_id else None
-    return {**task_item(t, users), "report": t.report, "checks": t.checks or {}, "tools": t.tools or [],
+    return {**task_item(t, users, _projects(db, {t.project_id})), "report": t.report, "checks": t.checks or {}, "tools": t.tools or [],
             "approval_requests": [dict(id=str(a.id), code=a.code, title=a.title, action=a.action, status=a.status) for a in approvals],
             "ai_run_id": str(t.ai_run_id) if t.ai_run_id else None, "attempts": run.attempts if run else None}
 
@@ -205,7 +222,9 @@ def runtime(key: str, _: AuthContext = Depends(READ), db: Session = Depends(get_
         "provider_configured": configured,
         "model": model,
         "model_source": "agent" if a.model_name else ("company" if model else "none"),
-        "kinds": list(AGENT_TASK_KINDS) if a.key in RUNTIMES else [],
+        "kinds": PROFILES[a.key].kinds if a.key in RUNTIMES else [],
+        "project_kinds": list(PROFILES[a.key].project_kinds) if a.key in RUNTIMES else [],
+        "needs_project": list(PROFILES[a.key].needs_project) if a.key in RUNTIMES else [],
         "tools": [{"key": t["key"], "permission": t["permission"], "assigned": t["key"] in assigned, "permitted": t["permission"] in perms} for t in TOOLS],
         "memory_enabled": bool((a.memory_config or {}).get("enabled")),
         "metrics": {
@@ -223,7 +242,8 @@ def list_tasks(key: str, limit: int = Query(20, ge=1, le=100), offset: int = Que
     total = db.scalar(select(func.count()).select_from(q.subquery())) or 0
     rows = list(db.scalars(q.order_by(AgentTask.started_at.desc(), AgentTask.number.desc()).limit(limit).offset(offset)))
     users = _users(db, {t.requested_by_user_id for t in rows})
-    return {"items": [task_item(t, users) for t in rows], "total": total, "limit": limit, "offset": offset}
+    projects = _projects(db, {t.project_id for t in rows})
+    return {"items": [task_item(t, users, projects) for t in rows], "total": total, "limit": limit, "offset": offset}
 
 
 @router.post("/{key}/tasks", response_model=TaskDetail, status_code=201,
@@ -233,10 +253,73 @@ def give_task(key: str, body: TaskBody, request: Request, auth: AuthContext = De
     a = get_or_404(db, key)
     if body.kind == "question" and not body.question:
         raise problem(422, "question_required", "Write the question", "question")
+    project = None
+    if body.project_id is not None:
+        project = db.get(Project, body.project_id)
+        if project is None:
+            raise problem(422, "invalid_project", "Project not found", "project_id")
     try:
-        t = run_task(db, a, kind=body.kind, question=body.question if body.kind == "question" else None, user=auth.user, settings=s, request=request)
+        t = run_task(db, a, kind=body.kind, question=body.question if body.kind == "question" else None, user=auth.user, settings=s,
+                     request=request, project=project)
     except AgentRunError as e:
         raise problem(e.status, e.code, e.message) from None
+    return task_detail(db, t)
+
+
+@router.post("/{key}/tasks/{task_id}/apply-plan", response_model=TaskDetail,
+             summary="Add the chosen milestones of a Project Manager's plan, with their tasks, to the project (once)")
+def apply_plan(key: str, task_id: str, body: ApplyPlanBody, request: Request, auth: AuthContext = Depends(RUN),
+               db: Session = Depends(get_db), s: Settings = Depends(app_settings)) -> dict:
+    a = get_or_404(db, key)
+    for perm in ("projects.manage", "tasks.manage"):
+        if not auth.can(perm):
+            raise problem(403, "permission_denied", f"Adding a plan to a project needs {perm}")
+    t = db.scalar(select(AgentTask).where(AgentTask.id == own_task(db, a.id, task_id).id).with_for_update())
+    plan = (t.report or {}).get("plan") or []
+    if t.kind != "project_plan" or t.status != "succeeded" or not plan:
+        raise problem(409, "no_plan", "This task has no plan to add")
+    if (t.checks or {}).get("applied"):
+        raise problem(409, "plan_already_applied", "This plan was already added to the project")
+    project = db.get(Project, t.project_id) if t.project_id else None
+    if project is None:
+        raise problem(409, "plan_project_missing", "The project of this plan no longer exists")
+    chosen = sorted(set(body.milestones))
+    if any(i < 0 or i >= len(plan) for i in chosen):
+        raise problem(422, "invalid_milestone", "Choose milestones from the plan", "milestones")
+
+    def day(v: str | None):
+        try:
+            return datetime.fromisoformat(v).date() if v else None
+        except ValueError:
+            return None
+
+    # owners are matched to active people by exact name; anyone else is left unassigned
+    people = {u.full_name.strip().casefold(): u for u in db.scalars(select(User).where(User.is_active.is_(True)))}
+    last = db.scalar(select(func.max(ProjectMilestone.position)).where(ProjectMilestone.project_id == project.id))
+    position = (last + 1) if last is not None else 0
+    added_milestones, added_tasks = [], []
+    for i in chosen:
+        m = plan[i]
+        db.add(ProjectMilestone(project_id=project.id, title=str(m.get("title"))[:200], due_date=day(m.get("due")), position=position))
+        position += 1
+        added_milestones.append(str(m.get("title"))[:200])
+        for pt in m.get("tasks") or []:
+            owner = people.get(str(pt.get("owner") or "").strip().casefold())
+            desc = "\n\n".join(x for x in (pt.get("acceptance"), f"Milestone: {m.get('title')} · from {t.code} ({a.name})") if x)
+            task = Task(title=str(pt.get("title"))[:200], description=desc[:5000], project_id=project.id,
+                        assignee_user_id=owner.id if owner else None, status="todo", priority=pt.get("priority") or "normal",
+                        due_date=day(pt.get("due")), created_by_user_id=auth.user.id)
+            db.add(task)
+            db.flush()
+            db.refresh(task)
+            audit.record(db, "task.created", request=request, user=auth.user, entity_type="task", entity_id=task.id, details=snapshot(task))
+            notify_assigned(db, task, auth.user)
+            added_tasks.append(task.code)
+    applied = {"at": datetime.now(timezone.utc).isoformat(), "by": auth.user.full_name, "milestones": added_milestones, "tasks": added_tasks}
+    t.checks = {**(t.checks or {}), "applied": applied}
+    audit.record(db, "agent.plan_applied", request=request, user=auth.user, entity_type="project", entity_id=project.id,
+                 details={"task": t.code, "agent": a.key, "project": project.code, **{k: v for k, v in applied.items() if k != "by"}})
+    db.commit()
     return task_detail(db, t)
 
 

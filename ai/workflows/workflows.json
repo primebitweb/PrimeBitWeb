@@ -40,5 +40,26 @@
        "content": "{{steps.plan.answer}}", "expires_in_hours": 48},
       {"key": "share", "type": "announce", "title": {"en": "Share with the team", "ar": "النشر للفريق"}, "approval_step": "approve"}
     ]
+  },
+  {
+    "key": "projects-review",
+    "name": "Weekly projects review",
+    "name_ar": "مراجعة المشاريع الأسبوعية",
+    "description": "The Project Manager reviews every active project: health, late milestones and tasks, blockers, and who should take unassigned work. You get a notice, and a second one only if some projects are not on track.",
+    "description_ar": "مدير المشاريع بيراجع كل المشاريع الشغالة: حالتها، المراحل والمهام المتأخرة، العوائق، ومين ياخد المهام اللي من غير مسؤول. بيوصلك تنبيه، وتنبيه تاني بس لو فيه مشاريع مش ماشية كويس.",
+    "trigger": "weekly",
+    "trigger_time": "10:00",
+    "trigger_weekday": 6,
+    "steps": [
+      {"key": "review", "type": "agent_task", "title": {"en": "Projects review", "ar": "مراجعة المشاريع"},
+       "agent": "project-manager", "kind": "project_review", "retries": 2},
+      {"key": "tell_ceo", "type": "notify", "title": {"en": "Tell the CEO", "ar": "بلّغ المدير التنفيذي"}, "to": "owner",
+       "message": {"en": "Projects review is ready ({{steps.review.task_code}}): {{steps.review.summary}}",
+                   "ar": "مراجعة المشاريع جاهزة ({{steps.review.task_code}}): {{steps.review.summary}}"}},
+      {"key": "at_risk", "type": "notify", "title": {"en": "Projects that need attention", "ar": "مشاريع محتاجة متابعة"}, "to": "owner",
+       "when": {"step": "review", "field": "projects_at_risk", "op": "not_empty"},
+       "message": {"en": "{{steps.review.projects_at_risk_count}} project(s) are not on track:\n{{steps.review.projects_at_risk}}",
+                   "ar": "فيه {{steps.review.projects_at_risk_count}} مشروع مش ماشي كويس:\n{{steps.review.projects_at_risk}}"}}
+    ]
   }
 ]

@@ -108,6 +108,13 @@ Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_c
 4. The weekly review waits for your approval before sharing the team message: open the request from the run page or **Approvals**.
 5. Each run uses the AI only for its AI steps (the page shows how many). The PC must be on and `dev.ps1` running at the scheduled time.
 
+## 3g. The Project Manager (from Phase 9.1)
+
+1. Open http://localhost:3000/agents/project-manager ("كريم") and set **Status** to **Active**.
+2. **Project review**: leave "All active projects" or choose one project. **Project plan**: choose a project first.
+3. A plan is a draft: tick the milestones you want and press **Add … to the project**. Owners that are not people in your team are left unassigned.
+4. Optional: turn on the **Weekly projects review** workflow on http://localhost:3000/workflows (Sunday 10:00).
+
 ## 4. Run
 
 ```powershell

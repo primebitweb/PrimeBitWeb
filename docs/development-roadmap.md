@@ -13,8 +13,8 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | 5 | Core company management (one module at a time) | ✅ Approved 2026-12-28 (5.1–5.8) |
 | 6 | AI infrastructure (provider abstraction, real provider test) | ✅ Approved 2026-12-28 (real request to FreeLLMAPI on the CEO PC) |
 | 7 | First AI employee: Executive Assistant | ✅ Approved 2026-12-28 (3 real tasks with FreeLLMAPI on the CEO PC, all succeeded) |
-| 8 | Workflow engine | Done — waiting for approval |
-| 9 | Remaining four AI employees (one at a time) | Not started |
+| 8 | Workflow engine | ✅ Approved 2026-12-28 (real weekly review run WFR-0001 on the CEO PC) |
+| 9 | Remaining four AI employees (one at a time) | In progress — 9.1 Project Manager done, waiting for approval; then Sales Manager, Sales Researcher, WordPress Developer |
 | 10 | Remaining business modules | Not started |
 | 11 | Integrations and automation | Not started |
 | 11b | AI Lead Generation & Growth Center — Egypt and KSA first ([vision](vision/lead-generation-center.md)); needs Phases 6–9 and 11 | Planned — not started (CEO: do not start early) |

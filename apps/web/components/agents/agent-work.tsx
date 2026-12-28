@@ -6,6 +6,7 @@ import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorBox, inputClass, Skele
 import { useApi } from "@/hooks/use-api";
 import {
   addAgentNote,
+  applyAgentPlan,
   type AgentDetail,
   type AgentMemoryItem,
   type AgentRuntime,
@@ -15,6 +16,7 @@ import {
   getAgentMemory,
   getAgentTask,
   listAgentTasks,
+  listProjects,
   runAgentTask,
   updateAgent,
 } from "@/lib/api";
@@ -23,6 +25,8 @@ import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
 
 const REF_RE = /\b(?:TSK|PRJ|APR)-\d{4,}\b/;
+// kept from Phase 7 so existing tests and bookmarks of these buttons keep working
+const KIND_TESTID: Partial<Record<AgentTaskKind, string>> = { daily_brief: "run-daily", weekly_report: "run-weekly" };
 
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   return (
@@ -55,7 +59,7 @@ function Ref({ code, unknown }: { code: string | null; unknown: Set<string> }) {
 }
 
 /** The structured report and how it was checked. */
-export function TaskReport({ task }: { task: AgentTaskDetail }) {
+export function TaskReport({ task, agentKey, onChanged }: { task: AgentTaskDetail; agentKey?: string; onChanged?: (t: AgentTaskDetail) => void }) {
   const { t, td, lang } = usePrefs();
   const n = (v: number) => formatNumber(lang, v);
   const r = task.report;
@@ -105,10 +109,10 @@ export function TaskReport({ task }: { task: AgentTaskDetail }) {
           <Section title={t("rpSummary")} testId="report-summary">
             <p className="whitespace-pre-line text-sm leading-relaxed" dir="auto">{r.summary}</p>
           </Section>
-          {r.priorities.length > 0 && (
+          {(r.priorities ?? []).length > 0 && (
             <Section title={t("rpPriorities")} testId="report-priorities">
               <ol className="grid list-decimal gap-2 ps-5 text-sm">
-                {r.priorities.map((p, i) => (
+                {(r.priorities ?? []).map((p, i) => (
                   <li key={i} dir="auto">
                     <span className="font-semibold">{p.title}</span>
                     <Ref code={p.ref} unknown={unknown} />
@@ -124,10 +128,10 @@ export function TaskReport({ task }: { task: AgentTaskDetail }) {
               </ol>
             </Section>
           )}
-          {r.deadlines.length > 0 && (
+          {(r.deadlines ?? []).length > 0 && (
             <Section title={t("rpDeadlines")} testId="report-deadlines">
               <ul className="grid gap-1.5 text-sm">
-                {r.deadlines.map((d, i) => (
+                {(r.deadlines ?? []).map((d, i) => (
                   <li key={i} className="flex flex-wrap items-center gap-2" dir="auto">
                     <Badge tone={d.state === "overdue" ? "danger" : d.state === "today" ? "warn" : "neutral"}>{td(`dstate_${d.state}`, d.state)}</Badge>
                     <span>{d.title}</span>
@@ -144,10 +148,10 @@ export function TaskReport({ task }: { task: AgentTaskDetail }) {
               </ul>
             </Section>
           )}
-          {r.escalations.length > 0 && (
+          {(r.escalations ?? []).length > 0 && (
             <Section title={t("rpEscalations")} testId="report-escalations">
               <ul className="grid gap-3">
-                {r.escalations.map((e, i) => (
+                {(r.escalations ?? []).map((e, i) => (
                   <li key={i} className={`border-s-2 ps-3 text-sm ${e.urgency === "high" ? "border-danger" : e.urgency === "medium" ? "border-warn" : "border-border"}`} dir="auto">
                     <p className="flex flex-wrap items-center gap-2 font-semibold">
                       {e.decision}
@@ -168,6 +172,7 @@ export function TaskReport({ task }: { task: AgentTaskDetail }) {
               </ul>
             </Section>
           )}
+          <ProjectSections task={task} unknown={unknown} />
           {r.risks.length > 0 && (
             <Section title={t("rpRisks")}>
               <ul className="grid list-disc gap-1 ps-5 text-sm">{r.risks.map((x, i) => <li key={i} dir="auto">{x}</li>)}</ul>
@@ -181,8 +186,201 @@ export function TaskReport({ task }: { task: AgentTaskDetail }) {
         </>
       )}
 
+      {agentKey && task.report?.plan && task.report.plan.length > 0 && <PlanCard task={task} agentKey={agentKey} onChanged={onChanged} />}
       <Checks task={task} />
     </div>
+  );
+}
+
+const HEALTH_TONE = { on_track: "accent", at_risk: "warn", off_track: "danger" } as const;
+
+/** Project Manager parts of a report: project health, blockers and who should take unassigned work. */
+function ProjectSections({ task, unknown }: { task: AgentTaskDetail; unknown: Set<string> }) {
+  const { t, td, lang } = usePrefs();
+  const r = task.report;
+  const badPeople = new Set((task.checks.unknown_people ?? []).map((x) => x.trim().toLowerCase()));
+  if (!r) return null;
+  const Person = ({ name }: { name: string | null }) =>
+    name ? (
+      <bdi className={badPeople.has(name.trim().toLowerCase()) ? "text-danger" : "font-semibold"} title={badPeople.has(name.trim().toLowerCase()) ? t("rpUnknownPerson") : undefined}>
+        {name}
+        {badPeople.has(name.trim().toLowerCase()) && " ⚠"}
+      </bdi>
+    ) : null;
+  return (
+    <>
+      {(r.projects ?? []).length > 0 && (
+        <Section title={t("rpProjects")} testId="report-projects">
+          <ul className="grid gap-3">
+            {(r.projects ?? []).map((p, i) => (
+              <li key={i} className={`border-s-2 ps-3 text-sm ${p.health === "off_track" ? "border-danger" : p.health === "at_risk" ? "border-warn" : "border-accent"}`} dir="auto">
+                <p className="flex flex-wrap items-center gap-2 font-semibold">
+                  {p.name}
+                  <Ref code={p.ref} unknown={unknown} />
+                  <Badge tone={HEALTH_TONE[p.health] ?? "neutral"}>{td(`health_${p.health}`, p.health)}</Badge>
+                </p>
+                {p.why && <p className="mt-1 text-xs text-muted">{p.why}</p>}
+                {p.next_steps.length > 0 && (
+                  <ul className="mt-1 grid list-disc gap-0.5 ps-5 text-xs">{p.next_steps.map((x, j) => <li key={j}>{x}</li>)}</ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {(r.blockers ?? []).length > 0 && (
+        <Section title={t("rpBlockers")} testId="report-blockers">
+          <ul className="grid gap-2 text-sm">
+            {(r.blockers ?? []).map((b, i) => (
+              <li key={i} dir="auto">
+                <span className="font-semibold">{b.title}</span>
+                <Ref code={b.ref} unknown={unknown} />
+                {(b.owner || b.suggestion) && (
+                  <span className="block text-xs text-muted">
+                    {b.owner}
+                    {b.owner && b.suggestion && " · "}
+                    {b.suggestion}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {(r.assignments ?? []).length > 0 && (
+        <Section title={t("rpAssignments")} testId="report-assignments">
+          <ul className="grid gap-1.5 text-sm">
+            {(r.assignments ?? []).map((a, i) => (
+              <li key={i} dir="auto">
+                {a.title}
+                <Ref code={a.ref} unknown={unknown} /> {lang === "ar" ? "←" : "→"} <Person name={a.owner} />
+                {a.why && <span className="block text-xs text-muted">{a.why}</span>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+    </>
+  );
+}
+
+/** A Project Manager's plan: a draft until someone adds the chosen milestones (and their tasks) to the project. */
+function PlanCard({ task, agentKey, onChanged }: { task: AgentTaskDetail; agentKey: string; onChanged?: (t: AgentTaskDetail) => void }) {
+  const { t, td, lang } = usePrefs();
+  const session = useSession();
+  const errorText = useApiErrorText();
+  const plan = task.report?.plan ?? [];
+  const [chosen, setChosen] = useState<Set<number>>(() => new Set(plan.map((_, i) => i)));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const applied = task.checks.applied;
+  const canApply = session.can("projects.manage") && session.can("tasks.manage") && !applied && task.project !== null;
+  const badPeople = new Set((task.checks.unknown_people ?? []).map((x) => x.trim().toLowerCase()));
+  const count = plan.filter((_, i) => chosen.has(i)).reduce((sum, m) => sum + m.tasks.length, 0);
+
+  async function apply() {
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await applyAgentPlan(agentKey, task.id, [...chosen].sort((a, b) => a - b));
+      onChanged?.(updated);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section title={t("rpPlan")} testId="report-plan">
+      {task.project && (
+        <p className="text-xs text-muted">
+          {t("rpPlanFor")}{" "}
+          <Link href={`/projects/${task.project.id}`} className="font-semibold text-primary hover:underline">
+            <bdi className="font-mono">{task.project.code}</bdi> <bdi>{task.project.name}</bdi>
+          </Link>
+        </p>
+      )}
+      <ol className="grid gap-3">
+        {plan.map((m, i) => (
+          <li key={i} className="border border-border p-3" data-testid="plan-milestone">
+            <label className="flex items-start gap-2">
+              {canApply && (
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={chosen.has(i)}
+                  onChange={(e) =>
+                    setChosen((prev) => {
+                      const next = new Set(prev);
+                      if (e.target.checked) next.add(i);
+                      else next.delete(i);
+                      return next;
+                    })
+                  }
+                  data-testid="plan-choose"
+                />
+              )}
+              <span className="flex flex-wrap items-center gap-2 text-sm font-semibold" dir="auto">
+                {i + 1}. {m.title}
+                {m.due && <bdi className="text-xs font-normal text-muted tabular-nums">{m.due}</bdi>}
+              </span>
+            </label>
+            {m.tasks.length > 0 && (
+              <ul className="mt-2 grid gap-1.5 ps-6 text-sm">
+                {m.tasks.map((x, j) => (
+                  <li key={j} dir="auto">
+                    <span className="flex flex-wrap items-center gap-2">
+                      {x.title}
+                      {x.priority !== "normal" && <Badge tone={x.priority === "urgent" || x.priority === "high" ? "warn" : "neutral"}>{td(`ppriority_${x.priority}`, x.priority)}</Badge>}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      {[
+                        x.due && <bdi key="d" className="tabular-nums">{x.due}</bdi>,
+                        x.owner && (
+                          <bdi key="o" className={badPeople.has(x.owner.trim().toLowerCase()) ? "text-danger" : undefined}>
+                            {x.owner}
+                            {badPeople.has(x.owner.trim().toLowerCase()) && ` ⚠ ${t("rpWillBeUnassigned")}`}
+                          </bdi>
+                        ),
+                        x.acceptance && <span key="a">{t("rpAcceptance")}: {x.acceptance}</span>,
+                      ]
+                        .filter(Boolean)
+                        .map((part, k) => (
+                          <span key={k}>
+                            {k > 0 && " · "}
+                            {part}
+                          </span>
+                        ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ol>
+      {applied ? (
+        <p className="text-sm text-accent" data-testid="plan-applied">
+          ✓ {t("rpPlanApplied", { by: applied.by, when: formatDateTime(lang, applied.at), n: applied.tasks.length })}{" "}
+          {applied.tasks.length > 0 && <bdi className="font-mono text-xs text-muted">{applied.tasks.join(" ")}</bdi>}
+        </p>
+      ) : canApply ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" disabled={busy || chosen.size === 0} onClick={() => void apply()} data-testid="plan-apply">
+            {t("rpPlanApply", { m: chosen.size, n: count })}
+          </Button>
+          <span className="text-xs text-muted">{t("rpPlanDraft")}</span>
+        </div>
+      ) : (
+        <p className="text-xs text-muted">{t("rpPlanDraft")}</p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-danger" data-testid="plan-error">
+          {error}
+        </p>
+      )}
+    </Section>
   );
 }
 
@@ -229,6 +427,11 @@ function Checks({ task }: { task: AgentTaskDetail }) {
           </ul>
         </div>
       )}
+      {(c.unknown_people ?? []).length > 0 && (
+        <p className="text-danger" data-testid="checks-people">
+          {t("rpUnknownPeople", { names: (c.unknown_people ?? []).join("، ") })}
+        </p>
+      )}
       {(c.dropped_actions ?? []).length > 0 && (
         <div data-testid="checks-dropped">
           <p className="text-xs text-muted">{t("rpDropped")}</p>
@@ -254,6 +457,11 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
   const name = lang === "ar" ? agent.name_ar ?? agent.name : agent.name;
   const [running, setRunning] = useState<AgentTaskKind | null>(null);
   const [question, setQuestion] = useState("");
+  const [projectId, setProjectId] = useState("");
+  const usesProjects = runtime.project_kinds.length > 0;
+  const loadProjects = useCallback(() => (usesProjects ? listProjects({ status: "active", sort: "due", limit: 100 }) : Promise.resolve(null)), [usesProjects]);
+  const { state: projects } = useApi(loadProjects);
+  const actions: AgentTaskKind[] = runtime.kinds.filter((k) => k !== "question");
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState<AgentTaskDetail | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -272,7 +480,8 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
     setRunning(kind);
     setError(null);
     try {
-      const task = await runAgentTask(agent.key, kind, kind === "question" ? question.trim() : undefined);
+      const pid = runtime.project_kinds.includes(kind) ? projectId : "";
+      const task = await runAgentTask(agent.key, kind, kind === "question" ? question.trim() : undefined, pid || undefined);
       setCurrent(task);
       if (kind === "question" && task.status === "succeeded") setQuestion("");
     } catch (err) {
@@ -293,13 +502,32 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
           </p>
         ) : (
           <div className="grid gap-3">
-            <div className="flex flex-wrap gap-2">
-              <Button variant="primary" disabled={running !== null} onClick={() => void go("daily_brief")} data-testid="run-daily">
-                {t("kind_daily_brief")}
-              </Button>
-              <Button disabled={running !== null} onClick={() => void go("weekly_report")} data-testid="run-weekly">
-                {t("kind_weekly_report")}
-              </Button>
+            {usesProjects && (
+              <label className="grid gap-1.5 text-sm font-semibold sm:max-w-md">
+                {t("awProject")}
+                <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className={inputClass} data-testid="work-project">
+                  <option value="">{t("awAllProjects")}</option>
+                  {projects.kind === "ready" &&
+                    projects.data?.items.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.code} · {p.name}
+                      </option>
+                    ))}
+                </select>
+                <span className="text-xs font-normal text-muted">{projectId ? t("awProjectOneHint") : t("awProjectAllHint")}</span>
+              </label>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              {actions.map((kind, i) => {
+                const needs = runtime.needs_project.includes(kind) && !projectId;
+                return (
+                  <Button key={kind} variant={i === 0 ? "primary" : "secondary"} disabled={running !== null || needs} onClick={() => void go(kind)}
+                    title={needs ? t("awChooseProject") : undefined} data-testid={KIND_TESTID[kind] ?? `run-${kind}`}>
+                    {td(`kind_${kind}`, kind)}
+                  </Button>
+                );
+              })}
+              {runtime.needs_project.some((k) => actions.includes(k)) && !projectId && <span className="text-xs text-muted">{t("awChooseProject")}</span>}
             </div>
             <form
               className="flex flex-col gap-2 sm:flex-row"
@@ -331,7 +559,7 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
 
         {current && (
           <div className="mt-5 border-t border-border pt-5">
-            <TaskReport task={current} />
+            <TaskReport task={current} agentKey={agent.key} onChanged={setCurrent} />
           </div>
         )}
 
@@ -354,6 +582,7 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold">
                         {td(`kind_${x.kind}`, x.kind)} <bdi className="font-mono text-xs font-normal text-muted">{x.code}</bdi>
+                        {x.project && <>{" "}<bdi className="font-mono text-xs font-normal text-primary">{x.project.code}</bdi></>}
                       </span>
                       <span className="block truncate text-xs text-muted" dir="auto">
                         {x.status === "failed" ? td(`err_${x.error_code}`, x.error_code ?? "") : x.input_text ?? x.summary}
@@ -381,10 +610,10 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
 export function TaskLoader({ agentKey, id }: { agentKey: string; id: string }) {
   const errorMessage = useErrorMessage();
   const load = useCallback(() => getAgentTask(agentKey, id), [agentKey, id]);
-  const { state } = useApi(load);
+  const { state, setData } = useApi(load);
   if (state.kind === "loading") return <Skeleton className="h-60 w-full" />;
   if (state.kind === "error") return <ErrorBox message={errorMessage(state)} />;
-  return <TaskReport task={state.data} />;
+  return <TaskReport task={state.data} agentKey={agentKey} onChanged={setData} />;
 }
 
 /** Memory: notes from people (read before every task) and the employee's recent report summaries. */

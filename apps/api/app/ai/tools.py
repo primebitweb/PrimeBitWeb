@@ -10,6 +10,7 @@ and every task keeps exactly what was given to the model, so the CEO can check a
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -47,6 +48,7 @@ class ToolContext:
     today: date
     now: datetime
     period_days: int  # 1 for a daily brief, 7 for a weekly report
+    project_id: uuid.UUID | None = None  # the project a project review / plan is about (Phase 9)
 
 
 @dataclass
@@ -55,6 +57,7 @@ class Tool:
     permission: str
     description: str
     run: Callable[[ToolContext], dict[str, Any]]
+    needs_project: bool = False  # only runs when the task is about one project
 
 
 def _names(db: Session, ids: set) -> dict:
@@ -202,6 +205,59 @@ def activity_recent(ctx: ToolContext) -> dict[str, Any]:
     return {"since": _iso(since), "by_action": dict(counts), "total": sum(n for _, n in counts), "recent": [summary(e) for e in events]}
 
 
+def project_detail(ctx: ToolContext) -> dict[str, Any]:
+    """One project in full: milestones and every task, with what is late. Names only, never contact details."""
+    db, today = ctx.db, ctx.today
+    p = db.get(Project, ctx.project_id)
+    if p is None:
+        raise LookupError("project not found")
+    ms = list(db.scalars(select(ProjectMilestone).where(ProjectMilestone.project_id == p.id).order_by(ProjectMilestone.position)))
+    tasks = list(db.scalars(select(Task).where(Task.project_id == p.id).order_by(Task.number).limit(80)))
+    names = _names(db, {t.assignee_user_id for t in tasks} | {p.manager_user_id})
+    client = db.get(Client, p.client_id) if p.client_id else None
+    codes = {t.id: t.code for t in tasks}
+
+    def task_row(t: Task) -> dict[str, Any]:
+        r = {"code": t.code, "title": t.title, "status": t.status, "priority": t.priority, "due_date": _iso(t.due_date),
+             "assignee": names.get(t.assignee_user_id), "subtask_of": codes.get(t.parent_task_id)}
+        if t.status != "done" and t.due_date and t.due_date < today:
+            r["days_overdue"] = (today - t.due_date).days
+        return r
+
+    open_tasks = [t for t in tasks if t.status in OPEN_TASK_STATUSES]
+    out: dict[str, Any] = {
+        "code": p.code, "name": p.name, "type": p.type, "status": p.status, "priority": p.priority,
+        "description": (p.description or "")[:1500], "start_date": _iso(p.start_date), "due_date": _iso(p.due_date),
+        "client": client.name if client else None, "manager": names.get(p.manager_user_id),
+        "milestones": [{"title": m.title, "due_date": _iso(m.due_date), "done": m.done,
+                        **({"days_overdue": (today - m.due_date).days} if not m.done and m.due_date and m.due_date < today else {})}
+                       for m in ms],
+        "tasks_total": len(tasks), "tasks_done": len(tasks) - len(open_tasks),
+        "tasks_overdue": sum(1 for t in open_tasks if t.due_date and t.due_date < today),
+        "tasks_unassigned": sum(1 for t in open_tasks if t.assignee_user_id is None),
+        "tasks": [task_row(t) for t in tasks],
+    }
+    if p.due_date:
+        out["days_to_due"] = (p.due_date - today).days
+    return out
+
+
+def team_workload(ctx: ToolContext) -> dict[str, Any]:
+    """Who can take work: each active person's open tasks (overdue, due this week, urgent). Names only."""
+    db, today = ctx.db, ctx.today
+    people = list(db.scalars(select(User).where(User.is_active.is_(True)).order_by(User.full_name)))
+    open_q = select(Task.assignee_user_id, func.count()).where(Task.status.in_(OPEN_TASK_STATUSES)).group_by(Task.assignee_user_id)
+    total = dict(db.execute(open_q).all())
+    overdue = dict(db.execute(open_q.where(Task.due_date < today)).all())
+    week = dict(db.execute(open_q.where(Task.due_date >= today, Task.due_date <= today + timedelta(days=7))).all())
+    urgent = dict(db.execute(open_q.where(Task.priority.in_(("high", "urgent")))).all())
+    return {
+        "people": [{"name": u.full_name, "open_tasks": total.get(u.id, 0), "overdue": overdue.get(u.id, 0),
+                    "due_next_7_days": week.get(u.id, 0), "high_or_urgent": urgent.get(u.id, 0)} for u in people],
+        "unassigned_open_tasks": total.get(None, 0),
+    }
+
+
 def clients_overview(ctx: ToolContext) -> dict[str, Any]:
     db = ctx.db
     since = ctx.now - timedelta(days=30)
@@ -218,18 +274,23 @@ TOOLS: list[Tool] = [
     Tool("leads.overview", "company.read", "Sales pipeline: leads by stage, follow-ups due, estimated value", leads_overview),
     Tool("approvals.overview", "company.read", "Approval requests waiting for a decision; emergency stop and AI pause", approvals_overview),
     Tool("clients.overview", "company.read", "Client counts", clients_overview),
+    Tool("project.detail", "company.read", "One project in full: milestones and all its tasks (only for a task about a project)", project_detail, needs_project=True),
+    Tool("team.workload", "company.read", "Each person's open tasks: overdue, due this week, urgent; unassigned tasks", team_workload),
     Tool("activity.recent", "audit.read", "What happened in the company in the period (from the activity log, without sign-ins)", activity_recent),
 ]
 BY_KEY = {t.key: t for t in TOOLS}
 
 
-def run_tools(ctx: ToolContext) -> list[dict[str, Any]]:
-    """Run every tool assigned to the agent that its permissions allow. One failing tool does not stop the others."""
+def run_tools(ctx: ToolContext, only: set[str] | None = None) -> list[dict[str, Any]]:
+    """Run every tool assigned to the agent that its permissions allow. One failing tool does not stop the others.
+
+    only: the tools this kind of task needs (the rest are not run, so their data costs no tokens).
+    A project tool runs only when the task is about a project."""
     out = []
     assigned = set(ctx.agent.tools or [])
     perms = set(ctx.agent.permissions or [])
     for tool in TOOLS:
-        if tool.key not in assigned:
+        if tool.key not in assigned or (only is not None and tool.key not in only) or (tool.needs_project and ctx.project_id is None):
             continue
         entry: dict[str, Any] = {"key": tool.key, "permission": tool.permission}
         if tool.permission not in perms:

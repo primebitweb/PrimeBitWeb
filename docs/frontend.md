@@ -111,3 +111,10 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - Approvals show "Workflow" as the requester with a link to the run, and the low-risk label; the request form never offers workflow-only actions.
 - Notifications: the "Workflows" category; workflow notices are written by the workflow in both languages and shown in the reader's language; team announcements show the whole message.
 
+## Project Manager (Phase 9.1)
+
+- The work panel shows each employee's own task buttons (from the runtime's `kinds`). For the Project Manager there is a **project picker**: "All active projects" or one project (a plan needs one; the hint says one project means fewer AI tokens).
+- The report adds project health (on track / at risk / off track), blockers and "who should take the unassigned tasks". People not in the team are red with ⚠ and listed under "How it was checked".
+- **Plan (draft)**: milestones with their tasks, dates, owners and "done when". With `projects.manage` and `tasks.manage`, tick milestones and press "Add … to the project"; afterwards the report shows who added it, when, and the new task codes.
+- History rows show the project code.
+

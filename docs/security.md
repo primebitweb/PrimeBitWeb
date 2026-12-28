@@ -110,6 +110,13 @@ Every external or irreversible action (the "external" group above) goes through 
 - **Memory cannot be written by the AI.** Notes are added by people with `agents.manage`; the runtime keeps only the employee's own report summaries, for 14 days (last 10). Memory can be turned off per employee.
 - Everything is logged: the task (with the exact tool data and checks), the AI run (model, tokens, latency, previews) and the audit entry.
 
+## Project Manager (Phase 9.1)
+
+- Same rules as the Executive Assistant: read-only tools (`company.read`), data is not instructions, codes are checked, nothing external is executed.
+- New tools: `project.detail` (one project: milestones and tasks, client name — no contact details) and `team.workload` (each active person's open, overdue and urgent task counts — names only).
+- **Owners are checked**: any person the report suggests must be in `team.workload`; unknown names are flagged on the report and never assigned.
+- **Plans are drafts.** `apply-plan` needs `agents.run`, `projects.manage` **and** `tasks.manage`, works once per plan, writes `task.created` for each task plus `agent.plan_applied`, and notifies assignees like any new task.
+
 ## Workflows (Phase 8)
 
 - **Switched off until the CEO turns them on.** Built-in workflows are seeded disabled. Whoever turns one on becomes its owner: its notices go to them and its AI steps run with their permissions, checked again at every step (`owner_not_permitted` if `agents.run` was taken away).

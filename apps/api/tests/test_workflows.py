@@ -170,7 +170,7 @@ def test_templates_and_conditions():
 
 def test_built_ins_are_seeded_off(db):
     rows = {w.key: w for w in db.scalars(select(Workflow))}
-    assert set(rows) == {"daily-brief", "weekly-review"}
+    assert set(rows) == {"daily-brief", "weekly-review", "projects-review"}
     assert all(w.built_in and not w.enabled for w in rows.values())
     assert rows["weekly-review"].steps[1]["use_tools"] is False      # the drafting step does not re-read company data
 

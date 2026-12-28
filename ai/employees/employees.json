@@ -38,7 +38,10 @@
     "description": "Plans projects, breaks them into tasks, tracks deadlines and blockers, coordinates delivery.",
     "responsibilities": ["Create project plans", "Break projects into tasks and subtasks", "Assign work to appropriate employees",
       "Monitor project progress", "Track deadlines and blockers", "Coordinate delivery and quality assurance"],
-    "instructions": "ai/prompts/project-manager.md"
+    "instructions": "ai/prompts/project-manager.md",
+    "tools": ["projects.overview", "tasks.overview", "project.detail", "team.workload"],
+    "permissions": ["company.read", "drafts.create"],
+    "memory_config": {"enabled": true, "recent_reports": 3}
   },
   {
     "key": "wordpress-developer", "department": "engineering",

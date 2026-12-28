@@ -80,6 +80,7 @@ LangGraph creates its own 4 checkpoint tables through `db-init`; Alembic ignores
 | 8 | Migration upgrade → downgrade → upgrade; models match the migration | PASS |
 | 9 | ESLint, `tsc`, `next build` | PASS |
 | 10 | Browser, 24 checks (engine on, stand-in AI server): <ul><li>list and Arabic schedule ("كل أحد الساعة 09:00")</li><li>turn on → next run; schedule edited and restored</li><li>run now → waits for approval after 2 steps → the request shows the workflow and "low risk" → approve → all 4 steps done, "sent to 3 people", report opens from the run</li><li>team message in notifications; daily brief by hand (3 steps); "Workflows" filter</li><li>the form never offers `team.announce`; English page; turn off; activity log labels; viewer read-only; no page errors</li></ul> | PASS 24/24 |
+| 12 | **Real run on the CEO's PC** (2026-12-28, screenshots): WFR-0001 *Weekly review* at 13:38 finished ("خلص"), engine running (checks every 15 s); the daily brief turned on, next run Tuesday 29 Dec 08:30 | **PASS** |
 | 11 | Upgrade path like the CEO's PC: fresh clone of `main` (0012), CEO and data → this branch → `setup.ps1` installs LangGraph → `db-init` (0013, +2 permissions, 2 workflows off, checkpoint tables, data kept) → `test.ps1` "All checks passed" | PASS |
 
 Found and fixed while testing:
@@ -89,10 +90,10 @@ Found and fixed while testing:
 - Run errors such as "approval rejected" reused the approvals page's wording. They now have their own text.
 - Arabic "كل الأحد" was changed to "كل أحد".
 - The viewer role (read-only company data) had no access to workflows. It now has `workflows.read`.
+- The schedule form's three fields overlapped in the narrow column on the CEO's screen; they are now one under the other.
 
 ## Known issues
 
-- **A real run with FreeLLMAPI on the CEO's PC is still to do.** The browser test used a local stand-in.
 - The engine runs inside the API, so schedules only run while `dev.ps1` is running and the PC is awake. A missed time is not caught up, on purpose.
 - Workflows are defined in `ai/workflows/workflows.json`. There is no editor for new workflows yet; on/off and schedules are changed in the app.
 - Only the Executive Assistant can do workflow steps until the other employees get a runtime (Phase 9).
