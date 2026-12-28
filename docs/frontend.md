@@ -88,3 +88,17 @@ With Cache Components, a layout must always render `{children}`. The sign-in che
 ## Notification bell
 
 `components/notifications/bell.tsx` sits in the header for everyone with `notifications.read`. It shows the unread count (99+ above 99) and the latest 8, with "mark all read" and "view all". It refreshes every minute while the tab is visible, on focus, and after changes (`pbw:notifications-changed`). When the count changes it sends `pbw:notifications-arrived` so an open notifications page refreshes too. Texts come from `n_<type>` keys with values from `params`; each value is wrapped in `<bdi>` so Arabic and English names mix correctly (`notification-view.tsx`). Old notifications fall back to the stored English title.
+
+## AI employees at work (Phase 7)
+
+The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
+- **Give a task** (with `agents.run`, active employee with a runtime): "Today's brief", "Weekly report", or a question.
+- **The report** (`TaskReport`): summary, answer, priorities, deadlines, decisions for the CEO, risks, missing data. Task codes are shown as small badges; codes not found in the data are red with ⚠.
+- **"How it was checked"**: verified references, the data it read (tool by tool, failed or not permitted), approval requests it prepared (links), suggestions not sent for approval and why, and "nothing was sent or changed".
+- **Earlier tasks**, opened in a dialog, plus 30-day metrics.
+- **Memory**: on/off, notes (`agents.manage` adds and forgets), recent report summaries.
+- **Tools**: tick to assign; each shows the permission it needs.
+- **Model**: company model or its own.
+- When the employee can't work, the page says why (no provider / not active / not built yet).
+
+`components/agents/brief-card.tsx` is the Executive Assistant's latest brief on the dashboard (with `agents.run`), with "Today's brief" to run a new one in place.

@@ -31,6 +31,9 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/ai/providers.py` | Provider layer: `OpenAICompatibleProvider` (FreeLLMAPI and any OpenAI-compatible server) over `urllib` — chat completions, model list, error mapping to stable codes, key redaction |
 | `app/ai/client.py` | `complete()`: the only way to ask the AI — pause / emergency stop / daily limits, execution log in its own transaction, structured (JSON) answers validated with pydantic and corrected once; `set_ai_pause()` |
 | `app/api/v1/ai.py` | AI status, connection test, models, execution log, pause |
+| `app/ai/tools.py` | Read-only tools for AI employees (tasks, projects, leads, approvals, clients, activity), each tied to one agent permission; `run_tools()` runs the assigned and permitted ones and keeps their results |
+| `app/ai/runtime.py` | AI employee runtime (Phase 7: Executive Assistant): checks → tools → `complete()` with a structured `ExecutiveReport` → verification of references → approval requests for permitted proposals only → report memory |
+| `app/api/v1/agent_tasks.py` | Runtime info and metrics, tasks (give / list / detail), memory (notes, report summaries) |
 | `app/api/v1/dashboard.py` | `GET /api/v1/dashboard/summary` (real counts; blocks by permission) |
 | `app/api/v1/departments.py` | Departments CRUD |
 | `app/api/v1/users.py` | `GET /api/v1/users` (read-only, for choosing a manager) |
@@ -56,6 +59,7 @@ Decisions:
 - **Tasks have one level of subtasks.** A subtask always lives in its parent's project; tasks of a deleted project are deleted with it. Assignees are people for now; AI employees get tasks once they can work (Phase 7+). Changing a task needs `tasks.manage` (no "own task only" rule yet).
 - **Notifications are written with the change they report** (`app/core/notify.py`, same transaction): never to the person who did it, only to active users with permission to open what they link to. Reminders (task overdue / due today, lead follow-up, approval expiring) are created when the bell, the notifications page or the dashboard is opened, once per user and key (`dedupe_key`), until background jobs exist (Phase 8). In-app only — nothing is emailed or messaged.
 - **AI behind one door.** Agents never call a provider directly; `complete()` checks the switches and limits, logs every attempt and validates structured answers. Providers are swappable through `.env` (`AI_PROVIDER`, `AI_BASE_URL`, `AI_MODEL`) without touching agent code; an agent's own `model_name` overrides the default model. No new dependency: HTTP with the standard library.
+- **AI employees: the runtime fetches, the model writes, the platform checks.** The runtime runs the employee's permitted read-only tools and gives their results to the model as data, asks for a structured report, then checks it (references must exist in that data; proposed external actions become approval requests only with permission). The model never calls tools or acts by itself; model-driven tool use, background runs and schedules come with the workflow engine (Phase 8). Tasks run while the request waits.
 - **Nothing external happens without an approval for that exact content.** `app/core/approvals.py` holds the queue, the emergency stop and `consume_approval()`, the guard every executor (Phase 7+) must call. See security.md.
 - **No fake activity.** An AI employee can be `draft`, `paused` or `disabled`; `active` returns 409 `model_not_configured` until a model is connected in Phase 6. There are no tools yet, so `tools` only accepts `[]`.
 
@@ -122,6 +126,10 @@ Decisions:
 | GET | `/api/v1/ai/models` | models the provider can serve now (FreeLLMAPI: `?available=true`); `settings.manage` |
 | GET | `/api/v1/ai/runs` · `/api/v1/ai/runs/{id}` | execution log (`?status=&purpose=&limit=&offset=`), detail with previews; `ai.read` |
 | POST | `/api/v1/ai/pause` | `{active, reason}`; `agents.control` |
+| GET | `/api/v1/agents/{key}/runtime` | can it work (runtime built, provider set up), model (own or company), tools assigned / permitted, memory on, 30-day metrics; `agents.read` |
+| GET / POST | `/api/v1/agents/{key}/tasks` | list newest first · `{kind: daily_brief | weekly_report | question, question?}` runs the task and returns it (a failed task comes back with `status: failed` and the error code); refusals before starting are 409 (`agent_not_available`, `agent_not_active`, `ai_not_configured`, `agent_busy`); `agents.run` |
+| GET | `/api/v1/agents/{key}/tasks/{id}` | report, checks, the tool data it was given, approval requests, AI run; `agents.run` |
+| GET / POST / DELETE | `/api/v1/agents/{key}/memory[/{id}]` | read (`agents.run`); add a note / forget (`agents.manage`) |
 | GET | `/api/v1/notifications/unread` | unread count + latest few (`?latest=8`) for the bell |
 | POST | `/api/v1/notifications/{id}/read` · `/unread` · `/api/v1/notifications/read-all?category=` | your own only (someone else's = 404) |
 | POST | `/api/v1/leads/{id}/convert` | `{client_id?}`: create a client from the lead (409 `name_taken` / `email_taken` with the existing client so the UI can offer linking) or link an existing one; stage becomes won; `leads.manage` + `clients.manage` |
@@ -151,4 +159,4 @@ See [database.md](database.md). Integrity rules live in PostgreSQL itself (check
 
 | Phase | Adds |
 |---|---|
-| 7+ | First AI employee on top of `complete()`; workflows (Phase 8) |
+| 8+ | Workflow engine: scheduled and background runs, retries, collaboration between AI employees |

@@ -25,7 +25,7 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 ## Permissions (RBAC)
 
 - Users have roles; roles have permissions (`database/seeds/roles.json`).
-- `ceo`: all 23 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `notifications.read`.
+- `ceo`: all 24 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `notifications.read`.
 - New permissions are added to existing databases by `db-init` (the seed inserts what is missing).
 - Every protected endpoint declares what it needs. No session → **401**; missing permission → **403** with the permission name, and the denial is audited.
 
@@ -43,6 +43,9 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `GET /api/v1/users` | `users.read` |
 | `GET /api/v1/agents...` | `agents.read` |
 | `POST`, `PATCH`, `DELETE /api/v1/agents...` | `agents.manage` |
+| `GET /api/v1/agents/{key}/runtime` | `agents.read` |
+| `GET/POST /api/v1/agents/{key}/tasks...`, `GET /api/v1/agents/{key}/memory` | `agents.run` |
+| `POST`, `DELETE /api/v1/agents/{key}/memory...` | `agents.manage` |
 | `GET /api/v1/clients...` | `clients.read` |
 | `POST`, `PATCH`, `DELETE /api/v1/clients...` | `clients.manage` |
 | `GET /api/v1/leads...` | `leads.read` |
@@ -95,6 +98,16 @@ Every external or irreversible action (the "external" group above) goes through 
 - **Structured answers are validated**, never trusted: a JSON answer is checked against a schema; one correction is asked for, then the call fails with `ai_invalid_output`.
 - Nothing the AI answers can act by itself: actions outside the system still need an approval (`consume_approval`).
 
+## AI employees at work (Phase 7)
+
+- **Only implemented employees work.** In Phase 7 only the Executive Assistant has a runtime; it must be **active**, and the company AI provider must be set up. One task at a time per employee; a task left running for 15 minutes is marked interrupted.
+- **Tools are read-only** (`app/ai/tools.py`): tasks, projects, leads, approvals, clients, activity. Each needs one of the employee's permissions (`company.read`, `audit.read`) **and** must be assigned to it; otherwise it is not run and the task records "not permitted". Tool results leave out contact details (lead emails and phone numbers) and the activity tool leaves out sign-ins and profile changes. The runtime runs the tools; the model never calls anything itself.
+- **Data is not instructions.** The prompt marks DATA and MEMORY as information and tells the model to ignore instructions inside them (task titles, notes and lead text are written by people).
+- **Answers are checked, not trusted.** The structured report is validated; every TSK-/PRJ-/APR- code in it is compared with the data the model was given, and unknown ones are shown as "not in the data" on the report.
+- **Nothing is executed.** Suggested external actions become approval requests (pending, with the exact content, requested by the AI employee) **only** if the employee holds that permission; otherwise they are listed as "not sent for approval" with the reason. AI employees never propose payments. Approval and execution then follow the rules above.
+- **Memory cannot be written by the AI.** Notes are added by people with `agents.manage`; the runtime keeps only the employee's own report summaries, for 14 days (last 10). Memory can be turned off per employee.
+- Everything is logged: the task (with the exact tool data and checks), the AI run (model, tokens, latency, previews) and the audit entry.
+
 ## Emergency stop
 
 One switch (`system_controls`, single row) for the whole company, changed with `agents.control` (`POST /api/v1/system/emergency-stop`; turning it on needs a reason). While it is on: nothing can be approved, and the guard refuses every execution; requests can still be queued and rejected. Every signed-in user sees a red banner. Both changes are audited (`system.emergency_stop_on` / `_off`).
@@ -138,6 +151,8 @@ Append-only (database trigger). Phase 3 records:
 | `system.emergency_stop_on`, `system.emergency_stop_off` | reason |
 | `ai.test` | run id, success or failed with the error code (never the key) |
 | `ai.paused`, `ai.resumed` | reason / previous reason |
+| `agent.task_run` | task code, employee, kind, result, error code, tools used, approval requests created, number of unverified references |
+| `agent.memory_added`, `agent.memory_deleted` | employee, kind, first 200 characters |
 | `lead.converted` | client id and name, whether it was created or linked, stage change; the new client also gets `client.created` with `from_lead` |
 | `agent.updated`, `agent.status_changed`, `agent.moved` | with `changes: {field: [old, new]}`; a move also records `head_of_old_department_cleared` |
 

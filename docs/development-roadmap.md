@@ -12,7 +12,7 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | 4 | Basic frontend and dashboard | ✅ Approved 2026-12-24 |
 | 5 | Core company management (one module at a time) | ✅ Approved 2026-12-28 (5.1–5.8) |
 | 6 | AI infrastructure (provider abstraction, real provider test) | ✅ Approved 2026-12-28 (real request to FreeLLMAPI on the CEO PC) |
-| 7 | First AI employee: Executive Assistant | In progress |
+| 7 | First AI employee: Executive Assistant | Done — waiting for the real test on the CEO PC and approval |
 | 8 | Workflow engine | Not started |
 | 9 | Remaining four AI employees (one at a time) | Not started |
 | 10 | Remaining business modules | Not started |

@@ -44,6 +44,8 @@ All tables use UUID primary keys (`gen_random_uuid()`), and `created_at` / `upda
 | `tasks` | Tasks and subtasks (0008) | `number` from `task_number_seq` (TSK-0001, never reused); `project_id` → projects **CASCADE** (NULL = standalone); `parent_task_id` → tasks CASCADE (not itself; one level enforced by the API); `status` todo/in_progress/review/done; `priority` checked; `completed_at` set exactly when done; assignee/creator → users SET NULL |
 | `approval_requests` | Approval queue (0009) | `number` from `approval_number_seq` (APR-0001); `action` from the external-action catalog; `risk`; `payload` JSONB + `payload_hash` (64 hex); `status` pending/approved/rejected/cancelled/expired/executed; at most one requester (user or AI employee, SET NULL); rejected needs a note; related lead/client/project/task given together; `expires_at`; decision and execution times |
 | `system_controls` | Company-wide switches (0009, 0011) | exactly one row (`id = 1`, created switched off); the emergency stop and the AI pause each need a reason while on |
+| `agent_tasks` | Tasks given to AI employees (0012) | `number` from `agent_task_number_seq` (AGT-0001); `kind` daily_brief/weekly_report/question (a question needs text); `status` running/succeeded/failed (finished needs a date, failed an error code, succeeded a report); `tools` (exact data given to the model), `report`, `checks`, `approval_ids`, `ai_run_id` (SET NULL), model, tokens, latency; at most one running task per employee (partial unique index) |
+| `agent_memory` | What an AI employee remembers (0012) | `kind` note (written by a person) / report (summary of its own report, from a task, expires after 14 days); content 1–2000 characters; deleted with the employee |
 | `ai_runs` | AI execution log (0011) | purpose, provider, model asked / used, `status` running/success/error/blocked (failures need an error code, finished runs a date), HTTP status, latency, tokens (≥ 0, only when reported: `usage_reported`), structured, attempts, input / output previews, requester (user or agent, SET NULL); indexes on start time and status. Never the API key |
 | `notifications` | Per-user notifications | cascade on user delete; `type` (catalog in `app/core/notify.py`); `severity` info/success/warning/error; English `title`/`body` + `params` (JSONB) the interface turns into the reader's language; `link`; `entity_type`/`entity_id` together (0010); `dedupe_key` unique per user when set (reminders appear once); indexes: unread per user, newest per user; read ones older than 90 days are removed |
 
@@ -54,7 +56,7 @@ Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles
 | Source file | Content |
 |---|---|
 | `database/seeds/departments.json` | 7 departments (English + Arabic) |
-| `database/seeds/roles.json` | 23 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
+| `database/seeds/roles.json` | 24 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
 | `ai/employees/employees.json` | 5 AI employees and their departments |
 | `ai/prompts/*.md` | Role instructions; `_shared-rules.md` (honesty + CEO approval rules) is appended to every employee |
 
