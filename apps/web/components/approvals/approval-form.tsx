@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { cleanAmount } from "@/components/leads/lead-form";
 import { Badge, Button, Field, inputClass, useApiErrorText } from "@/components/ui";
 import {
@@ -42,13 +42,24 @@ export function ApprovalForm({ onSaved, onCancel }: { onSaved: (a: ApprovalDetai
   const { t, td } = usePrefs();
   const errorText = useApiErrorText();
   const [catalog, setCatalog] = useState<ApprovalCatalog | null>(null);
+  const [catalogError, setCatalogError] = useState<string | null>(null);
   const [form, setForm] = useState({ action: "email.send" as ApprovalAction, title: "", target: "", content: "", amount: "", currency: "EGP" as Currency, hours: "72" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; field?: string } | null>(null);
 
-  useEffect(() => {
-    getApprovalCatalog().then(setCatalog).catch(() => setCatalog(null));
+  const loadCatalog = useCallback(() => {
+    setCatalogError(null);
+    getApprovalCatalog()
+      .then(setCatalog)
+      .catch((err) => setCatalogError(errorText(err)));
+    // errorText only formats; loading once per open is enough.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    // Initial load when the form opens; the retry button calls loadCatalog.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    loadCatalog();
+  }, [loadCatalog]);
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
     setError(null);
@@ -87,6 +98,14 @@ export function ApprovalForm({ onSaved, onCancel }: { onSaved: (a: ApprovalDetai
               </option>
             ))}
           </select>
+          {catalogError && (
+            <p role="alert" data-testid="approval-catalog-error" className="text-xs font-normal text-danger">
+              {t("apCatalogFailed")} {catalogError}{" "}
+              <button type="button" onClick={loadCatalog} className="font-semibold underline">
+                {t("retry")}
+              </button>
+            </p>
+          )}
         </Field>
         <div className="grid content-end pb-2">{action && <RiskBadge risk={action.risk} />}</div>
       </div>
