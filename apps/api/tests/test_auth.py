@@ -67,7 +67,7 @@ def test_login_success_sets_secure_cookie_and_returns_permissions(client, db):
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["email"] == CEO[0] and body["roles"] == ["ceo"]
-    assert "audit.read" in body["permissions"] and len(body["permissions"]) == 22
+    assert "audit.read" in body["permissions"] and len(body["permissions"]) == 23
     cookie = r.headers["set-cookie"].lower()
     assert "pbw_session=" in cookie and "httponly" in cookie and "samesite=lax" in cookie and "max-age=43200" in cookie
     assert "secure" not in cookie  # development over http://localhost

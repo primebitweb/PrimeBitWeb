@@ -10,13 +10,14 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | 2 | Database foundation (users, departments, agents, roles/permissions, audit logs, notifications + seeds) | ✅ Approved 2026-12-24 (tested on CEO PC) |
 | 3 | Authentication and security | ✅ Approved 2026-12-24 (tested on CEO PC) |
 | 4 | Basic frontend and dashboard | ✅ Approved 2026-12-24 |
-| 5 | Core company management (one module at a time) | In progress — 5.7 Approvals done, waiting for approval |
-| 6 | AI infrastructure (provider abstraction, real provider test) | Not started |
+| 5 | Core company management (one module at a time) | ✅ Approved 2026-12-28 (5.1–5.8) |
+| 6 | AI infrastructure (provider abstraction, real provider test) | Done — waiting for the real-provider test on the CEO PC and approval |
 | 7 | First AI employee: Executive Assistant | Not started |
 | 8 | Workflow engine | Not started |
 | 9 | Remaining four AI employees (one at a time) | Not started |
 | 10 | Remaining business modules | Not started |
 | 11 | Integrations and automation | Not started |
+| 11b | AI Lead Generation & Growth Center — Egypt and KSA first ([vision](vision/lead-generation-center.md)); needs Phases 6–9 and 11 | Planned — not started (CEO: do not start early) |
 | 12 | Expansion to 25 AI employees | Not started |
 | 13 | Final quality assurance | Not started |
 
@@ -49,5 +50,5 @@ Verified by running the existing code against PostgreSQL 16 (see `docs/phase-0-r
 | 5.4 | CRM and Leads | ✅ Approved 2026-12-25 |
 | 5.5 | Projects | ✅ Approved 2026-12-25 |
 | 5.6 | Tasks and Subtasks | ✅ Approved 2026-12-26 |
-| 5.7 | Approvals | Done — waiting for approval |
-| 5.8 | Notifications | Not started |
+| 5.7 | Approvals | ✅ Approved 2026-12-28 |
+| 5.8 | Notifications | ✅ Approved 2026-12-28 |

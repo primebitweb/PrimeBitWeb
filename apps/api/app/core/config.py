@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import field_validator
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 from sqlalchemy.engine import make_url
 
@@ -51,6 +51,23 @@ class Settings(BaseSettings):
     # The company's local time zone: decides what "today" means for follow-ups (IANA name).
     company_timezone: str = "Africa/Cairo"
 
+    # AI provider (Phase 6). The backend talks to it; the key never leaves the server.
+    # freellmapi: FreeLLMAPI (OpenAI-compatible /v1, Bearer unified key). The Windows desktop app
+    #   (Microsoft Store / .exe) listens on http://127.0.0.1:31415/v1; a server install
+    #   (npm / Docker) on http://localhost:3001/v1.
+    # openai_compatible: any other server with the same /v1/chat/completions API; set the address,
+    #   key (if it needs one) and model yourself.
+    # none: no provider configured; every AI call is refused with "ai_not_configured".
+    ai_provider: Literal["none", "freellmapi", "openai_compatible"] = "none"
+    ai_base_url: str = ""          # empty = the provider's usual address (see ai_base_url_effective)
+    ai_api_key: SecretStr = SecretStr("")
+    ai_model: str = ""             # empty = "auto" for FreeLLMAPI (its router picks)
+    ai_timeout_seconds: int = Field(60, ge=5, le=300)
+    ai_max_output_tokens: int = Field(1024, ge=16, le=16384)
+    # Usage limits per company day; 0 = no limit.
+    ai_daily_request_limit: int = Field(500, ge=0)
+    ai_daily_token_limit: int = Field(500_000, ge=0)
+
     @field_validator("cors_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
@@ -75,6 +92,28 @@ class Settings(BaseSettings):
     @classmethod
     def _empty_is_auto(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
+
+    @field_validator("ai_base_url", "ai_model", mode="before")
+    @classmethod
+    def _strip(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("ai_base_url")
+    @classmethod
+    def _http_url(cls, value: str) -> str:
+        if value and not value.lower().startswith(("http://", "https://")):
+            raise ValueError("AI_BASE_URL must start with http:// or https://")
+        return value.rstrip("/")
+
+    @property
+    def ai_base_url_effective(self) -> str:
+        if self.ai_base_url:
+            return self.ai_base_url
+        return "http://127.0.0.1:31415/v1" if self.ai_provider == "freellmapi" else ""
+
+    @property
+    def ai_model_effective(self) -> str:
+        return self.ai_model or ("auto" if self.ai_provider == "freellmapi" else "")
 
     @property
     def cookie_secure(self) -> bool:

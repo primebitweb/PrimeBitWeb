@@ -21,6 +21,7 @@
     {"key": "tasks.manage", "description": "Create, edit, assign and delete tasks"},
     {"key": "audit.read", "description": "View the audit log"},
     {"key": "notifications.read", "description": "View own notifications"},
+    {"key": "ai.read", "description": "View the AI provider status, usage and execution log"},
     {"key": "settings.manage", "description": "Change company and system settings"}
   ],
   "roles": [

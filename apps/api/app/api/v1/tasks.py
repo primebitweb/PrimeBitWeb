@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.clients import NOTES_PREVIEW, UserRef, problem, user_ref
 from app.api.v1.projects import company_today
 from app.core import audit
+from app.core.notify import notify
 from app.core.deps import AuthContext, get_db, require_permission
 from app.models import OPEN_TASK_STATUSES, Project, Task, User
 
@@ -227,6 +228,16 @@ def sync_completed(t: Task, now: datetime) -> None:
         t.completed_at = None
 
 
+def notify_assigned(db: Session, t: Task, actor: User) -> None:
+    """Tell the new assignee (not when you assign yourself)."""
+    if t.assignee_user_id is None or t.status == "done":
+        return
+    notify(db, [t.assignee_user_id], "task.assigned", title=f"Assigned to you: {t.code} {t.title}",
+           params={"code": t.code, "title": t.title, "by": actor.full_name, "due_date": t.due_date.isoformat() if t.due_date else None,
+                   "priority": t.priority},
+           link=f"/tasks/{t.id}", entity=("task", t.id), need="tasks.read", actor=actor)
+
+
 def summary_data(db: Session, user_id: uuid.UUID | None = None) -> dict[str, Any]:
     """Counts for everyone, or only tasks assigned to `user_id`."""
     today = company_today()
@@ -357,6 +368,7 @@ def create_task(body: TaskCreate, request: Request, auth: AuthContext = Depends(
     db.flush()
     db.refresh(t)
     audit.record(db, "task.created", request=request, user=auth.user, entity_type="task", entity_id=t.id, details=snapshot(t))
+    notify_assigned(db, t, auth.user)
     db.commit()
     db.refresh(t)
     return detail(db, t)
@@ -395,6 +407,12 @@ def update_task(task_id: str, body: TaskUpdate, request: Request, auth: AuthCont
         action = {("status",): "task.status_changed", ("assignee_user_id",): "task.assigned"}.get(tuple(keys), "task.updated")
         audit.record(db, action, request=request, user=auth.user, entity_type="task", entity_id=t.id,
                      details={"code": t.code, "title": t.title, "changes": changes, **extra})
+        if "assignee_user_id" in changes:
+            notify_assigned(db, t, auth.user)
+        if "status" in changes and t.status == "done":
+            notify(db, [t.created_by_user_id], "task.completed", title=f"Done: {t.code} {t.title}",
+                   params={"code": t.code, "title": t.title, "by": auth.user.full_name},
+                   link=f"/tasks/{t.id}", entity=("task", t.id), need="tasks.read", actor=auth.user)
     db.commit()
     db.refresh(t)
     return detail(db, t)

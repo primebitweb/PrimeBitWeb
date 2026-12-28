@@ -632,3 +632,139 @@ export const rejectRequest = (id: string, note: string) => apiPost<ApprovalDetai
 export const cancelRequest = (id: string, note?: string) => apiPost<ApprovalDetail>(`${approvalPath(id)}/cancel`, { note: note || null });
 export const getEmergencyStop = () => apiGet<EmergencyState>("/system/emergency-stop");
 export const setEmergencyStop = (active: boolean, reason?: string) => apiPost<EmergencyState>("/system/emergency-stop", { active, reason: reason || null });
+
+// ---------- notifications (5.8) ----------
+
+export const NOTIFICATION_CATEGORIES = ["approvals", "tasks", "leads", "system"] as const;
+export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
+export type NotificationType =
+  | "approval.requested"
+  | "approval.approved"
+  | "approval.rejected"
+  | "approval.cancelled"
+  | "approval.expiring"
+  | "approval.expired"
+  | "task.assigned"
+  | "task.completed"
+  | "task.due_today"
+  | "task.overdue"
+  | "lead.follow_up_due"
+  | "system.emergency_stop_on"
+  | "system.emergency_stop_off";
+
+export type NotificationItem = {
+  id: string;
+  type: NotificationType | string;
+  category: NotificationCategory;
+  severity: "info" | "success" | "warning" | "error";
+  title: string;
+  body: string | null;
+  params: Record<string, string | number | boolean | null>;
+  link: string | null;
+  entity_type: string | null;
+  entity_id: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+export type NotificationPage = {
+  items: NotificationItem[];
+  total: number;
+  unread: number;
+  unread_by_category: Record<NotificationCategory, number>;
+  limit: number;
+  offset: number;
+};
+export type NotificationQuery = { status?: "all" | "unread"; category?: NotificationCategory | ""; limit?: number; offset?: number };
+export type UnreadNotifications = { unread: number; latest: NotificationItem[] };
+
+/** Sent on window after notifications change in this tab, so the bell and the page stay in step. */
+export const NOTIFICATIONS_CHANGED_EVENT = "pbw:notifications-changed";
+export const notificationsChanged = () => {
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(NOTIFICATIONS_CHANGED_EVENT));
+};
+
+/** Sent by the bell when its periodic check finds a different unread count (something new arrived). */
+export const NOTIFICATIONS_ARRIVED_EVENT = "pbw:notifications-arrived";
+
+export const listNotifications = (q: NotificationQuery = {}) => {
+  const p = new URLSearchParams();
+  if (q.status && q.status !== "all") p.set("status", q.status);
+  if (q.category) p.set("category", q.category);
+  p.set("limit", String(q.limit ?? 20));
+  if (q.offset) p.set("offset", String(q.offset));
+  return apiGet<NotificationPage>(`/notifications?${p}`);
+};
+export const getUnreadNotifications = (latest = 8) => apiGet<UnreadNotifications>(`/notifications/unread?latest=${latest}`);
+export const markNotificationRead = (id: string) => apiPost<NotificationItem>(`/notifications/${encodeURIComponent(id)}/read`);
+export const markNotificationUnread = (id: string) => apiPost<NotificationItem>(`/notifications/${encodeURIComponent(id)}/unread`);
+export const markAllNotificationsRead = (category?: NotificationCategory | "") =>
+  apiPost<void>(`/notifications/read-all${category ? `?category=${category}` : ""}`);
+
+// ---------- AI infrastructure (6) ----------
+
+export const AI_RUN_STATUSES = ["running", "success", "error", "blocked"] as const;
+export type AIRunStatus = (typeof AI_RUN_STATUSES)[number];
+export type AIStatus = {
+  configured: boolean;
+  provider: "none" | "freellmapi" | "openai_compatible";
+  base_url: string | null;
+  model: string | null;
+  key_configured: boolean;
+  timeout_seconds: number;
+  max_output_tokens: number;
+  paused: { active: boolean; reason: string | null; changed_at: string | null; changed_by: UserRef | null };
+  emergency_stop: boolean;
+  usage_today: { requests: number; tokens: number; request_limit: number; token_limit: number };
+  verified: boolean;
+  last_success: { at: string; model_used: string | null; latency_ms: number | null } | null;
+  last_failure: { at: string; error_code: string | null; error_message: string | null } | null;
+};
+export type AITestResult = {
+  ok: boolean;
+  run_id: string;
+  reply: string;
+  model_used: string | null;
+  latency_ms: number;
+  attempts: number;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
+};
+export type AIRunItem = {
+  id: string;
+  purpose: string;
+  provider: string;
+  model: string | null;
+  model_used: string | null;
+  status: AIRunStatus;
+  error_code: string | null;
+  error_message: string | null;
+  http_status: number | null;
+  latency_ms: number | null;
+  prompt_tokens: number | null;
+  completion_tokens: number | null;
+  total_tokens: number | null;
+  usage_reported: boolean;
+  structured: boolean;
+  attempts: number;
+  requested_by: UserRef | null;
+  agent: { id: string; key: string; name: string } | null;
+  started_at: string;
+  finished_at: string | null;
+};
+export type AIRunDetail = AIRunItem & { input_preview: string | null; output_preview: string | null };
+export type AIRunPage = { items: AIRunItem[]; total: number; limit: number; offset: number };
+export type AIModelList = { models: { id: string; owned_by: string | null }[]; current: string | null };
+
+export const getAIStatus = () => apiGet<AIStatus>("/ai/status");
+// The provider may take up to AI_TIMEOUT_SECONDS (default 60) and one correction: wait long enough.
+export const testAI = (model?: string) => apiFetch<AITestResult>("/ai/test", { method: "POST", body: JSON.stringify({ model: model || null }) }, 190_000);
+export const listAIModels = () => apiFetch<AIModelList>("/ai/models", {}, 30_000);
+export const listAIRuns = (q: { status?: string; limit?: number; offset?: number } = {}) => {
+  const p = new URLSearchParams({ limit: String(q.limit ?? 25) });
+  if (q.status) p.set("status", q.status);
+  if (q.offset) p.set("offset", String(q.offset));
+  return apiGet<AIRunPage>(`/ai/runs?${p}`);
+};
+export const getAIRun = (id: string) => apiGet<AIRunDetail>(`/ai/runs/${encodeURIComponent(id)}`);
+export const setAIPause = (active: boolean, reason?: string) => apiPost<AIStatus>("/ai/pause", { active, reason: reason || null });

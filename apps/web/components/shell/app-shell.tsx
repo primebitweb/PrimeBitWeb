@@ -5,13 +5,14 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  IconActivity, IconBot, IconBriefcase, IconBuilding, IconChecklist, IconShieldCheck, IconFolder, IconTarget, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
+  IconActivity, IconBot, IconBriefcase, IconBuilding, IconChecklist, IconShieldCheck, IconSparkle, IconFolder, IconTarget, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
 } from "@/components/icons";
 import { Skeleton } from "@/components/ui";
 import type { MessageKey } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
 import { EmergencyBanner } from "@/components/approvals/emergency";
+import { NotificationBell } from "@/components/notifications/bell";
 
 type NavItem = { href: string; label: MessageKey; icon: (p: { className?: string }) => React.ReactNode; permission?: string };
 
@@ -24,6 +25,7 @@ const NAV: NavItem[] = [
   { href: "/projects", label: "navProjects", icon: IconFolder, permission: "projects.read" },
   { href: "/tasks", label: "navTasks", icon: IconChecklist, permission: "tasks.read" },
   { href: "/approvals", label: "navApprovals", icon: IconShieldCheck, permission: "approvals.read" },
+  { href: "/ai", label: "navAI", icon: IconSparkle, permission: "ai.read" },
   { href: "/activity", label: "navActivity", icon: IconActivity, permission: "audit.read" },
   { href: "/status", label: "navStatus", icon: IconStatus },
 ];
@@ -212,6 +214,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Image src="/logo-on-light.svg" alt="PrimeBitWeb" width={1527} height={175} unoptimized className="h-4 w-auto lg:hidden dark:hidden" />
           <Image src="/logo-on-dark.svg" alt="" width={1527} height={175} unoptimized className="hidden h-4 w-auto dark:block dark:lg:hidden" />
           <div className="ms-auto flex items-center gap-1">
+            <NotificationBell />
             <LanguageToggle />
             <ThemeToggle />
             <span className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
