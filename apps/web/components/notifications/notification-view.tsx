@@ -31,7 +31,8 @@ export function useNotificationText() {
     const p = n.params ?? {};
     const key = n.type === "approval.requested" && p.by_agent ? "n_approval.requested_agent" : `n_${n.type}`;
     const template = td(key, "");
-    if (!template) return { text: n.title, detail: n.body };
+    // Unknown type, or a notification saved before 5.8 without values: show the stored title.
+    if (!template || Object.keys(p).length === 0) return { text: <bdi>{n.title}</bdi>, detail: n.body ? <bdi>{n.body}</bdi> : null };
     const text = fill(template, p);
     const parts: ReactNode[] = [];
     const code = typeof p.code === "string" ? p.code : null;

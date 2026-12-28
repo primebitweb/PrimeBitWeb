@@ -77,9 +77,11 @@ Also in this branch:
 | 10 | Browser (Arabic), second user "Mona Adel" acting through the API: bell 5 = dashboard card 5; panel texts in Arabic with names and titles; opening the approval notification goes to the request and the bell drops to 4; page filters (tasks only), overdue detail "TSK-… · كان ميعادها 27 ديسمبر"; toggle read updates the bell; mark all read → bell clears, unread shows "مفيش حاجة جديدة"; a new request while the page is open appears on the bell and in the list | PASS |
 | 11 | Browser: English + dark; mobile 390 px Arabic and English: no horizontal overflow, bell panel inside the screen; viewer sees only the emergency notifications; no page errors (the only 401 is the sign-in page checking for an existing session, as before) | PASS |
 | 12 | Approvals browser test (14 steps) and the session-ended test re-run with the new header | PASS |
-| 13 | CEO's path: fresh clone of `main` (Phase 5.7, database 0009) with data → pull `phase-5/notifications` → db-init (0009 → 0010, data kept) → `test.ps1` | see the delivery message |
+| 13 | CEO's path: fresh clone of `main` (Phase 5.7, database 0009) + CEO, a client, an overdue task and an old notification → pull `phase-5/notifications` → db-init (0009 → 0010, data kept, old notification gets empty values and shows its stored title) → `test.ps1` (270 passed, "All checks passed") | PASS |
 
-Found and fixed during testing: a new notification arriving while the notifications page was open updated the bell but not the list. The bell now tells the page to refresh when its count changes.
+Found and fixed during testing:
+- A notification saved before this phase (no values) would have shown "—" for the name; it now shows its stored title.
+- A new notification arriving while the notifications page was open updated the bell but not the list. The bell now tells the page to refresh when its count changes.
 
 ## Known issues
 
