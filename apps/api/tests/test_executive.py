@@ -176,14 +176,14 @@ def test_runtime_info(url, model):
     assert assigned == {"tasks.overview", "projects.overview", "leads.overview", "approvals.overview", "clients.overview", "activity.recent"}
     assert all(t["permitted"] for t in r["tools"] if t["assigned"]) and r["metrics"]["tasks_30d"] == 0
     assert r["project_kinds"] == [] and r["needs_project"] == []
-    other = c.get("/api/v1/agents/sales-manager/runtime").json()
+    other = c.get("/api/v1/agents/wordpress-developer/runtime").json()
     assert other["available"] is False and other["kinds"] == []
 
 
 def test_refusals(url, model, db):
     c = client(url, model)
     assert run(c, "question").json()["detail"]["code"] == "question_required"
-    assert c.post("/api/v1/agents/sales-manager/tasks", json={"kind": "daily_brief"}, headers=ORIGIN).json()["detail"]["code"] == "agent_not_available"
+    assert c.post("/api/v1/agents/wordpress-developer/tasks", json={"kind": "daily_brief"}, headers=ORIGIN).json()["detail"]["code"] == "agent_not_available"
     db.execute(update(Agent).where(Agent.key == "executive-assistant").values(status="paused"))
     db.commit()
     r = run(c)
@@ -368,7 +368,7 @@ def test_one_task_at_a_time_and_stale_tasks(url, model, db):
 def test_other_agents_tasks_are_not_visible(url, model, db):
     c = client(url, model)
     t = run(c).json()
-    assert c.get(f"/api/v1/agents/sales-manager/tasks/{t['id']}").status_code == 404
+    assert c.get(f"/api/v1/agents/wordpress-developer/tasks/{t['id']}").status_code == 404
     assert c.get(f"{EA}/tasks/not-a-uuid").status_code == 404
 
 

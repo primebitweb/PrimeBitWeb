@@ -115,6 +115,20 @@ Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_c
 3. A plan is a draft: tick the milestones you want and press **Add … to the project**. Owners that are not people in your team are left unassigned.
 4. Optional: turn on the **Weekly projects review** workflow on http://localhost:3000/workflows (Sunday 10:00).
 
+## 3h. The Sales Manager (from Phase 9.2)
+
+1. Open http://localhost:3000/agents/sales-manager ("ليلى") and set **Status** to **Active**.
+2. **Pipeline review** for all open leads, or choose a lead and press **Lead strategy** for a plan and drafts.
+3. Drafts are never sent: press **Copy**, edit, and send it yourself. Amounts marked ⚠ were not in your data — check them (there is no price list in the system yet).
+4. Optional: turn on the **Weekly sales review** workflow (Sunday 11:00).
+
+## 3i. The Sales Researcher (from Phase 9.3)
+
+1. Open http://localhost:3000/agents/sales-researcher ("عمر") and set **Status** to **Active**.
+2. Make sure the lead has its **website** filled in (on the lead's page). Choose the lead and press **Research this lead**.
+3. Omar reads up to 4 pages of that website (`RESEARCH_MAX_PAGES` in `.env`), respecting the site's robots.txt. Your PC needs internet access. Sites inside your own network are never read.
+4. Laila's next strategy for that lead uses Omar's research automatically.
+
 ## 4. Run
 
 ```powershell

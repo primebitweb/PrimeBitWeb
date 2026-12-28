@@ -80,6 +80,7 @@ The Executive Assistant is unchanged. Unsupported kinds are refused before anyth
 | 8 | Migration 0014 down (Karim tasks removed, Nour's kept) → up again | PASS |
 | 9 | ESLint, `tsc`, `next build` | PASS |
 | 10 | Browser, 20 checks: Karim's own buttons; plan needs a project; review shows health, blockers, owners, invented person ⚠ and the checks; one-project plan reads only 2 tools; untick a milestone → "add 2 milestones and 3 tasks"; added once; the project and the tasks list show them; history shows PRJ code; Nour unchanged; workflow listed; English dialog; 390 px with no sideways scroll; no page errors | PASS 20/20 |
+| 12 | **CEO's PC** (2026-12-28 14:22): tested by the CEO — "شغاله تمام" | **PASS** |
 | 11 | Upgrade from Phase 8 with data (0013 → 0014): Karim's tools set, the new workflow added (off), data kept; `test.ps1` "All checks passed" | PASS |
 
 Found and fixed while testing:
@@ -89,7 +90,6 @@ Found and fixed while testing:
 
 ## Known issues
 
-- **A real run with FreeLLMAPI on the CEO's PC is still to do.** The tests used a local stand-in.
 - Tasks have no link to a milestone in the data model, so a planned task names its milestone in its description.
 - An owner is matched by exact name (case ignored). A nickname from the model leaves the task unassigned, and the report says so.
 - Next: 9.2 Sales Manager.

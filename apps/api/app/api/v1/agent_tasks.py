@@ -22,7 +22,7 @@ from app.core import audit
 from app.core.config import Settings
 from app.core.deps import AuthContext, get_db, require_permission
 from app.api.v1.tasks import notify_assigned, snapshot
-from app.models import AgentMemory, AgentTask, AIRun, ApprovalRequest, Project, ProjectMilestone, Task, User
+from app.models import AgentMemory, AgentTask, AIRun, ApprovalRequest, Lead, Project, ProjectMilestone, Task, User
 
 router = APIRouter(prefix="/agents", tags=["agent tasks"])
 READ = require_permission("agents.read")
@@ -61,15 +61,18 @@ class Runtime(BaseModel):
     kinds: list[str]
     project_kinds: list[str]          # kinds that can be about one project
     needs_project: list[str]          # kinds that must be
+    lead_kinds: list[str]             # kinds that can be about one lead
+    needs_lead: list[str]
     tools: list[ToolState]
     memory_enabled: bool
     metrics: Metrics
 
 
 class TaskBody(BaseModel):
-    kind: Literal["daily_brief", "weekly_report", "question", "project_review", "project_plan"]
+    kind: Literal["daily_brief", "weekly_report", "question", "project_review", "project_plan", "pipeline_review", "lead_strategy", "lead_research"]
     question: str | None = Field(None, max_length=2000)
     project_id: uuid.UUID | None = None
+    lead_id: uuid.UUID | None = None
 
     @field_validator("question", mode="before")
     @classmethod
@@ -95,6 +98,7 @@ class TaskItem(BaseModel):
     approvals: int
     unknown_refs: int
     project: dict[str, str] | None = None     # {id, code, name} of the project a task is about
+    lead: dict[str, str] | None = None        # {id, name} of the lead a task is about
 
 
 class ApplyPlanBody(BaseModel):
@@ -158,9 +162,10 @@ def _users(db: Session, ids: set) -> dict:
     return {u.id: u for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
 
 
-def task_item(t: AgentTask, users: dict, projects: dict | None = None) -> dict[str, Any]:
+def task_item(t: AgentTask, users: dict, projects: dict | None = None, leads: dict | None = None) -> dict[str, Any]:
     checks = t.checks or {}
     p = (projects or {}).get(t.project_id) if t.project_id else None
+    ld = (leads or {}).get(t.lead_id) if t.lead_id else None
     return dict(
         id=str(t.id), code=t.code, kind=t.kind, input_text=t.input_text, status=t.status, error_code=t.error_code,
         error_message=t.error_message, requested_by=user_ref(users.get(t.requested_by_user_id)) if t.requested_by_user_id else None,
@@ -168,7 +173,13 @@ def task_item(t: AgentTask, users: dict, projects: dict | None = None) -> dict[s
         latency_ms=t.latency_ms, summary=(t.report or {}).get("summary"), approvals=len(t.approval_ids or []),
         unknown_refs=len(checks.get("unknown_refs", [])),
         project={"id": str(p.id), "code": p.code, "name": p.name} if p else None,
+        lead={"id": str(ld.id), "name": ld.name} if ld else None,
     )
+
+
+def _leads(db: Session, ids: set) -> dict:
+    ids = {i for i in ids if i}
+    return {x.id: x for x in db.scalars(select(Lead).where(Lead.id.in_(ids)))} if ids else {}
 
 
 def _projects(db: Session, ids: set) -> dict:
@@ -181,7 +192,7 @@ def task_detail(db: Session, t: AgentTask) -> dict[str, Any]:
     ids = [uuid.UUID(x) for x in (t.approval_ids or [])]
     approvals = list(db.scalars(select(ApprovalRequest).where(ApprovalRequest.id.in_(ids)))) if ids else []
     run = db.get(AIRun, t.ai_run_id) if t.ai_run_id else None
-    return {**task_item(t, users, _projects(db, {t.project_id})), "report": t.report, "checks": t.checks or {}, "tools": t.tools or [],
+    return {**task_item(t, users, _projects(db, {t.project_id}), _leads(db, {t.lead_id})), "report": t.report, "checks": t.checks or {}, "tools": t.tools or [],
             "approval_requests": [dict(id=str(a.id), code=a.code, title=a.title, action=a.action, status=a.status) for a in approvals],
             "ai_run_id": str(t.ai_run_id) if t.ai_run_id else None, "attempts": run.attempts if run else None}
 
@@ -225,6 +236,8 @@ def runtime(key: str, _: AuthContext = Depends(READ), db: Session = Depends(get_
         "kinds": PROFILES[a.key].kinds if a.key in RUNTIMES else [],
         "project_kinds": list(PROFILES[a.key].project_kinds) if a.key in RUNTIMES else [],
         "needs_project": list(PROFILES[a.key].needs_project) if a.key in RUNTIMES else [],
+        "lead_kinds": list(PROFILES[a.key].lead_kinds) if a.key in RUNTIMES else [],
+        "needs_lead": list(PROFILES[a.key].needs_lead) if a.key in RUNTIMES else [],
         "tools": [{"key": t["key"], "permission": t["permission"], "assigned": t["key"] in assigned, "permitted": t["permission"] in perms} for t in TOOLS],
         "memory_enabled": bool((a.memory_config or {}).get("enabled")),
         "metrics": {
@@ -243,7 +256,8 @@ def list_tasks(key: str, limit: int = Query(20, ge=1, le=100), offset: int = Que
     rows = list(db.scalars(q.order_by(AgentTask.started_at.desc(), AgentTask.number.desc()).limit(limit).offset(offset)))
     users = _users(db, {t.requested_by_user_id for t in rows})
     projects = _projects(db, {t.project_id for t in rows})
-    return {"items": [task_item(t, users, projects) for t in rows], "total": total, "limit": limit, "offset": offset}
+    leads = _leads(db, {t.lead_id for t in rows})
+    return {"items": [task_item(t, users, projects, leads) for t in rows], "total": total, "limit": limit, "offset": offset}
 
 
 @router.post("/{key}/tasks", response_model=TaskDetail, status_code=201,
@@ -258,9 +272,14 @@ def give_task(key: str, body: TaskBody, request: Request, auth: AuthContext = De
         project = db.get(Project, body.project_id)
         if project is None:
             raise problem(422, "invalid_project", "Project not found", "project_id")
+    lead = None
+    if body.lead_id is not None:
+        lead = db.get(Lead, body.lead_id)
+        if lead is None:
+            raise problem(422, "invalid_lead", "Lead not found", "lead_id")
     try:
         t = run_task(db, a, kind=body.kind, question=body.question if body.kind == "question" else None, user=auth.user, settings=s,
-                     request=request, project=project)
+                     request=request, project=project, lead=lead)
     except AgentRunError as e:
         raise problem(e.status, e.code, e.message) from None
     return task_detail(db, t)

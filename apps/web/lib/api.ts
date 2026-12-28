@@ -798,7 +798,7 @@ export const setAIPause = (active: boolean, reason?: string) => apiPost<AIStatus
 
 // ---------- AI employee tasks and memory (7) ----------
 
-export type AgentTaskKind = "daily_brief" | "weekly_report" | "question" | "project_review" | "project_plan";
+export type AgentTaskKind = "daily_brief" | "weekly_report" | "question" | "project_review" | "project_plan" | "pipeline_review" | "lead_strategy" | "lead_research";
 export type AgentRuntime = {
   available: boolean;
   provider_configured: boolean;
@@ -807,11 +807,31 @@ export type AgentRuntime = {
   kinds: AgentTaskKind[];
   project_kinds: AgentTaskKind[]; // can be about one project
   needs_project: AgentTaskKind[]; // must be
+  lead_kinds: AgentTaskKind[]; // can be about one lead
+  needs_lead: AgentTaskKind[];
   tools: { key: string; permission: string; assigned: boolean; permitted: boolean }[];
   memory_enabled: boolean;
   metrics: { tasks_30d: number; succeeded_30d: number; failed_30d: number; avg_latency_ms: number | null; tokens_30d: number; last_task_at: string | null };
 };
 export type ReportPriority = { title: string; why: string | null; owner: string | null; ref: string | null };
+export const QUAL_CRITERIA = ["fit", "need", "budget", "decision_maker", "timing"] as const;
+export type QualCriterion = (typeof QUAL_CRITERIA)[number];
+/** What website.check returns (Phase 9.3): the pages of a lead's public website that were read. */
+export type WebsiteCheck = {
+  site: string | null;
+  final_url?: string;
+  note?: string;
+  https?: boolean;
+  mobile_viewport?: boolean;
+  platform?: string[];
+  has_whatsapp_link?: boolean;
+  analytics?: string[];
+  social?: string[];
+  pages?: { url: string; status: number | null; ms: number | null; title: string }[];
+  blocked_by_robots?: string[];
+  errors?: { url: string; error: string }[];
+};
+export type LeadStep = { name: string; stage: string | null; next_step: string; when: string | null; risk: "low" | "medium" | "high"; why: string | null };
 export type PlanTask = { title: string; priority: "low" | "normal" | "high" | "urgent"; due: string | null; owner: string | null; acceptance: string | null };
 export type PlanMilestone = { title: string; due: string | null; tasks: PlanTask[] };
 /** One report shape for every employee: each fills the parts that belong to its work (Executive Assistant:
@@ -826,6 +846,15 @@ export type ExecutiveReport = {
   blockers?: { title: string; ref: string | null; owner: string | null; suggestion: string | null }[];
   assignments?: { ref: string | null; title: string; owner: string; why: string | null }[];
   plan?: PlanMilestone[];
+  leads?: LeadStep[];
+  follow_ups?: LeadStep[];
+  insights?: string[];
+  strategy?: string[];
+  drafts?: { type: "follow_up" | "proposal" | "quotation"; title: string; content: string }[];
+  facts?: { fact: string; source: string | null }[];
+  qualification?: Partial<Record<QualCriterion, { level: "strong" | "some" | "none" | "unknown"; evidence: string | null; source: string | null }>>;
+  opportunities?: { service: string; why: string | null; source: string | null }[];
+  questions?: string[];
   risks: string[];
   missing_data: string[];
   proposed_actions: { action: string; title: string; target: string; content: string; reason: string | null }[];
@@ -848,6 +877,7 @@ export type AgentTaskItem = {
   approvals: number;
   unknown_refs: number;
   project: { id: string; code: string; name: string } | null;
+  lead: { id: string; name: string } | null;
 };
 export type AgentToolResult = { key: string; permission: string; ok: boolean; permitted: boolean; error?: string; data?: Record<string, unknown> };
 export type AgentTaskDetail = AgentTaskItem & {
@@ -859,6 +889,12 @@ export type AgentTaskDetail = AgentTaskItem & {
     approvals?: string[];
     dropped_actions?: { action: string; title: string; reason: string }[];
     unknown_people?: string[];
+    unknown_leads?: string[];
+    unverified_amounts?: number[];
+    score?: number;
+    unknown_sources?: string[];
+    unsourced?: number;
+    pages_read?: number;
     applied?: { at: string; by: string; milestones: string[]; tasks: string[] };
   };
   tools: AgentToolResult[];
@@ -874,8 +910,12 @@ export const getAgentRuntime = (key: string) => apiGet<AgentRuntime>(`${agentPat
 export const listAgentTasks = (key: string, offset = 0, limit = 10) => apiGet<AgentTaskPage>(`${agentPath(key)}/tasks?limit=${limit}&offset=${offset}`);
 export const getAgentTask = (key: string, id: string) => apiGet<AgentTaskDetail>(`${agentPath(key)}/tasks/${encodeURIComponent(id)}`);
 // Gathering data and asking the model can take a while (provider timeout + one correction).
-export const runAgentTask = (key: string, kind: AgentTaskKind, question?: string, projectId?: string) =>
-  apiFetch<AgentTaskDetail>(`${agentPath(key)}/tasks`, { method: "POST", body: JSON.stringify({ kind, question: question || null, project_id: projectId || null }) }, 200_000);
+export const runAgentTask = (key: string, kind: AgentTaskKind, question?: string, projectId?: string, leadId?: string) =>
+  apiFetch<AgentTaskDetail>(
+    `${agentPath(key)}/tasks`,
+    { method: "POST", body: JSON.stringify({ kind, question: question || null, project_id: projectId || null, lead_id: leadId || null }) },
+    200_000,
+  );
 /** Add the chosen milestones of a Project Manager's plan (with their tasks) to the project — once. */
 export const applyAgentPlan = (key: string, taskId: string, milestones: number[]) =>
   apiPost<AgentTaskDetail>(`${agentPath(key)}/tasks/${encodeURIComponent(taskId)}/apply-plan`, { milestones });

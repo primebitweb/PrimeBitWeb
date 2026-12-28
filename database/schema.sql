@@ -862,5 +862,33 @@ UPDATE agents SET tools = '["projects.overview", "tasks.overview", "project.deta
 
 UPDATE alembic_version SET version_num='0014' WHERE alembic_version.version_num = '0013';
 
+-- Running upgrade 0014 -> 0015
+
+ALTER TABLE agent_tasks ADD COLUMN lead_id UUID;
+
+CREATE INDEX ix_agent_tasks_lead_id ON agent_tasks (lead_id);
+
+ALTER TABLE agent_tasks ADD CONSTRAINT fk_agent_tasks_lead_id_leads FOREIGN KEY(lead_id) REFERENCES leads (id) ON DELETE SET NULL;
+
+ALTER TABLE agent_tasks DROP CONSTRAINT ck_agent_tasks_kind_valid;
+
+ALTER TABLE agent_tasks ADD CONSTRAINT ck_agent_tasks_kind_valid CHECK (kind IN ('daily_brief', 'weekly_report', 'question', 'project_review', 'project_plan', 'pipeline_review', 'lead_strategy'));
+
+UPDATE agents SET tools = '["leads.overview", "leads.pipeline", "lead.detail"]'::jsonb, permissions = '["company.read", "drafts.create"]'::jsonb, memory_config = '{"enabled": true, "recent_reports": 3}'::jsonb
+            WHERE key = 'sales-manager' AND status = 'draft' AND tools = '[]'::jsonb AND permissions = '[]'::jsonb;
+
+UPDATE alembic_version SET version_num='0015' WHERE alembic_version.version_num = '0014';
+
+-- Running upgrade 0015 -> 0016
+
+ALTER TABLE agent_tasks DROP CONSTRAINT ck_agent_tasks_kind_valid;
+
+ALTER TABLE agent_tasks ADD CONSTRAINT ck_agent_tasks_kind_valid CHECK (kind IN ('daily_brief', 'weekly_report', 'question', 'project_review', 'project_plan', 'pipeline_review', 'lead_strategy', 'lead_research'));
+
+UPDATE agents SET tools = '["leads.pipeline", "lead.detail", "website.check"]'::jsonb, permissions = '["company.read", "drafts.create", "research.public"]'::jsonb, memory_config = '{"enabled": true, "recent_reports": 3}'::jsonb
+            WHERE key = 'sales-researcher' AND status = 'draft' AND tools = '[]'::jsonb AND permissions = '[]'::jsonb;
+
+UPDATE alembic_version SET version_num='0016' WHERE alembic_version.version_num = '0015';
+
 COMMIT;
 

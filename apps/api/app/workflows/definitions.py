@@ -70,7 +70,7 @@ class _Step(BaseModel):
 class AgentTaskStep(_Step):
     type: Literal["agent_task"]
     agent: str
-    kind: Literal["daily_brief", "weekly_report", "question", "project_review"]  # project_plan needs a chosen project
+    kind: Literal["daily_brief", "weekly_report", "question", "project_review", "pipeline_review"]  # plans and lead strategies need a chosen project / lead
     question: str | None = Field(None, max_length=4000)
     retries: int = Field(2, ge=0, le=3)
     # False: work only from the question (which quotes earlier steps); company data is not read or

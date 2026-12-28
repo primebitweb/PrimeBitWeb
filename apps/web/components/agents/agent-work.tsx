@@ -8,6 +8,8 @@ import {
   addAgentNote,
   applyAgentPlan,
   type AgentDetail,
+  QUAL_CRITERIA,
+  type WebsiteCheck,
   type AgentMemoryItem,
   type AgentRuntime,
   type AgentTaskDetail,
@@ -16,6 +18,7 @@ import {
   getAgentMemory,
   getAgentTask,
   listAgentTasks,
+  listLeads,
   listProjects,
   runAgentTask,
   updateAgent,
@@ -173,6 +176,8 @@ export function TaskReport({ task, agentKey, onChanged }: { task: AgentTaskDetai
             </Section>
           )}
           <ProjectSections task={task} unknown={unknown} />
+          <SalesSections task={task} />
+          <ResearchSections task={task} />
           {r.risks.length > 0 && (
             <Section title={t("rpRisks")}>
               <ul className="grid list-disc gap-1 ps-5 text-sm">{r.risks.map((x, i) => <li key={i} dir="auto">{x}</li>)}</ul>
@@ -189,6 +194,255 @@ export function TaskReport({ task, agentKey, onChanged }: { task: AgentTaskDetai
       {agentKey && task.report?.plan && task.report.plan.length > 0 && <PlanCard task={task} agentKey={agentKey} onChanged={onChanged} />}
       <Checks task={task} />
     </div>
+  );
+}
+
+const LEVEL_TONE = { strong: "accent", some: "warn", none: "neutral", unknown: "neutral" } as const;
+
+const normUrl = (u: string) => u.trim().toLowerCase().split("#")[0].replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
+
+/** Sales Researcher parts of a report: score, qualification, sourced facts, opportunities, and the website that was read. */
+function ResearchSections({ task }: { task: AgentTaskDetail }) {
+  const { t, td } = usePrefs();
+  const r = task.report;
+  const web = task.tools.find((x) => x.key === "website.check" && x.ok)?.data as WebsiteCheck | undefined;
+  if (!r || (!r.qualification && !r.facts && !web)) return null;
+  const read = new Map((web?.pages ?? []).map((p) => [normUrl(p.url), p.url]));
+  const bad = new Set(task.checks.unknown_sources ?? []);
+  // A source is a link only when it is a page that was actually read; anything else stays text.
+  const Source = ({ s }: { s: string | null }) => {
+    if (!s) return <span className="text-muted">{t("rsNoSource")}</span>;
+    const page = read.get(normUrl(s));
+    if (page)
+      return (
+        <a href={page} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline" dir="ltr">
+          {page.replace(/^https?:\/\//, "")}
+        </a>
+      );
+    return bad.has(s) ? (
+      <bdi className="text-danger" title={t("rsUnknownSource")}>
+        {s} ⚠
+      </bdi>
+    ) : (
+      <span className="text-muted">{t("rsRecord")}</span>
+    );
+  };
+  const score = task.checks.score;
+  const q = r.qualification ?? {};
+  return (
+    <>
+      {score !== undefined && (
+        <Section title={t("rsScore")} testId="report-score">
+          <p className="flex flex-wrap items-baseline gap-3">
+            <span className={`text-3xl font-bold tabular-nums ${score >= 60 ? "text-accent" : score >= 35 ? "text-warn" : "text-muted"}`} data-testid="score-value">
+              {score}
+            </span>
+            <span className="text-sm text-muted">/ 100 · {t("rsScoreHint")}</span>
+          </p>
+        </Section>
+      )}
+      {Object.keys(q).length > 0 && (
+        <Section title={t("rsQualification")} testId="report-qualification">
+          <ul className="grid gap-2 text-sm">
+            {QUAL_CRITERIA.map((k) => {
+              const c = q[k];
+              return (
+                <li key={k} className="grid gap-0.5 sm:grid-cols-[150px_1fr]">
+                  <span className="flex items-center gap-2 font-semibold">
+                    {t(`qual_${k}`)} <Badge tone={LEVEL_TONE[c?.level ?? "unknown"]}>{td(`level_${c?.level ?? "unknown"}`, c?.level ?? "unknown")}</Badge>
+                  </span>
+                  <span className="text-xs" dir="auto">
+                    {c?.evidence ?? "—"}
+                    {c?.evidence && (
+                      <span className="text-muted">
+                        {" · "}
+                        <Source s={c.source} />
+                      </span>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Section>
+      )}
+      {(r.facts ?? []).length > 0 && (
+        <Section title={t("rsFacts")} testId="report-facts">
+          <ul className="grid gap-1.5 text-sm">
+            {(r.facts ?? []).map((f, i) => (
+              <li key={i} dir="auto">
+                {f.fact}
+                <span className="block text-xs">
+                  <Source s={f.source} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {(r.opportunities ?? []).length > 0 && (
+        <Section title={t("rsOpportunities")} testId="report-opportunities">
+          <ul className="grid gap-1.5 text-sm">
+            {(r.opportunities ?? []).map((o, i) => (
+              <li key={i} dir="auto">
+                <span className="font-semibold">{o.service}</span>
+                {o.why && <span className="block text-xs text-muted">{o.why}</span>}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {(r.questions ?? []).length > 0 && (
+        <Section title={t("rsQuestions")} testId="report-questions">
+          <ul className="grid list-disc gap-1 ps-5 text-sm">{(r.questions ?? []).map((x, i) => <li key={i} dir="auto">{x}</li>)}</ul>
+        </Section>
+      )}
+      {web && (
+        <Section title={t("rsWebsite")} testId="report-website">
+          {!web.site ? (
+            <p className="text-sm text-muted">{t("rsNoWebsite")}</p>
+          ) : (
+            <div className="grid gap-2 text-sm">
+              <p className="flex flex-wrap gap-2">
+                {(web.platform ?? []).map((p) => (
+                  <Badge key={p} tone="primary">{td(`platform_${p}`, p)}</Badge>
+                ))}
+                <Badge tone={web.https ? "accent" : "danger"}>{web.https ? "HTTPS" : t("rsNoHttps")}</Badge>
+                <Badge tone={web.mobile_viewport ? "accent" : "warn"}>{web.mobile_viewport ? t("rsMobileOk") : t("rsNoMobile")}</Badge>
+                {web.has_whatsapp_link && <Badge>{t("rsWhatsapp")}</Badge>}
+                {(web.social ?? []).map((s) => (
+                  <Badge key={s}>{s}</Badge>
+                ))}
+              </p>
+              <ul className="grid gap-1 text-xs" data-testid="website-pages">
+                {(web.pages ?? []).map((p) => (
+                  <li key={p.url} className="flex flex-wrap items-center gap-2">
+                    <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline" dir="ltr">
+                      {p.url.replace(/^https?:\/\//, "")}
+                    </a>
+                    <span className="text-muted tabular-nums" dir="ltr">
+                      {p.status} · {p.ms} ms
+                    </span>
+                    {p.title && <bdi className="text-muted">{p.title}</bdi>}
+                  </li>
+                ))}
+              </ul>
+              {(web.blocked_by_robots ?? []).length > 0 && (
+                <p className="text-xs text-muted" data-testid="website-robots">
+                  {t("rsRobots", { n: (web.blocked_by_robots ?? []).length })}
+                </p>
+              )}
+              {(web.errors ?? []).length > 0 && (web.pages ?? []).length === 0 && <p className="text-xs text-danger">{t("rsUnreadable")}</p>}
+            </div>
+          )}
+        </Section>
+      )}
+    </>
+  );
+}
+
+const RISK_TONE = { low: "neutral", medium: "warn", high: "danger" } as const;
+
+/** Sales Manager parts of a report: next step per lead, follow-ups, performance, strategy and drafts. */
+function SalesSections({ task }: { task: AgentTaskDetail }) {
+  const { t, td, lang } = usePrefs();
+  const r = task.report;
+  const badLeads = new Set((task.checks.unknown_leads ?? []).map((x) => x.trim().toLowerCase()));
+  const amounts = task.checks.unverified_amounts ?? [];
+  if (!r) return null;
+  const LeadName = ({ name }: { name: string }) => {
+    const bad = badLeads.has(name.trim().toLowerCase());
+    return (
+      <bdi className={bad ? "font-semibold text-danger" : "font-semibold"} title={bad ? t("rpUnknownLead") : undefined}>
+        {name}
+        {bad && " ⚠"}
+      </bdi>
+    );
+  };
+  const steps = (list: typeof r.leads, testId: string, title: string) =>
+    (list ?? []).length > 0 && (
+      <Section title={title} testId={testId}>
+        <ul className="grid gap-2 text-sm">
+          {(list ?? []).map((x, i) => (
+            <li key={i} dir="auto">
+              <span className="flex flex-wrap items-center gap-2">
+                <LeadName name={x.name} />
+                {x.stage && <span className="text-xs text-muted">{td(`lstage_${x.stage}`, x.stage)}</span>}
+                {testId === "report-leads" && <Badge tone={RISK_TONE[x.risk] ?? "neutral"}>{td(`risk_${x.risk}`, x.risk)}</Badge>}
+              </span>
+              <span className="block text-xs">
+                {x.next_step}
+                {x.when && (
+                  <>
+                    {" · "}
+                    <bdi className="tabular-nums text-muted">{x.when}</bdi>
+                  </>
+                )}
+              </span>
+              {x.why && <span className="block text-xs text-muted">{x.why}</span>}
+            </li>
+          ))}
+        </ul>
+      </Section>
+    );
+  return (
+    <>
+      {steps(r.follow_ups, "report-follow-ups", t("rpFollowUps"))}
+      {steps(r.leads, "report-leads", t("rpLeads"))}
+      {(r.insights ?? []).length > 0 && (
+        <Section title={t("rpInsights")} testId="report-insights">
+          <ul className="grid list-disc gap-1 ps-5 text-sm">{(r.insights ?? []).map((x, i) => <li key={i} dir="auto">{x}</li>)}</ul>
+        </Section>
+      )}
+      {(r.strategy ?? []).length > 0 && (
+        <Section title={t("rpStrategy")} testId="report-strategy">
+          <ol className="grid list-decimal gap-1 ps-5 text-sm">{(r.strategy ?? []).map((x, i) => <li key={i} dir="auto">{x}</li>)}</ol>
+        </Section>
+      )}
+      {(r.drafts ?? []).length > 0 && (
+        <Section title={t("rpDrafts")} testId="report-drafts">
+          {amounts.length > 0 && (
+            <p className="text-sm text-danger" data-testid="drafts-amounts">
+              ⚠ {t("rpUnverifiedAmounts", { amounts: amounts.map((n) => formatNumber(lang, n)).join("، ") })}
+            </p>
+          )}
+          <ul className="grid gap-3">
+            {(r.drafts ?? []).map((d, i) => (
+              <li key={i} className="border border-border p-3" data-testid="draft">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold" dir="auto">
+                    <Badge>{td(`draft_${d.type}`, d.type)}</Badge>
+                    {d.title}
+                  </p>
+                  <CopyButton text={d.content} />
+                </div>
+                <p className="mt-2 whitespace-pre-line text-sm leading-relaxed" dir="auto">{d.content}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted">{t("rpDraftsNote")}</p>
+        </Section>
+      )}
+    </>
+  );
+}
+
+function CopyButton({ text }: { text: string }) {
+  const { t } = usePrefs();
+  const [done, setDone] = useState(false);
+  return (
+    <Button
+      className="h-7 px-2 text-xs"
+      onClick={() => {
+        void navigator.clipboard?.writeText(text).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+      data-testid="draft-copy"
+    >
+      {done ? t("copied") : t("copy")}
+    </Button>
   );
 }
 
@@ -427,6 +681,21 @@ function Checks({ task }: { task: AgentTaskDetail }) {
           </ul>
         </div>
       )}
+      {(c.unknown_sources ?? []).length > 0 && (
+        <p className="text-danger" data-testid="checks-sources">
+          {t("rsUnknownSources", { n: (c.unknown_sources ?? []).length })}
+        </p>
+      )}
+      {(c.unknown_leads ?? []).length > 0 && (
+        <p className="text-danger" data-testid="checks-leads">
+          {t("rpUnknownLeads", { names: (c.unknown_leads ?? []).join("، ") })}
+        </p>
+      )}
+      {(c.unverified_amounts ?? []).length > 0 && (
+        <p className="text-danger" data-testid="checks-amounts">
+          {t("rpUnverifiedAmounts", { amounts: (c.unverified_amounts ?? []).map((n) => formatNumber(lang, n)).join("، ") })}
+        </p>
+      )}
       {(c.unknown_people ?? []).length > 0 && (
         <p className="text-danger" data-testid="checks-people">
           {t("rpUnknownPeople", { names: (c.unknown_people ?? []).join("، ") })}
@@ -461,6 +730,10 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
   const usesProjects = runtime.project_kinds.length > 0;
   const loadProjects = useCallback(() => (usesProjects ? listProjects({ status: "active", sort: "due", limit: 100 }) : Promise.resolve(null)), [usesProjects]);
   const { state: projects } = useApi(loadProjects);
+  const [leadId, setLeadId] = useState("");
+  const usesLeads = runtime.lead_kinds.length > 0;
+  const loadLeads = useCallback(() => (usesLeads ? listLeads({ stage: "open", sort: "follow_up", limit: 100 }) : Promise.resolve(null)), [usesLeads]);
+  const { state: leads } = useApi(loadLeads);
   const actions: AgentTaskKind[] = runtime.kinds.filter((k) => k !== "question");
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState<AgentTaskDetail | null>(null);
@@ -481,7 +754,8 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
     setError(null);
     try {
       const pid = runtime.project_kinds.includes(kind) ? projectId : "";
-      const task = await runAgentTask(agent.key, kind, kind === "question" ? question.trim() : undefined, pid || undefined);
+      const lid = runtime.lead_kinds.includes(kind) ? leadId : "";
+      const task = await runAgentTask(agent.key, kind, kind === "question" ? question.trim() : undefined, pid || undefined, lid || undefined);
       setCurrent(task);
       if (kind === "question" && task.status === "succeeded") setQuestion("");
     } catch (err) {
@@ -517,17 +791,33 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
                 <span className="text-xs font-normal text-muted">{projectId ? t("awProjectOneHint") : t("awProjectAllHint")}</span>
               </label>
             )}
+            {usesLeads && (
+              <label className="grid gap-1.5 text-sm font-semibold sm:max-w-md">
+                {t("awLead")}
+                <select value={leadId} onChange={(e) => setLeadId(e.target.value)} className={inputClass} data-testid="work-lead">
+                  <option value="">{t("awAllLeads")}</option>
+                  {leads.kind === "ready" &&
+                    leads.data?.items.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name} · {td(`lstage_${x.stage}`, x.stage)}
+                      </option>
+                    ))}
+                </select>
+                <span className="text-xs font-normal text-muted">{leadId ? t("awLeadOneHint") : t("awLeadAllHint")}</span>
+              </label>
+            )}
             <div className="flex flex-wrap items-center gap-2">
               {actions.map((kind, i) => {
-                const needs = runtime.needs_project.includes(kind) && !projectId;
+                const needs = (runtime.needs_project.includes(kind) && !projectId) || (runtime.needs_lead.includes(kind) && !leadId);
                 return (
                   <Button key={kind} variant={i === 0 ? "primary" : "secondary"} disabled={running !== null || needs} onClick={() => void go(kind)}
-                    title={needs ? t("awChooseProject") : undefined} data-testid={KIND_TESTID[kind] ?? `run-${kind}`}>
+                    title={needs ? t(runtime.needs_lead.includes(kind) ? "awChooseLead" : "awChooseProject") : undefined} data-testid={KIND_TESTID[kind] ?? `run-${kind}`}>
                     {td(`kind_${kind}`, kind)}
                   </Button>
                 );
               })}
               {runtime.needs_project.some((k) => actions.includes(k)) && !projectId && <span className="text-xs text-muted">{t("awChooseProject")}</span>}
+              {runtime.needs_lead.some((k) => actions.includes(k)) && !leadId && <span className="text-xs text-muted">{t("awChooseLead")}</span>}
             </div>
             <form
               className="flex flex-col gap-2 sm:flex-row"
@@ -583,6 +873,7 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
                       <span className="block text-sm font-semibold">
                         {td(`kind_${x.kind}`, x.kind)} <bdi className="font-mono text-xs font-normal text-muted">{x.code}</bdi>
                         {x.project && <>{" "}<bdi className="font-mono text-xs font-normal text-primary">{x.project.code}</bdi></>}
+                        {x.lead && <>{" "}<bdi className="text-xs font-normal text-primary">{x.lead.name}</bdi></>}
                       </span>
                       <span className="block truncate text-xs text-muted" dir="auto">
                         {x.status === "failed" ? td(`err_${x.error_code}`, x.error_code ?? "") : x.input_text ?? x.summary}
