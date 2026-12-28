@@ -79,7 +79,7 @@ Fixed on the way: when a provider answers with an error, the connection is now c
 | 10 | ESLint, `tsc`, `next build` | PASS |
 | 11 | Browser, provider not configured: page shows "not configured", key "not set", setup steps, no test button, empty log | PASS |
 | 12 | Browser, connected to the local FreeLLMAPI stand-in: test → real answer in Arabic, model used, time, 52 tokens; badge "tested successfully", usage 1 of 500; models list; "busy" model → Arabic explanation; log rows, filter and details with previews; pause needs a reason, the test while paused is refused ("AI is paused") and logged as blocked; resume; the key appears nowhere in the page or in any of 23 API answers; English + dark; mobile 390 px no overflow; viewer has no AI menu and receives the pause notifications; no page errors | PASS |
-| 13 | **Real request to the real FreeLLMAPI** | **Pending — on the CEO's PC** (steps in the delivery message) |
+| 13 | **Real request to the real FreeLLMAPI** on the CEO's PC (2026-12-28 11:56): desktop app at `http://127.0.0.1:31415/v1`, model `auto` → answered by `openai/gpt-oss-20b`, structured answer "أهلا وسهلا بفريق PrimeBitWeb", 516 ms, 450 tokens; badge "tested successfully"; usage 7 requests / 1,593 tokens today (including the earlier refused-key attempts) | **PASS** |
 | 14 | CEO's path: fresh clone of `main` with data → pull this branch → db-init (→ 0011, data kept) → `test.ps1` | see the delivery message |
 
 ## Fixes after the CEO's first run (2026-12-28)
@@ -101,7 +101,6 @@ Reported: `test_ai.py::test_settings_defaults_and_validation` failed, the run wa
 
 ## Known issues
 
-- **The real provider has not answered yet**: test 13 must pass on the CEO's PC before this phase is approved.
 - Ollama is not verified (see above).
 - No streaming: answers come back whole (enough for agents; can be added when a screen needs it).
 - Limits are per company day for the whole company; there are no per-employee limits yet (they come with the AI employees in Phase 7).
