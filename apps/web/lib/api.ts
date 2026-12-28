@@ -710,6 +710,7 @@ export type AIStatus = {
   base_url: string | null;
   model: string | null;
   key_configured: boolean;
+  key_kind: "none" | "unified" | "licence" | "spaces" | "short" | "other" | "custom";
   timeout_seconds: number;
   max_output_tokens: number;
   paused: { active: boolean; reason: string | null; changed_at: string | null; changed_by: UserRef | null };

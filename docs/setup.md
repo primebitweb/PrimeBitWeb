@@ -83,10 +83,11 @@ The app talks to an AI provider through its backend; the key stays in `.env` and
    AI_MODEL=auto
    ```
    The desktop app listens on `http://127.0.0.1:31415/v1` (the default). If you run FreeLLMAPI from source or Docker instead, add `AI_BASE_URL=http://localhost:3001/v1`.
-5. Check it from PowerShell (sends one real request and prints the answer):
+5. Check it from PowerShell in the project folder (sends one real request and prints the answer):
    ```powershell
-   cd apps\api; .\.venv\Scripts\python -m app.cli ai-test; cd ..\..
+   powershell -ExecutionPolicy Bypass -File .\scripts\ai-test.ps1
    ```
+   Add `-Model <name>` to try one model from FreeLLMAPI's list.
    or restart `dev.ps1` and press **Test connection** on http://localhost:3000/ai.
 
 Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_compatible`, `AI_BASE_URL=...` and `AI_MODEL=...` (a model that server lists). Daily limits: `AI_DAILY_REQUEST_LIMIT`, `AI_DAILY_TOKEN_LIMIT` (0 = no limit).

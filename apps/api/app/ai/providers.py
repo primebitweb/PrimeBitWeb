@@ -26,6 +26,13 @@ from app import __version__
 
 USER_AGENT = f"PrimeBitWeb-AI-Company-OS/{__version__}"
 MAX_RESPONSE_BYTES = 2_000_000
+LOOPBACK = {"localhost", "127.0.0.1", "::1"}
+
+# A provider on this computer (FreeLLMAPI's desktop app) is always reached directly: a proxy set in
+# Windows' Internet settings must not swallow or delay requests to 127.0.0.1. Remote providers still
+# follow the system proxy settings.
+_DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+_SYSTEM = urllib.request.build_opener()
 
 
 class ProviderError(Exception):
@@ -98,7 +105,8 @@ class OpenAICompatibleProvider:
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         started = time.monotonic()
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as res:  # noqa: S310 (configured http/https URL)
+            opener = _DIRECT if (urllib.parse.urlsplit(url).hostname or "").lower() in LOOPBACK else _SYSTEM
+            with opener.open(req, timeout=timeout) as res:
                 raw = res.read(MAX_RESPONSE_BYTES + 1)
                 status = res.status
         except urllib.error.HTTPError as e:
@@ -203,6 +211,28 @@ class OpenAICompatibleProvider:
             if isinstance(m, dict) and isinstance(m.get("id"), str):
                 out.append({"id": m["id"], "owned_by": m.get("owned_by") if isinstance(m.get("owned_by"), str) else None})
         return out
+
+
+UNIFIED_KEY_LENGTH = len("freellmapi-") + 48  # FreeLLMAPI: "freellmapi-" + 24 random bytes in hex
+
+
+def key_kind(provider: str, key: str) -> str:
+    """What kind of key is set, without revealing it: none / unified / licence / spaces / short / other / custom.
+
+    Only the public prefix and the length are looked at (FreeLLMAPI keys: "freellmapi-" + 48 hex
+    characters; "fla_..." is its Premium licence key, which is not an API key).
+    """
+    if not key:
+        return "none"
+    if provider != "freellmapi":
+        return "custom"
+    if key != key.strip() or any(c.isspace() for c in key) or key[:1] in "\"'" or key[-1:] in "\"'":
+        return "spaces"
+    if key.lower().startswith("fla_"):
+        return "licence"
+    if key.startswith("freellmapi-"):
+        return "unified" if len(key) == UNIFIED_KEY_LENGTH else "short"
+    return "other"
 
 
 def build_provider(settings) -> OpenAICompatibleProvider:

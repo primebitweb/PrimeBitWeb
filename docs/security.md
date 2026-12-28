@@ -87,7 +87,7 @@ Every external or irreversible action (the "external" group above) goes through 
 
 ## AI provider (Phase 6)
 
-- **The key stays on the server.** `AI_API_KEY` is read from `.env` into a secret value (`SecretStr`): it is never returned by the API (only "set / not set"), never logged, never stored in the database, the audit log or the execution log. Any provider error text that contains it is redacted before it is kept or shown. The address shown in the app has user/password/query removed.
+- **The key stays on the server.** `AI_API_KEY` is read from `.env` into a secret value (`SecretStr`): it is never returned by the API (only "set / not set" and its kind: FreeLLMAPI unified key, licence key, wrong prefix, wrong length, spaces/quotes — judged from the public prefix and the length only), never logged, never stored in the database, the audit log or the execution log. Any provider error text that contains it is redacted before it is kept or shown. The address shown in the app has user/password/query removed.
 - **One way in.** Every request to the AI goes through `app.ai.client.complete()` (agents from Phase 7 too). Before calling the provider it refuses — and logs as `blocked` — when no provider is set up, the **emergency stop** is on, the **AI is paused**, or today's **request / token limit** is reached (`AI_DAILY_REQUEST_LIMIT`, `AI_DAILY_TOKEN_LIMIT`, company day).
 - **Global AI pause** (`agents.control`): reason required; stops every request for everyone until resumed; audited and notified to everyone else. The emergency stop also stops the AI.
 - **Timeouts** on every request (`AI_TIMEOUT_SECONDS`, 5–300, default 60); answers larger than 2 MB are refused.

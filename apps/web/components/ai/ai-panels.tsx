@@ -118,9 +118,14 @@ export function ConnectionCard({ status, onChanged }: { status: AIStatus; onChan
         <Row label={t("aiAddress")}>{status.base_url ? <bdi dir="ltr" className="font-mono text-xs">{status.base_url}</bdi> : "—"}</Row>
         <Row label={t("aiModel")}>{status.model ? <bdi dir="ltr" className="font-mono text-xs">{status.model}</bdi> : "—"}</Row>
         <Row label={t("aiKey")}>
-          <span data-testid="ai-key" className={status.key_configured ? "text-accent" : "text-muted"}>
-            {status.key_configured ? `✓ ${t("aiKeySet")}` : t("aiKeyMissing")}
+          <span data-testid="ai-key" className={!status.key_configured ? "text-muted" : ["unified", "custom"].includes(status.key_kind) ? "text-accent" : "text-danger"}>
+            {!status.key_configured ? t("aiKeyMissing") : ["unified", "custom"].includes(status.key_kind) ? `✓ ${t("aiKeySet")}` : `⚠ ${t("aiKeySet")}`}
           </span>
+          {["licence", "spaces", "short", "other"].includes(status.key_kind) && (
+            <span role="alert" className="mt-1 block text-xs text-danger" data-testid="ai-key-warning">
+              {td(`aiKeyKind_${status.key_kind}`, "")}
+            </span>
+          )}
         </Row>
         <Row label={t("aiTimeout")}>{t("aiSeconds", { n: n(status.timeout_seconds) })}</Row>
       </dl>

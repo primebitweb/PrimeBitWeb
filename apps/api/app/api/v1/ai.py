@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.ai.client import AIError, complete, set_ai_pause, usage_today
-from app.ai.providers import ProviderError, build_provider
+from app.ai.providers import ProviderError, build_provider, key_kind
 from app.api.v1.clients import UserRef, problem, user_ref
 from app.core import audit
 from app.core.approvals import get_controls
@@ -72,6 +72,7 @@ class AIStatus(BaseModel):
     base_url: str | None
     model: str | None
     key_configured: bool
+    key_kind: str  # none / unified / licence / spaces / short / other / custom — never the key
     timeout_seconds: int
     max_output_tokens: int
     paused: PauseState
@@ -205,6 +206,7 @@ def status_data(db: Session, s: Settings) -> dict[str, Any]:
         "base_url": base_url,
         "model": s.ai_model_effective or None,
         "key_configured": bool(s.ai_api_key.get_secret_value()),
+        "key_kind": key_kind(s.ai_provider, s.ai_api_key.get_secret_value()),
         "timeout_seconds": s.ai_timeout_seconds,
         "max_output_tokens": s.ai_max_output_tokens,
         "paused": {"active": c.ai_paused, "reason": c.ai_pause_reason, "changed_at": c.ai_pause_changed_at, "changed_by": user_ref(by)},
