@@ -7,6 +7,7 @@ import { DueDate, ProgressBar } from "@/components/projects/project-form";
 import { TaskMeta } from "@/components/tasks/task-form";
 import { RiskBadge, TimeLeft } from "@/components/approvals/approval-form";
 import { FollowUpChip } from "@/components/leads/lead-form";
+import { BriefCard } from "@/components/agents/brief-card";
 import { Badge, Card, ErrorBox, PageHeader, Skeleton, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
 import { getDashboard, type DashboardSummary } from "@/lib/api";
@@ -100,6 +101,8 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
           <Kpi testId="kpi-notifications" icon={IconBell} tone="accent" label={t("kpiNotifications")} value={n(d.unread_notifications)} />
         </Link>
       </div>
+
+      {d.brief && <BriefCard brief={d.brief} />}
 
       {d.leads && (d.leads.due.length > 0 || d.leads.open > 0) && (
         <Card

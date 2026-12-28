@@ -22,6 +22,7 @@
     {"key": "audit.read", "description": "View the audit log"},
     {"key": "notifications.read", "description": "View own notifications"},
     {"key": "ai.read", "description": "View the AI provider status, usage and execution log"},
+    {"key": "agents.run", "description": "Give tasks to AI employees and read their results and memory"},
     {"key": "settings.manage", "description": "Change company and system settings"}
   ],
   "roles": [

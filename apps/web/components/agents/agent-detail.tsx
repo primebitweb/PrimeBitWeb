@@ -4,10 +4,23 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AgentForm, InstructionsForm, statusTone } from "@/components/agents/agent-form";
+import { AgentMemoryCard, AgentModel, AgentToolsCard, AgentWork } from "@/components/agents/agent-work";
 import { IconChevron, IconLock } from "@/components/icons";
 import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorBox, PageHeader, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
-import { type AgentCatalog, type AgentDetail as Agent, type AgentStatus, type AuditEntry, deleteAgent, getAgent, getAgentCatalog, getAuditPage, updateAgent } from "@/lib/api";
+import {
+  type AgentCatalog,
+  type AgentDetail as Agent,
+  type AgentRuntime,
+  type AgentStatus,
+  type AuditEntry,
+  deleteAgent,
+  getAgent,
+  getAgentCatalog,
+  getAgentRuntime,
+  getAuditPage,
+  updateAgent,
+} from "@/lib/api";
 import { formatDateTime } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
@@ -183,10 +196,17 @@ export function AgentDetail({ agentKey }: { agentKey: string }) {
   const [version, setVersion] = useState(0);
   const [permNotice, setPermNotice] = useState<Notice>(null);
   const canManage = session.can("agents.manage");
+  const canRun = session.can("agents.run");
+  const [runtime, setRuntime] = useState<AgentRuntime | null>(null);
+  const [runtimeVersion, setRuntimeVersion] = useState(0);
 
   useEffect(() => {
     getAgentCatalog().then(setCatalog).catch(() => setCatalog(null));
   }, []);
+  useEffect(() => {
+    void runtimeVersion;
+    getAgentRuntime(agentKey).then(setRuntime).catch(() => setRuntime(null));
+  }, [agentKey, runtimeVersion]);
 
   const back = (
     <Link href="/agents" className="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-primary hover:underline">
@@ -208,6 +228,7 @@ export function AgentDetail({ agentKey }: { agentKey: string }) {
   const name = lang === "ar" ? a.name_ar ?? a.name : a.name;
   const changed = (next?: Agent) => {
     setVersion((v) => v + 1);
+    setRuntimeVersion((v) => v + 1);
     if (next) setData(next);
     else void reload();
   };
@@ -295,12 +316,14 @@ export function AgentDetail({ agentKey }: { agentKey: string }) {
                   {a.is_department_head && <Badge tone="primary">{t("agHead")}</Badge>}
                 </dd>
               </div>
-              <div>
-                <dt className="label">{t("agModel")}</dt>
-                <dd className="mt-1" data-testid="agent-model">
-                  {a.model_provider && a.model_name ? `${a.model_provider} · ${a.model_name}` : <span className="text-muted">{t("agModelNone")}</span>}
-                </dd>
-              </div>
+              {runtime ? (
+                <AgentModel key={a.model_name ?? ""} agent={a} runtime={runtime} onChanged={(x) => changed(x)} />
+              ) : (
+                <div>
+                  <dt className="label">{t("agModel")}</dt>
+                  <dd className="mt-1 text-muted">…</dd>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <dt className="label">{t("deptKey")}</dt>
@@ -317,7 +340,7 @@ export function AgentDetail({ agentKey }: { agentKey: string }) {
           <Card title={t("agStatus")} id="status-title">
             <div className="grid grid-cols-2 gap-1.5" role="group" aria-labelledby="status-title" data-testid="agent-status-control">
               {STATUSES.map((s) => {
-                const blocked = s === "active" && !a.model_configured;
+                const blocked = s === "active" && a.status !== "active" && runtime !== null && !runtime.provider_configured;
                 const current = a.status === s;
                 return (
                   <button
@@ -340,14 +363,20 @@ export function AgentDetail({ agentKey }: { agentKey: string }) {
             <p className="mt-3 text-xs text-muted">{t("agStatusHint")}</p>
           </Card>
 
-          <Card title={t("agTools")} id="tools-title">
-            <p className="border border-dashed border-border p-3 text-sm text-muted" data-testid="agent-tools-empty">
-              {t("agToolsEmpty")}
-            </p>
-          </Card>
+          {runtime && runtime.available ? (
+            <AgentToolsCard agent={a} runtime={runtime} onChanged={(x) => changed(x)} />
+          ) : (
+            <Card title={t("agTools")} id="tools-title">
+              <p className="border border-dashed border-border p-3 text-sm text-muted" data-testid="agent-tools-empty">
+                {runtime ? t("awNotAvailable") : t("agToolsEmpty")}
+              </p>
+            </Card>
+          )}
         </div>
 
         <div className="grid min-w-0 content-start gap-6 lg:col-span-2">
+          {runtime?.available && canRun && <AgentWork agent={a} runtime={runtime} onRan={() => setRuntimeVersion((v) => v + 1)} />}
+          {runtime?.available && canRun && <AgentMemoryCard agent={a} onChanged={(x) => changed(x)} />}
           <Card title={t("agResponsibilities")} id="resp-title">
             {a.responsibilities.length === 0 ? (
               <p className="text-sm text-muted">{t("agNoResponsibilities")}</p>

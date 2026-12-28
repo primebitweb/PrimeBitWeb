@@ -79,7 +79,7 @@ Fixed on the way: when a provider answers with an error, the connection is now c
 | 10 | ESLint, `tsc`, `next build` | PASS |
 | 11 | Browser, provider not configured: page shows "not configured", key "not set", setup steps, no test button, empty log | PASS |
 | 12 | Browser, connected to the local FreeLLMAPI stand-in: test → real answer in Arabic, model used, time, 52 tokens; badge "tested successfully", usage 1 of 500; models list; "busy" model → Arabic explanation; log rows, filter and details with previews; pause needs a reason, the test while paused is refused ("AI is paused") and logged as blocked; resume; the key appears nowhere in the page or in any of 23 API answers; English + dark; mobile 390 px no overflow; viewer has no AI menu and receives the pause notifications; no page errors | PASS |
-| 13 | **Real request to the real FreeLLMAPI** | **Pending — on the CEO's PC** (steps in the delivery message) |
+| 13 | **Real request to the real FreeLLMAPI** on the CEO's PC (2026-12-28 11:56): desktop app at `http://127.0.0.1:31415/v1`, model `auto` → answered by `openai/gpt-oss-20b`, structured answer "أهلا وسهلا بفريق PrimeBitWeb", 516 ms, 450 tokens; badge "tested successfully"; usage 7 requests / 1,593 tokens today (including the earlier refused-key attempts) | **PASS** |
 | 14 | CEO's path: fresh clone of `main` with data → pull this branch → db-init (→ 0011, data kept) → `test.ps1` | see the delivery message |
 
 ## Fixes after the CEO's first run (2026-12-28)
@@ -89,6 +89,7 @@ Reported: `test_ai.py::test_settings_defaults_and_validation` failed, the run wa
 - **Test read the CEO's own `.env`.** The defaults test built settings without ignoring `.env`, so a real `AI_MODEL=auto` there made it fail. The AI tests now give every AI setting themselves, and the defaults tests ignore `AI_*` from the environment and `.env`.
 - **System proxy.** Python's `urllib` follows the proxy set in Windows' Internet settings. Requests to a provider on this computer (`127.0.0.1` / `localhost`, as FreeLLMAPI's desktop app) now always go direct; remote providers still follow the system proxy. A new test sets a dead proxy for everything: it failed on the old code (the request went to the proxy) and passes now. The AI tests also use a 5-second timeout, so a stuck request fails quickly instead of hanging.
 - **Which key is set.** The CEO's screenshot showed the real FreeLLMAPI answering 401 "Invalid API key": the provider was running and reachable, and only the key was wrong. FreeLLMAPI's source shows its Unified API key is `freellmapi-` + 48 hex characters (59 in total), and `fla_…` is a licence key, not an API key. `/ai/status`, the AI page and `ai-test` now say what kind of key `.env` holds (unified / licence / does not start with `freellmapi-` / wrong length / spaces or quotes) without showing it, and the error text says to restart `dev.ps1` after editing `.env`. `freellmapi-` and other code words now keep their direction inside Arabic sentences (checked by measuring character positions).
+- **Pause in the Activity log.** The CEO paused and resumed the AI and expected the execution log to change. That log lists only requests to the AI (a request refused while paused appears as "blocked"); pausing and resuming are recorded in the Activity log. They were there, but under their technical names. Now `ai.paused`, `ai.resumed` and `ai.test` have Arabic/English labels, the Activity log has an "AI" filter, and the pause card says where pausing is recorded, with a link.
 - **`scripts\ai-test.ps1`.** Runs the check from the project folder (`-Model` optional) and ends with "AI provider: OK" or what to do.
 - Checked:
   - AI tests with CEO-like AI settings in the environment; full backend 299/299 (key kind in status and CLI, never the key).
@@ -100,7 +101,6 @@ Reported: `test_ai.py::test_settings_defaults_and_validation` failed, the run wa
 
 ## Known issues
 
-- **The real provider has not answered yet**: test 13 must pass on the CEO's PC before this phase is approved.
 - Ollama is not verified (see above).
 - No streaming: answers come back whole (enough for agents; can be added when a screen needs it).
 - Limits are per company day for the whole company; there are no per-employee limits yet (they come with the AI employees in Phase 7).

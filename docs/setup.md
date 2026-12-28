@@ -92,6 +92,14 @@ The app talks to an AI provider through its backend; the key stays in `.env` and
 
 Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_compatible`, `AI_BASE_URL=...` and `AI_MODEL=...` (a model that server lists). Daily limits: `AI_DAILY_REQUEST_LIMIT`, `AI_DAILY_TOKEN_LIMIT` (0 = no limit).
 
+## 3e. The Executive Assistant (from Phase 7)
+
+1. The AI provider must work first (section 3d, `scripts\ai-test.ps1` prints "AI provider: OK").
+2. Open http://localhost:3000/agents/executive-assistant ("نور"), and under **Status** choose **Active**.
+3. Press **Today's brief**, **Weekly report**, or write a question. It takes from a few seconds to a minute (the free model's speed).
+4. The report shows what it read and how it was checked. Codes it mentions that are not in the company data are marked ⚠. Nothing is sent outside the system; external suggestions become approval requests only if you gave it that permission.
+5. **Memory**: write notes it should always follow (for example "keep reports short"). The dashboard shows the latest brief.
+
 ## 4. Run
 
 ```powershell

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.notify import run_reminders
 from app.core.deps import AuthContext, get_auth, get_db, utcnow
-from app.models import Agent, AuditLog, Client, Department, Notification, User, UserSession
+from app.models import Agent, AgentTask, AuditLog, Client, Department, Notification, User, UserSession
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -105,6 +105,16 @@ class ActivityItem(BaseModel):
     details: dict[str, Any]
 
 
+class BriefBlock(BaseModel):
+    """The Executive Assistant's latest finished brief or report (Phase 7)."""
+
+    agent_key: str
+    agent_name: str
+    agent_name_ar: str | None
+    status: str
+    latest: dict[str, Any] | None
+
+
 class DashboardSummary(BaseModel):
     generated_at: datetime
     unread_notifications: int
@@ -118,6 +128,7 @@ class DashboardSummary(BaseModel):
     users: UsersBlock | None
     security: SecurityBlock | None
     recent_activity: list[ActivityItem] | None
+    brief: BriefBlock | None = None
 
 
 @router.get("/summary", response_model=DashboardSummary, summary="Dashboard data for the signed-in user")
@@ -225,6 +236,21 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
             for e in db.scalars(select(AuditLog).order_by(AuditLog.occurred_at.desc(), AuditLog.id.desc()).limit(8))
         ]
 
+    brief = None
+    if auth.can("agents.run"):
+        ea = db.scalar(select(Agent).where(Agent.key == "executive-assistant"))
+        if ea is not None:
+            t = db.scalar(select(AgentTask).where(AgentTask.agent_id == ea.id, AgentTask.status == "succeeded",
+                                                  AgentTask.kind.in_(("daily_brief", "weekly_report")))
+                          .order_by(AgentTask.finished_at.desc()).limit(1))
+            latest = None
+            if t is not None:
+                r = t.report or {}
+                latest = {"id": str(t.id), "code": t.code, "kind": t.kind, "finished_at": t.finished_at, "summary": r.get("summary"),
+                          "priorities": (r.get("priorities") or [])[:3], "escalations": len(r.get("escalations") or []),
+                          "unknown_refs": len((t.checks or {}).get("unknown_refs", []))}
+            brief = BriefBlock(agent_key=ea.key, agent_name=ea.name, agent_name_ar=ea.name_ar, status=ea.status, latest=jsonable_encoder(latest))
+
     return DashboardSummary(
         generated_at=now,
         unread_notifications=unread,
@@ -238,4 +264,5 @@ def summary(auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
         users=users,
         security=security,
         recent_activity=activity,
+        brief=brief,
     )

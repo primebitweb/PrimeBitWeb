@@ -659,5 +659,73 @@ ALTER TABLE system_controls ADD CONSTRAINT ck_system_controls_ai_pause_has_reaso
 
 UPDATE alembic_version SET version_num='0011' WHERE alembic_version.version_num = '0010';
 
+-- Running upgrade 0011 -> 0012
+
+CREATE SEQUENCE agent_task_number_seq START 1;
+
+CREATE TABLE agent_tasks (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number INTEGER DEFAULT nextval('agent_task_number_seq') NOT NULL, 
+    agent_id UUID, 
+    kind VARCHAR(20) NOT NULL, 
+    input_text TEXT, 
+    status VARCHAR(10) DEFAULT 'running' NOT NULL, 
+    requested_by_user_id UUID, 
+    started_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    finished_at TIMESTAMP WITH TIME ZONE, 
+    error_code VARCHAR(50), 
+    error_message VARCHAR(500), 
+    tools JSONB DEFAULT '[]'::jsonb NOT NULL, 
+    report JSONB, 
+    checks JSONB DEFAULT '{}'::jsonb NOT NULL, 
+    approval_ids JSONB DEFAULT '[]'::jsonb NOT NULL, 
+    ai_run_id UUID, 
+    model_used VARCHAR(150), 
+    total_tokens INTEGER, 
+    latency_ms INTEGER, 
+    CONSTRAINT pk_agent_tasks PRIMARY KEY (id), 
+    CONSTRAINT ck_agent_tasks_question_has_text CHECK (kind <> 'question' OR length(trim(coalesce(input_text, ''))) > 0), 
+    CONSTRAINT ck_agent_tasks_kind_valid CHECK (kind IN ('daily_brief', 'weekly_report', 'question')), 
+    CONSTRAINT ck_agent_tasks_failure_has_code CHECK (status <> 'failed' OR error_code IS NOT NULL), 
+    CONSTRAINT ck_agent_tasks_success_has_report CHECK (status <> 'succeeded' OR report IS NOT NULL), 
+    CONSTRAINT ck_agent_tasks_finished_has_date CHECK (status = 'running' OR finished_at IS NOT NULL), 
+    CONSTRAINT ck_agent_tasks_status_valid CHECK (status IN ('running', 'succeeded', 'failed')), 
+    CONSTRAINT fk_agent_tasks_agent_id_agents FOREIGN KEY(agent_id) REFERENCES agents (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_agent_tasks_ai_run_id_ai_runs FOREIGN KEY(ai_run_id) REFERENCES ai_runs (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_agent_tasks_requested_by_user_id_users FOREIGN KEY(requested_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_agent_tasks_number UNIQUE (number)
+);
+
+CREATE INDEX ix_agent_tasks_agent_started ON agent_tasks (agent_id, started_at);
+
+CREATE INDEX ix_agent_tasks_requested_by_user_id ON agent_tasks (requested_by_user_id);
+
+CREATE UNIQUE INDEX uq_agent_tasks_one_running ON agent_tasks (agent_id) WHERE status = 'running';
+
+CREATE TABLE agent_memory (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    agent_id UUID NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    content TEXT NOT NULL, 
+    task_id UUID, 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    expires_at TIMESTAMP WITH TIME ZONE, 
+    CONSTRAINT pk_agent_memory PRIMARY KEY (id), 
+    CONSTRAINT ck_agent_memory_report_from_task CHECK (kind <> 'report' OR task_id IS NOT NULL OR expires_at IS NOT NULL), 
+    CONSTRAINT ck_agent_memory_kind_valid CHECK (kind IN ('note', 'report')), 
+    CONSTRAINT ck_agent_memory_content_length CHECK (length(trim(content)) > 0 AND length(content) <= 2000), 
+    CONSTRAINT fk_agent_memory_agent_id_agents FOREIGN KEY(agent_id) REFERENCES agents (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_agent_memory_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_agent_memory_task_id_agent_tasks FOREIGN KEY(task_id) REFERENCES agent_tasks (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_agent_memory_agent_kind_created ON agent_memory (agent_id, kind, created_at);
+
+UPDATE agents SET tools = '["tasks.overview", "projects.overview", "leads.overview", "approvals.overview", "clients.overview", "activity.recent"]'::jsonb, permissions = '["company.read", "audit.read", "drafts.create"]'::jsonb, memory_config = '{"enabled": true, "recent_reports": 3}'::jsonb
+            WHERE key = 'executive-assistant' AND status = 'draft' AND tools = '[]'::jsonb AND permissions = '[]'::jsonb;
+
+UPDATE alembic_version SET version_num='0012' WHERE alembic_version.version_num = '0011';
+
 COMMIT;
 

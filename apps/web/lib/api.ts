@@ -30,6 +30,22 @@ export type Me = {
 export type DashboardSummary = {
   generated_at: string;
   unread_notifications: number;
+  brief?: {
+    agent_key: string;
+    agent_name: string;
+    agent_name_ar: string | null;
+    status: AgentStatus;
+    latest: {
+      id: string;
+      code: string;
+      kind: AgentTaskKind;
+      finished_at: string;
+      summary: string;
+      priorities: ReportPriority[];
+      escalations: number;
+      unknown_refs: number;
+    } | null;
+  } | null;
   departments: { key: string; name_en: string; name_ar: string; is_active: boolean; agent_count: number }[] | null;
   agents: {
     total: number;
@@ -256,11 +272,15 @@ export type AgentInput = {
   role_instructions?: string;
   permissions?: string[];
   status?: AgentStatus;
+  tools?: string[];
+  model_name?: string | null;
+  memory_enabled?: boolean;
+  memory_recent_reports?: number;
 };
 
 export type AgentCatalog = {
   permissions: { key: string; group: "read" | "prepare" | "external"; requires_approval: boolean }[];
-  tools: { key: string }[];
+  tools: { key: string; permission: string; group: "read" }[];
   statuses: AgentStatus[];
   activation_requires_model: boolean;
 };
@@ -769,3 +789,74 @@ export const listAIRuns = (q: { status?: string; limit?: number; offset?: number
 };
 export const getAIRun = (id: string) => apiGet<AIRunDetail>(`/ai/runs/${encodeURIComponent(id)}`);
 export const setAIPause = (active: boolean, reason?: string) => apiPost<AIStatus>("/ai/pause", { active, reason: reason || null });
+
+// ---------- AI employee tasks and memory (7) ----------
+
+export type AgentTaskKind = "daily_brief" | "weekly_report" | "question";
+export type AgentRuntime = {
+  available: boolean;
+  provider_configured: boolean;
+  model: string | null;
+  model_source: "agent" | "company" | "none";
+  kinds: AgentTaskKind[];
+  tools: { key: string; permission: string; assigned: boolean; permitted: boolean }[];
+  memory_enabled: boolean;
+  metrics: { tasks_30d: number; succeeded_30d: number; failed_30d: number; avg_latency_ms: number | null; tokens_30d: number; last_task_at: string | null };
+};
+export type ReportPriority = { title: string; why: string | null; owner: string | null; ref: string | null };
+export type ExecutiveReport = {
+  summary: string;
+  answer: string | null;
+  priorities: ReportPriority[];
+  deadlines: { title: string; ref: string | null; due: string | null; state: "overdue" | "today" | "soon"; owner: string | null }[];
+  escalations: { decision: string; options: string[]; recommendation: string | null; urgency: "low" | "medium" | "high" }[];
+  risks: string[];
+  missing_data: string[];
+  proposed_actions: { action: string; title: string; target: string; content: string; reason: string | null }[];
+};
+export type AgentTaskItem = {
+  id: string;
+  code: string;
+  kind: AgentTaskKind;
+  input_text: string | null;
+  status: "running" | "succeeded" | "failed";
+  error_code: string | null;
+  error_message: string | null;
+  requested_by: UserRef | null;
+  started_at: string;
+  finished_at: string | null;
+  model_used: string | null;
+  total_tokens: number | null;
+  latency_ms: number | null;
+  summary: string | null;
+  approvals: number;
+  unknown_refs: number;
+};
+export type AgentToolResult = { key: string; permission: string; ok: boolean; permitted: boolean; error?: string; data?: Record<string, unknown> };
+export type AgentTaskDetail = AgentTaskItem & {
+  report: ExecutiveReport | null;
+  checks: {
+    refs_checked?: string[];
+    unknown_refs?: string[];
+    tools_unavailable?: { tool: string; reason: string }[];
+    approvals?: string[];
+    dropped_actions?: { action: string; title: string; reason: string }[];
+  };
+  tools: AgentToolResult[];
+  approval_requests: { id: string; code: string; title: string; action: string; status: string }[];
+  ai_run_id: string | null;
+  attempts: number | null;
+};
+export type AgentTaskPage = { items: AgentTaskItem[]; total: number; limit: number; offset: number };
+export type AgentMemoryItem = { id: string; kind: "note" | "report"; content: string; task_id: string | null; created_by: UserRef | null; created_at: string; expires_at: string | null };
+export type AgentMemoryView = { enabled: boolean; recent_reports: number; notes: AgentMemoryItem[]; reports: AgentMemoryItem[] };
+
+export const getAgentRuntime = (key: string) => apiGet<AgentRuntime>(`${agentPath(key)}/runtime`);
+export const listAgentTasks = (key: string, offset = 0, limit = 10) => apiGet<AgentTaskPage>(`${agentPath(key)}/tasks?limit=${limit}&offset=${offset}`);
+export const getAgentTask = (key: string, id: string) => apiGet<AgentTaskDetail>(`${agentPath(key)}/tasks/${encodeURIComponent(id)}`);
+// Gathering data and asking the model can take a while (provider timeout + one correction).
+export const runAgentTask = (key: string, kind: AgentTaskKind, question?: string) =>
+  apiFetch<AgentTaskDetail>(`${agentPath(key)}/tasks`, { method: "POST", body: JSON.stringify({ kind, question: question || null }) }, 200_000);
+export const getAgentMemory = (key: string) => apiGet<AgentMemoryView>(`${agentPath(key)}/memory`);
+export const addAgentNote = (key: string, content: string) => apiPost<AgentMemoryItem>(`${agentPath(key)}/memory`, { content });
+export const deleteAgentMemory = (key: string, id: string) => apiFetch<void>(`${agentPath(key)}/memory/${encodeURIComponent(id)}`, { method: "DELETE" });

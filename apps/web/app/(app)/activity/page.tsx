@@ -13,6 +13,7 @@ const FILTERS = [
   { key: "filterAuth", action: "auth." },
   { key: "filterUser", action: "user." },
   { key: "filterSystem", action: "database." },
+  { key: "filterAI", action: "ai." },
 ] as const;
 
 function ActivityPage() {

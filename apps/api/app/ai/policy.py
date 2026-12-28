@@ -2,8 +2,8 @@
 
 These permissions are stored on each agent now and enforced by the agent runtime from
 Phase 7. Actions in the "external" group ALWAYS need the CEO's approval, whatever is
-granted here (master prompt section 8). No tools exist yet: they are added in Phase 6-7
-together with the code that runs them, so the tool catalog is empty on purpose.
+granted here (master prompt section 8). Tools are listed only once they are implemented
+(app/ai/tools.py); a test keeps the two lists equal.
 """
 
 from pathlib import Path
@@ -41,7 +41,15 @@ ACTION_RISK = {
 }
 assert set(ACTION_RISK) == set(APPROVAL_ACTIONS), "every approval action needs a risk level"
 
-TOOLS: list[dict] = []  # added in Phase 6-7 with their implementation
+# Tools with a real implementation (app/ai/tools.py). All read-only; each needs one agent permission.
+TOOLS: list[dict] = [
+    {"key": "tasks.overview", "permission": "company.read", "group": "read"},
+    {"key": "projects.overview", "permission": "company.read", "group": "read"},
+    {"key": "leads.overview", "permission": "company.read", "group": "read"},
+    {"key": "approvals.overview", "permission": "company.read", "group": "read"},
+    {"key": "clients.overview", "permission": "company.read", "group": "read"},
+    {"key": "activity.recent", "permission": "audit.read", "group": "read"},
+]
 TOOL_KEYS = {t["key"] for t in TOOLS}
 
 STATUSES = ("draft", "active", "paused", "disabled")
