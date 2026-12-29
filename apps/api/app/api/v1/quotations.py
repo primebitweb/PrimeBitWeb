@@ -20,7 +20,7 @@ from sqlalchemy.orm import Session
 from app.core import audit
 from app.core.config import get_settings
 from app.core.deps import AuthContext, get_db, require_permission
-from app.models import Agent, AgentTask, Client, Lead, Quotation, QuotationItem, Service
+from app.models import Agent, AgentTask, Client, Invoice, Lead, Quotation, QuotationItem, Service
 
 router = APIRouter(prefix="/quotations", tags=["quotations"])
 
@@ -188,6 +188,7 @@ class QuotationDetail(QuotationItemOut):
     source_task: dict[str, str] | None
     company: Company
     created_at: datetime
+    invoiced_percent: Decimal = Decimal("0")  # share already invoiced (Phase 10.3)
     warnings: list[str] = []
 
 
@@ -231,6 +232,8 @@ def detail(db: Session, q: Quotation, warnings: list[str] | None = None) -> dict
         "company": {"name": s.company_name, "website": s.company_website or None, "email": s.company_email or None,
                     "phone": s.company_phone or None, "address": s.company_address or None},
         "created_at": q.created_at, "warnings": warnings or [],
+        "invoiced_percent": db.scalar(select(func.coalesce(func.sum(Invoice.quotation_percent), 0)).where(
+            Invoice.quotation_id == q.id, Invoice.status != "cancelled")) or Decimal("0"),
     }
 
 
@@ -250,7 +253,7 @@ def get_or_404(db: Session, quotation_id: str) -> Quotation:
     return q
 
 
-def set_customer(db: Session, q: Quotation, client_id: uuid.UUID | None, lead_id: uuid.UUID | None) -> Client | Lead:
+def set_customer(db: Session, q: Any, client_id: uuid.UUID | None, lead_id: uuid.UUID | None) -> Client | Lead:
     if client_id and lead_id:
         raise problem(422, "customer_conflict", "Choose a client or a lead, not both", "client_id")
     if not client_id and not lead_id:
@@ -263,14 +266,14 @@ def set_customer(db: Session, q: Quotation, client_id: uuid.UUID | None, lead_id
     return who
 
 
-def build_items(db: Session, q: Quotation, items: list[ItemIn]) -> None:
+def build_items(db: Session, q: Any, items: list[ItemIn], item_cls: type = QuotationItem) -> None:
     """Replace the lines. A catalog line takes its name, description, pricing and price (in the quotation's currency)
     from the service unless they are given."""
     q.items.clear()
     db.flush()
     for pos, it in enumerate(items, start=1):
         field = f"items.{pos - 1}"
-        line = QuotationItem(position=pos, quantity=money(it.quantity))
+        line = item_cls(position=pos, quantity=money(it.quantity))
         if it.service_id:
             s = db.get(Service, it.service_id)
             if s is None:
@@ -293,7 +296,7 @@ def build_items(db: Session, q: Quotation, items: list[ItemIn]) -> None:
         q.items.append(line)
 
 
-def compute(q: Quotation) -> None:
+def compute(q: Any, recurring: bool = True) -> None:
     """Totals from the lines: subtotal − discount + tax. Monthly and yearly lines are also summed on their own so the
     print can say "then … per month"."""
     sub = money(sum((i.line_total for i in q.items), Decimal("0")))
@@ -308,6 +311,8 @@ def compute(q: Quotation) -> None:
         disc = Decimal("0")
     tax = money((sub - disc) * q.tax_rate / 100)
     q.subtotal, q.discount_amount, q.tax_amount, q.total = sub, disc, tax, sub - disc + tax
+    if not recurring:
+        return
     q.recurring_monthly = money(sum((i.line_total for i in q.items if i.pricing == "monthly"), Decimal("0")))
     q.recurring_yearly = money(sum((i.line_total for i in q.items if i.pricing == "yearly"), Decimal("0")))
 
