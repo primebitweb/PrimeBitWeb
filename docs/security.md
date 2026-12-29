@@ -25,7 +25,7 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 ## Permissions (RBAC)
 
 - Users have roles; roles have permissions (`database/seeds/roles.json`).
-- `ceo`: all 26 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `workflows.read`, `notifications.read`.
+- `ceo`: all 28 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `workflows.read`, `services.read`, `notifications.read`.
 - New permissions are added to existing databases by `db-init` (the seed inserts what is missing).
 - Every protected endpoint declares what it needs. No session → **401**; missing permission → **403** with the permission name, and the denial is audited.
 
@@ -65,6 +65,8 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `POST /api/v1/system/emergency-stop` | `agents.control` |
 | `POST /api/v1/leads/{id}/convert` | `leads.manage` **and** `clients.manage` |
 | `GET /api/v1/workflows...` (list, detail, runs, engine) | `workflows.read` |
+| `GET /api/v1/services`, `/api/v1/services/{id}` | `services.read` |
+| `POST /api/v1/services`, `PATCH`/`DELETE /api/v1/services/{id}` | `services.manage` |
 | `PATCH /api/v1/workflows/{key}`, `POST .../run`, `POST .../runs/{id}/cancel`, `/retry` | `workflows.manage` (turning on, running or retrying a workflow with AI steps also needs `agents.run`) |
 
 ## AI employee permissions

@@ -51,6 +51,8 @@ All tables use UUID primary keys (`gen_random_uuid()`), and `created_at` / `upda
 | `workflow_runs` | One run of a workflow (0013) | `number` from `workflow_run_number_seq` (WFR-0001); `workflow_id` SET NULL (key and name are kept); a snapshot of the steps; `trigger` manual/schedule with `scheduled_for` (unique per workflow and time slot: one run per slot); `status` queued/running/waiting_approval/waiting_retry/succeeded/failed/rejected/cancelled (finished needs a date, failed/rejected an error code, waiting_retry a `next_attempt_at`); requester → users SET NULL; `current_step`, `claimed_at` |
 | `workflow_run_steps` | What each step did (0013) | unique (run, step key); `status` running/waiting/succeeded/failed/skipped; `attempts`; `output` JSONB; `errors` (one entry per failed attempt); links to the AI employee task and the approval request (SET NULL); cascade with the run |
 | `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` | LangGraph's saved run state (Phase 8) | created and upgraded by LangGraph itself (`PostgresSaver.setup()`, called by `db-init`), not by Alembic; Alembic is told to ignore them |
+| `services` | Services and packages catalog (0018) | `number` from `service_number_seq` (SRV-0001); `name` unique case-insensitive, `name_ar`; `category` website/online_store/landing_page/redesign/maintenance/seo/hosting/custom_development/other; `pricing` fixed/starting_from/hourly/monthly/yearly; descriptions en/ar; `includes` JSONB list; `delivery_days` 1–365; `active` (hidden = false); `sort_order`; creator SET NULL |
+| `service_prices` | One price per currency for a service (0018) | unique (service, currency); currency from the lead currencies; `amount` NUMERIC(14,2) > 0; cascade with the service |
 | `notifications` | Per-user notifications | cascade on user delete; `type` (catalog in `app/core/notify.py`); `severity` info/success/warning/error; English `title`/`body` + `params` (JSONB) the interface turns into the reader's language; `link`; `entity_type`/`entity_id` together (0010); `dedupe_key` unique per user when set (reminders appear once); indexes: unread per user, newest per user; read ones older than 90 days are removed |
 
 Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles`, `Department.agents`, `Agent.department`.
@@ -61,7 +63,7 @@ Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles
 |---|---|
 | `database/seeds/departments.json` | 7 departments (English + Arabic) |
 | `ai/workflows/workflows.json` | 4 built-in workflows (daily brief, weekly review, weekly projects review, weekly sales review), inserted switched off |
-| `database/seeds/roles.json` | 26 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
+| `database/seeds/roles.json` | 28 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
 | `ai/employees/employees.json` | 5 AI employees and their departments |
 | `ai/prompts/*.md` | Role instructions; `_shared-rules.md` (honesty + CEO approval rules) is appended to every employee |
 

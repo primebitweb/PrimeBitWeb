@@ -136,6 +136,11 @@ Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_c
 3. Choose the project and press **Review the website**. For a plan, type the requirement in the text box (e.g. "online booking with WhatsApp confirmation"), choose the project and press **Implementation plan**.
 4. Code is a draft: copy it and try it on a staging copy. Nothing is ever changed on the client's site from here.
 
+## 3k. Services & packages (from Phase 10.1)
+
+1. Open http://localhost:3000/services and press **Add a service** for each package you sell, with its prices (EGP for Egypt, SAR for Saudi Arabia…).
+2. Laila (Sales Manager) quotes only from these prices; if her "Default settings" card shows **Services & prices** missing, press **Restore the defaults**.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.
