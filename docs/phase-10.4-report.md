@@ -54,7 +54,7 @@ One page that tells the CEO where the money stands for a period: what came in, w
 | 2 | Report with real API data. Two currencies. SAR: collected 1,000, invoiced 2,925, owed 1,925, overdue 0. EGP: last month's payment and invoice by month, owed and overdue 2,500. Cancelled and draft invoices excluded. Who owes: the overdue EGP client first. Quotations: 3 written, win rate 50%, accepted 5,850 SAR. Services: Business 5,500 and Care 350. Methods: InstaPay SAR and cash EGP. Period "this month". Invalid period and periods over 3 years refused. Viewer allowed | PASS |
 | 3 | ESLint, `tsc`, `next build` | PASS |
 | 4 | Browser, 18 checks: empty period message; currency switch; EGP tiles; 12 bars, last month = 500; tooltip shows collected and invoiced; SAR tiles; overdue customer first; win rate; services; payment methods; "this month" gives 1 bar; invalid dates explained on the page; dark theme prints white and only the report (PDF); dashboard lists the next phases; mobile 390 px without overflow (after a fix: the chart widened the page); viewer sees the report; no page errors | PASS 18/18 |
-| 5 | Upgrade from `main` (0020) with data: `db-init` adds `finance.reports` (33), `test.ps1` | see below |
+| 5 | Upgrade from `main` (0020) with data: `db-init` adds `finance.reports` (33 permissions), data kept, `test.ps1` "All checks passed" | PASS |
 
 ## Known issues
 
