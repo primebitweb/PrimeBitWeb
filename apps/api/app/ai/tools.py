@@ -20,6 +20,7 @@ from typing import Any
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
+from app.ai.siteaudit import audit_site
 from app.ai.webcheck import check_site
 from app.core.config import Settings
 from app.models import (
@@ -233,7 +234,8 @@ def project_detail(ctx: ToolContext) -> dict[str, Any]:
     out: dict[str, Any] = {
         "code": p.code, "name": p.name, "type": p.type, "status": p.status, "priority": p.priority,
         "description": (p.description or "")[:1500], "start_date": _iso(p.start_date), "due_date": _iso(p.due_date),
-        "client": client.name if client else None, "manager": names.get(p.manager_user_id),
+        "client": client.name if client else None, "client_website": client.website if client else None,
+        "manager": names.get(p.manager_user_id), "latest_site_audit": latest_site_audit(db, p.id),
         "milestones": [{"title": m.title, "due_date": _iso(m.due_date), "done": m.done,
                         **({"days_overdue": (today - m.due_date).days} if not m.done and m.due_date and m.due_date < today else {})}
                        for m in ms],
@@ -314,6 +316,29 @@ def lead_detail(ctx: ToolContext) -> dict[str, Any]:
     }
 
 
+def latest_site_audit(db: Session, project_id: uuid.UUID) -> dict[str, Any] | None:
+    """The newest finished site audit of a project in short (Phase 9.4), so a plan builds on it without re-reading the site."""
+    t = db.scalar(select(AgentTask).where(AgentTask.project_id == project_id, AgentTask.kind == "site_audit",
+                                          AgentTask.status == "succeeded").order_by(AgentTask.started_at.desc()).limit(1))
+    if t is None or not t.report:
+        return None
+    findings = t.report.get("findings") or []
+    return {"task": t.code, "date": _iso(t.finished_at or t.started_at), "summary": t.report.get("summary"),
+            "findings": [{"severity": f.get("severity"), "area": f.get("area"), "title": f.get("title")} for f in findings[:8]],
+            "estimate_hours": (t.checks or {}).get("estimate_hours")}
+
+
+def site_audit(ctx: ToolContext) -> dict[str, Any]:
+    """The project client's public website reviewed like a visitor's browser sees it (see app/ai/siteaudit.py)."""
+    p = ctx.db.get(Project, ctx.project_id)
+    if p is None:
+        raise LookupError("project not found")
+    client = ctx.db.get(Client, p.client_id) if p.client_id else None
+    if client is None or not client.website:
+        return {"site": None, "note": "the project's client has no website saved"}
+    return audit_site(client.website, max_pages=min(3, ctx.settings.research_max_pages), allow_private=ctx.settings.research_allow_private_hosts)
+
+
 def website_check(ctx: ToolContext) -> dict[str, Any]:
     """The public website saved on the lead: a few pages read safely (see app/ai/webcheck.py)."""
     x = ctx.db.get(Lead, ctx.lead_id)
@@ -358,6 +383,8 @@ TOOLS: list[Tool] = [
     Tool("lead.detail", "company.read", "One lead and its history of calls, messages and meetings (only for a task about a lead)", lead_detail, needs_lead=True),
     Tool("website.check", "research.public", "The lead's public website: a few pages read safely, with sources (only for a task about a lead)",
          website_check, needs_lead=True),
+    Tool("site.audit", "research.public", "The project client's public website: WordPress, plugins, security headers, speed, SEO (only for a task about a project)",
+         site_audit, needs_project=True),
     Tool("activity.recent", "audit.read", "What happened in the company in the period (from the activity log, without sign-ins)", activity_recent),
 ]
 BY_KEY = {t.key: t for t in TOOLS}

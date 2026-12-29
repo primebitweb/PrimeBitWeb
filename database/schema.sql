@@ -890,5 +890,16 @@ UPDATE agents SET tools = '["leads.pipeline", "lead.detail", "website.check"]'::
 
 UPDATE alembic_version SET version_num='0016' WHERE alembic_version.version_num = '0015';
 
+-- Running upgrade 0016 -> 0017
+
+ALTER TABLE agent_tasks DROP CONSTRAINT ck_agent_tasks_kind_valid;
+
+ALTER TABLE agent_tasks ADD CONSTRAINT ck_agent_tasks_kind_valid CHECK (kind IN ('daily_brief', 'weekly_report', 'question', 'project_review', 'project_plan', 'pipeline_review', 'lead_strategy', 'lead_research', 'site_audit', 'implementation_plan'));
+
+UPDATE agents SET tools = '["projects.overview", "project.detail", "site.audit"]'::jsonb, permissions = '["company.read", "drafts.create", "research.public"]'::jsonb, memory_config = '{"enabled": true, "recent_reports": 3}'::jsonb
+            WHERE key = 'wordpress-developer' AND status = 'draft' AND tools = '[]'::jsonb AND permissions = '[]'::jsonb;
+
+UPDATE alembic_version SET version_num='0017' WHERE alembic_version.version_num = '0016';
+
 COMMIT;
 

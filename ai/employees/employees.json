@@ -57,6 +57,9 @@
     "responsibilities": ["Analyze WordPress requirements", "Prepare implementation plans", "Write and review WordPress code",
       "Develop WooCommerce solutions", "Debug technical problems", "Review performance and security",
       "Prepare implementation and testing reports"],
-    "instructions": "ai/prompts/wordpress-developer.md"
+    "instructions": "ai/prompts/wordpress-developer.md",
+    "tools": ["projects.overview", "project.detail", "site.audit"],
+    "permissions": ["company.read", "drafts.create", "research.public"],
+    "memory_config": {"enabled": true, "recent_reports": 3}
   }
 ]

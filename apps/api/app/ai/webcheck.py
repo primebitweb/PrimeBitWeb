@@ -57,6 +57,16 @@ class Page:
     viewport: bool = False
     raw_signals: set[str] = field(default_factory=set)
     error: str | None = None
+    # technical details (Phase 9.4: WordPress Developer's site audit)
+    headers: dict[str, str] = field(default_factory=dict)
+    size: int = 0
+    scripts: list[tuple[str, bool, bool]] = field(default_factory=list)  # (src or "inline", in <head>, async/defer)
+    styles: list[str] = field(default_factory=list)
+    images: list[tuple[str, bool, bool]] = field(default_factory=list)   # (src, has alt, lazy)
+    canonical: str = ""
+    robots_meta: str = ""
+    h1_count: int = 0
+    open_graph: bool = False
 
 
 def _public_ip(ip: str, allow_private: bool) -> bool:
@@ -109,8 +119,10 @@ class _PinnedHTTP(http.client.HTTPConnection):
         self.sock = socket.create_connection((self._ip, self.port), self.timeout)
 
 
-def fetch(url: str, allow_private: bool = False, accept_html_only: bool = True) -> tuple[str, int, bytes, str]:
-    """GET one address safely. Returns (final url, status, body, content type)."""
+def fetch(url: str, allow_private: bool = False, accept_html_only: bool = True,
+          headers_out: dict[str, str] | None = None) -> tuple[str, int, bytes, str]:
+    """GET one address safely. Returns (final url, status, body, content type); the final response's
+    headers (lower-case names) are put in headers_out when given."""
     for _ in range(MAX_REDIRECTS + 1):
         u, ip = check_url(url, allow_private)
         port = u.port or (443 if u.scheme == "https" else 80)
@@ -121,6 +133,9 @@ def fetch(url: str, allow_private: bool = False, accept_html_only: bool = True) 
             conn.request("GET", path, headers={"User-Agent": USER_AGENT, "Accept": "text/html,text/plain;q=0.8",
                                                "Accept-Language": "ar,en;q=0.8", "Connection": "close"})
             r = conn.getresponse()
+            if headers_out is not None:
+                headers_out.clear()
+                headers_out.update({k.lower(): v[:300] for k, v in r.getheaders()})
             if r.status in (301, 302, 303, 307, 308) and r.getheader("Location"):
                 url = urllib.parse.urljoin(url, r.getheader("Location"))
                 continue
@@ -145,19 +160,41 @@ class _Extract(HTMLParser):
         self._link: str | None = None
         self._link_text: list[str] = []
         self._text: list[str] = []
+        self._in_head = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k: (v or "") for k, v in attrs}
         if tag in self.SKIP:
             self._skip += 1
+        if tag == "head":
+            self._in_head = True
+        elif tag == "body":
+            self._in_head = False
+        if tag == "script":
+            src = a.get("src", "")
+            self.p.scripts.append((urllib.parse.urljoin(self.base, src) if src else "inline", self._in_head, "async" in a or "defer" in a))
+        elif tag == "link" and "stylesheet" in a.get("rel", "").lower() and a.get("href"):
+            self.p.styles.append(urllib.parse.urljoin(self.base, a["href"]))
+        elif tag == "link" and a.get("rel", "").lower() == "canonical":
+            self.p.canonical = a.get("href", "")[:300]
+        elif tag == "img":
+            self.p.images.append((urllib.parse.urljoin(self.base, a.get("src", "")), bool(a.get("alt", "").strip()), a.get("loading", "").lower() == "lazy"))
+        elif tag == "h1":
+            self.p.h1_count += 1
+        elif tag == "meta":
+            prop = (a.get("property") or a.get("name") or "").lower()
+            if prop.startswith("og:"):
+                self.p.open_graph = True
+            elif prop == "robots":
+                self.p.robots_meta = a.get("content", "")[:80]
         if tag == "html" and a.get("lang"):
             self.p.lang = a["lang"][:10]
         if tag == "meta":
             name = (a.get("name") or a.get("property") or "").lower()
             if name in ("description", "og:description") and not self.p.description:
                 self.p.description = a.get("content", "")[:300]
-            elif name == "generator":
-                self.p.generator = a.get("content", "")[:80]
+            elif name == "generator":  # WordPress and WooCommerce each add one
+                self.p.generator = (self.p.generator + " | " + a.get("content", "")[:80]).strip(" |")[:200]
             elif name == "viewport":
                 self.p.viewport = True
         for attr in ("src", "href"):
@@ -172,6 +209,8 @@ class _Extract(HTMLParser):
             self._link_text = []
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "head":
+            self._in_head = False
         if tag in self.SKIP and self._skip:
             self._skip -= 1
         if tag == self._in:
@@ -220,6 +259,7 @@ def parse(url: str, body: bytes) -> Page:
     except Exception:  # noqa: BLE001 — a broken page still gives what was read so far
         pass
     p = x.p
+    p.size = len(body)
     p.text = " ".join(x._text)[:TEXT_PER_PAGE]
     if p.generator:
         g = p.generator.lower()
@@ -247,8 +287,9 @@ def _robots(root: str, allow_private: bool) -> urllib.robotparser.RobotFileParse
     return rp
 
 
-def check_site(url: str, *, max_pages: int = 4, allow_private: bool = False) -> dict[str, Any]:
-    """Read a business website (home page + a few interesting pages) and describe it with sources."""
+def crawl(url: str, *, max_pages: int, allow_private: bool = False) -> tuple[dict[str, Any], list[Page]]:
+    """The home page and up to max_pages-1 interesting pages of the same site, read safely.
+    Returns ({site, final_url?, blocked_by_robots, errors}, pages)."""
     if not re.match(r"^https?://", url.strip(), re.I):
         url = "https://" + url.strip()
     out: dict[str, Any] = {"site": url, "pages": [], "blocked_by_robots": [], "errors": []}
@@ -256,7 +297,7 @@ def check_site(url: str, *, max_pages: int = 4, allow_private: bool = False) -> 
         check_url(url, allow_private)
     except BlockedAddress as e:
         out["errors"].append({"url": url, "error": str(e)})
-        return out
+        return out, []
     robots = _robots(url, allow_private)
     queue, seen, pages = [url], set(), []
     while queue and len(pages) < max_pages:
@@ -269,15 +310,16 @@ def check_site(url: str, *, max_pages: int = 4, allow_private: bool = False) -> 
             out["blocked_by_robots"].append(target)
             continue
         start = time.monotonic()
+        headers: dict[str, str] = {}
         try:
-            final, status, body, ctype = fetch(target, allow_private)
+            final, status, body, ctype = fetch(target, allow_private, headers_out=headers)
         except (BlockedAddress, OSError, http.client.HTTPException, ssl.SSLError) as e:
             out["errors"].append({"url": target, "error": str(e)[:200]})
             if not pages and target == url and url.startswith("https://"):
                 queue.insert(0, "http://" + url[len("https://"):])  # some small sites still have no HTTPS
             continue
         p = parse(final, body) if body else Page(url=final)
-        p.status, p.ms = status, int((time.monotonic() - start) * 1000)
+        p.status, p.ms, p.headers = status, int((time.monotonic() - start) * 1000), headers
         pages.append(p)
         if len(pages) == 1:
             out["final_url"] = final
@@ -286,6 +328,14 @@ def check_site(url: str, *, max_pages: int = 4, allow_private: bool = False) -> 
                 if _same_site(final, link) and any(w in hay for w in INTERESTING) and link.split("#")[0].rstrip("/") not in seen:
                     queue.append(link.split("#")[0])
             queue = list(dict.fromkeys(queue))[: max_pages + 4]
+    return out, pages
+
+
+def check_site(url: str, *, max_pages: int = 4, allow_private: bool = False) -> dict[str, Any]:
+    """Read a business website (home page + a few interesting pages) and describe it with sources."""
+    out, pages = crawl(url, max_pages=max_pages, allow_private=allow_private)
+    if not pages:
+        return out
     signals = set().union(*(p.raw_signals for p in pages)) if pages else set()
     socials = sorted({d for p in pages for link, _ in p.links for d in SOCIAL if d in (urllib.parse.urlsplit(link).hostname or "")})
     home = pages[0] if pages else None

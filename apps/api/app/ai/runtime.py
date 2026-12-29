@@ -1,4 +1,4 @@
-"""AI employee runtime (Phase 7: Executive Assistant; Phase 9: Project Manager, Sales Manager, Sales Researcher).
+"""AI employee runtime (Phase 7: Executive Assistant; Phase 9: Project Manager, Sales Manager, Sales Researcher, WordPress Developer).
 
 Each employee with a runtime has a profile (PROFILES): the kinds of task it does, which tools each
 kind reads, and the structured report it must return.
@@ -37,7 +37,7 @@ from app.ai.tools import ToolContext, run_tools
 from app.core import audit
 from app.core.approvals import ApprovalError, create_request
 from app.core.config import Settings
-from app.models import Agent, AgentMemory, AgentTask, Lead, Project, User
+from app.models import Agent, AgentMemory, AgentTask, Client, Lead, Project, User
 
 STALE_AFTER = timedelta(minutes=15)
 REPORT_MEMORY_DAYS = 14
@@ -731,6 +731,193 @@ def qualification_score(report: dict[str, Any]) -> int | None:
     return round(sum(QUAL_WEIGHTS[k] * LEVEL_VALUE.get((q.get(k) or {}).get("level", "unknown"), 0) for k in QUAL_CRITERIA))
 
 
+# ---------- WordPress Developer report (Phase 9.4) ----------
+
+class Finding(_Lenient):
+    area: str = "other"
+    severity: str = "medium"
+    title: str
+    evidence: str | None = None
+    source: str | None = None
+    fix: str | None = None
+    hours: float | None = None
+
+    @field_validator("area", mode="before")
+    @classmethod
+    def _ar(cls, v: Any) -> str:
+        return _choice(v, ("security", "performance", "seo", "accessibility", "woocommerce", "updates", "content", "other"), "other")
+
+    @field_validator("severity", mode="before")
+    @classmethod
+    def _sv(cls, v: Any) -> str:
+        v = _text(v, 20).lower()
+        return "high" if v in ("high", "critical", "urgent") else "low" if v in ("low", "info", "minor") else "medium"
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _t(cls, v: Any) -> str:
+        return _text(v, 200)
+
+    @field_validator("evidence", "source", "fix", mode="before")
+    @classmethod
+    def _o(cls, v: Any) -> str | None:
+        return _text(v, 800) or None
+
+    @field_validator("hours", mode="before")
+    @classmethod
+    def _h(cls, v: Any) -> float | None:
+        return _hours(v)
+
+
+def _hours(v: Any) -> float | None:
+    """A number of hours from 0.25 to 80, or nothing (a range "2-4" counts as its upper end)."""
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, (int, float)):
+        n = float(v)
+    else:
+        nums = re.findall(r"\d+(?:\.\d+)?", _text(v, 30).translate(DIGITS))
+        if not nums:
+            return None
+        n = float(nums[-1])
+    return round(n, 2) if 0.25 <= n <= 80 else None
+
+
+class PlanStep(_Lenient):
+    step: str
+    details: str | None = None
+    hours: float | None = None
+
+    @field_validator("step", mode="before")
+    @classmethod
+    def _s(cls, v: Any) -> str:
+        return _text(v, 300)
+
+    @field_validator("details", mode="before")
+    @classmethod
+    def _d(cls, v: Any) -> str | None:
+        return _text(v, 1200) or None
+
+    @field_validator("hours", mode="before")
+    @classmethod
+    def _h(cls, v: Any) -> float | None:
+        return _hours(v)
+
+
+class CodeDraft(_Lenient):
+    title: str = ""
+    language: str = "php"
+    where: str | None = None
+    code: str
+    how_to_test: str | None = None
+
+    @field_validator("title", mode="before")
+    @classmethod
+    def _t(cls, v: Any) -> str:
+        return _text(v, 200)
+
+    @field_validator("language", mode="before")
+    @classmethod
+    def _l(cls, v: Any) -> str:
+        return _choice(v, ("php", "css", "js", "html", "sql", "htaccess", "nginx", "json", "text"), "text")
+
+    @field_validator("where", "how_to_test", mode="before")
+    @classmethod
+    def _w(cls, v: Any) -> str | None:
+        return _text(v, 600) or None
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def _c(cls, v: Any) -> str:
+        # code keeps its line breaks and indentation (only trimmed in length)
+        return (v if isinstance(v, str) else _text(v, 8000))[:8000]
+
+
+class DevReport(_Lenient):
+    summary: str
+    answer: str | None = None
+    findings: list[Finding] = []
+    strengths: list[str] = []
+    plan: list[PlanStep] = []
+    code: list[CodeDraft] = []
+    tests: list[str] = []
+    questions: list[str] = []
+    risks: list[str] = []
+    missing_data: list[str] = []
+    proposed_actions: list[ProposedAction] = []
+
+    @classmethod
+    def prompt_shape(cls) -> str:
+        return (
+            '{"summary":"2-4 sentences","answer":"only for a question, else null",'
+            '"findings":[{"area":"security|performance|seo|accessibility|woocommerce|updates|content|other","severity":"high|medium|low",'
+            '"title":"","evidence":"what in DATA shows it","source":"page URL or \'headers\'","fix":"","hours":1.5}] (site audit),'
+            '"strengths":[""],"plan":[{"step":"","details":"","hours":2}] (ordered; fix plan or implementation plan),'
+            '"code":[{"title":"","language":"php|css|js|html|sql|htaccess|nginx|json|text","where":"e.g. child theme functions.php",'
+            '"code":"","how_to_test":""}] (drafts for review, never run),"tests":["how to test it"],'
+            '"questions":["what to ask the client"],"risks":[""],"missing_data":[""],"proposed_actions":[]}'
+            " Use [] for empty lists."
+        )
+
+    @field_validator("summary", mode="before")
+    @classmethod
+    def _s(cls, v: Any) -> str:
+        v = _text(v, 2000)
+        if not v:
+            raise ValueError("summary is required")
+        return v
+
+    @field_validator("answer", mode="before")
+    @classmethod
+    def _a(cls, v: Any) -> str | None:
+        return _text(v, 4000) or None
+
+    @field_validator("findings", mode="before")
+    @classmethod
+    def _f(cls, v: Any) -> list:
+        return [x for x in _as_objects(v, "title", 25) if _text(x.get("title"), 200)]
+
+    @field_validator("plan", mode="before")
+    @classmethod
+    def _p(cls, v: Any) -> list:
+        if isinstance(v, str):
+            v = _split_numbered(v)
+        return [x for x in _as_objects(v, "step", 20) if _text(x.get("step"), 300)]
+
+    @field_validator("code", mode="before")
+    @classmethod
+    def _c(cls, v: Any) -> list:
+        return [x for x in _as_objects(v, "code", 6) if isinstance(x.get("code"), str) and x["code"].strip()]
+
+    @field_validator("proposed_actions", mode="before")
+    @classmethod
+    def _pa(cls, v: Any) -> list:
+        return [x for x in _items(v, 5) if isinstance(x, dict)]
+
+    @field_validator("strengths", "tests", "questions", "risks", "missing_data", mode="before")
+    @classmethod
+    def _ls(cls, v: Any) -> list[str]:
+        return _lines(v, 12, 500)
+
+
+# code patterns that deserve a careful human look before anything is used (never run by the platform)
+RISKY_CODE = {
+    "eval": r"\beval\s*\(", "base64_decode": r"base64_decode\s*\(", "shell": r"\b(shell_exec|exec|system|passthru|popen|proc_open)\s*\(",
+    "remote_include": r"\b(include|require)(_once)?\s*\(?\s*['\"]https?://", "drop_or_truncate": r"\b(DROP|TRUNCATE)\s+TABLE\b",
+    "delete_without_where": r"\bDELETE\s+FROM\s+\S+\s*;", "file_write": r"\b(file_put_contents|fwrite|unlink|rmdir)\s*\(",
+    "disables_security": r"(DISALLOW_FILE_EDIT['\"]\s*,\s*false|WP_DEBUG_DISPLAY['\"]\s*,\s*true|verify_peer['\"]?\s*=>\s*false)",
+}
+
+
+def risky_code(drafts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for i, d in enumerate(drafts):
+        hits = [name for name, pat in RISKY_CODE.items() if re.search(pat, d.get("code") or "", re.I)]
+        if hits:
+            out.append({"draft": i, "title": d.get("title"), "patterns": hits})
+    return out
+
+
 # ---------- prompt ----------
 
 TASK_TEXT = {
@@ -783,6 +970,28 @@ SR_TASK_TEXT = {
     ),
 }
 
+WD_TASK_TEXT = {
+    "site_audit": (
+        "Review the public website of {scope} as PrimeBitWeb's WordPress / WooCommerce engineer, using only DATA "
+        "(site.audit: what a visitor's browser receives — pages, headers, files; project.detail: the project). Report "
+        "findings by area with severity, the evidence in DATA and its source, a concrete fix and the hours it takes; the "
+        "site's strengths; an ordered fix plan with hours; questions for the client; and code drafts only where they help "
+        "(e.g. a header rule or a child-theme snippet), each saying where it goes and how to test it. Outdated plugin or "
+        "core versions can only be judged if the version is in DATA — never guess a version or a vulnerability."
+    ),
+    "implementation_plan": (
+        "Write an implementation plan for {scope} for the requirement below, as PrimeBitWeb's WordPress / WooCommerce "
+        "engineer, using DATA (the project and its latest site audit if any): ordered steps with details and hours "
+        "(staging first, then release), the hooks, templates or plugins involved, code drafts following WordPress coding "
+        "standards (escape output, sanitise input, nonces and capability checks), a test plan, risks, and questions for "
+        "anything unclear. Nothing is applied: everything is a draft for review."
+    ),
+    "question": (
+        "Answer the CEO's technical question below about {scope} using only DATA and MEMORY. Put the direct answer in "
+        "`answer`, a one or two sentence `summary`, and findings, steps or code drafts only if they help."
+    ),
+}
+
 PM_TASK_TEXT = {
     "project_review": (
         "Review {scope}: for each project its health (on_track / at_risk / off_track) and why, late milestones and tasks, "
@@ -812,6 +1021,7 @@ class Profile:
     needs_project: tuple[str, ...] = ()                  # kinds that must be
     lead_kinds: tuple[str, ...] = ()                     # kinds that may be about one lead (Phase 9.2)
     needs_lead: tuple[str, ...] = ()
+    needs_text: tuple[str, ...] = ()                     # kinds besides "question" that need written input (9.4: the requirement)
 
     @property
     def kinds(self) -> list[str]:
@@ -821,6 +1031,13 @@ class Profile:
 def _pm_tools(kind: str, one_project: bool) -> set[str]:
     # one project: only that project and who can take work — the company-wide lists would only cost tokens
     return {"project.detail", "team.workload"} if one_project else {"projects.overview", "tasks.overview", "team.workload"}
+
+
+def _wd_tools(kind: str, one_project: bool) -> set[str]:
+    if not one_project:
+        return {"projects.overview"}
+    # an implementation plan works from the project (and its latest audit, in project.detail) — no site reading
+    return {"project.detail", "site.audit"} if kind == "site_audit" else {"project.detail"}
 
 
 def _sr_tools(kind: str, one_lead: bool) -> set[str]:
@@ -841,6 +1058,9 @@ PROFILES: dict[str, Profile] = {
                              lead_kinds=("lead_strategy", "question"), needs_lead=("lead_strategy",)),
     "sales-researcher": Profile(ResearchReport, SR_TASK_TEXT, _sr_tools,
                                 lead_kinds=("lead_research", "question"), needs_lead=("lead_research",)),
+    "wordpress-developer": Profile(DevReport, WD_TASK_TEXT, _wd_tools,
+                                   project_kinds=("site_audit", "implementation_plan", "question"),
+                                   needs_project=("site_audit", "implementation_plan"), needs_text=("implementation_plan",)),
 }
 RUNTIMES = set(PROFILES)                     # employees whose runtime is built
 
@@ -907,7 +1127,8 @@ def build_messages(agent: Agent, kind: str, question: str | None, data: dict[str
                                  language="Arabic (clear Egyptian business Arabic)" if language == "ar" else "English")
     parts = [f"TASK: {task_text or TASK_TEXT[kind]}"]
     if question:
-        parts.append(f"QUESTION FROM THE CEO:\n{question}")
+        label = "QUESTION FROM THE CEO" if kind == "question" else "REQUIREMENT FROM THE CEO"
+        parts.append(f"{label}:\n{question}")
     parts.append("MEMORY:\n" + _dumps(_prune(memory or {})))
     parts.append("DATA:\n" + _shrink(data))
     return [{"role": "system", "content": f"{instructions}\n\n{rules}"}, {"role": "user", "content": "\n\n".join(parts)}]
@@ -968,6 +1189,11 @@ def _norm_url(u: str) -> str:
     return u.rstrip("/")
 
 
+def _technical_source(s: str) -> bool:
+    s = s.strip().lower()
+    return any(w in s for w in ("header", "page code", "html", "source code", "site.audit", "project", "هيدر"))
+
+
 def _record_source(s: str) -> bool:
     s = s.strip().lower()
     return any(w in s for w in ("lead record", "record", "history", "سجل", "بيانات العميل", "lead.detail"))
@@ -1010,6 +1236,17 @@ def verify(report: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
         out["unknown_sources"] = sorted({s for s in cited if s and not _record_source(s) and _norm_url(s) not in read})
         out["unsourced"] = sum(1 for s in cited if not s)
         out["pages_read"] = len(read)
+    if report.get("findings") or report.get("plan") or report.get("code"):
+        hours = [x.get("hours") for x in (report.get("findings") or []) + (report.get("plan") or []) if x.get("hours")]
+        if hours:
+            out["estimate_hours"] = round(sum(hours), 2)  # added up by the platform, not by the model
+        out["risky_code"] = risky_code(report.get("code") or [])
+        audit_data = (data.get("tools") or {}).get("site.audit")
+        if audit_data is not None:
+            read = {_norm_url(p["url"]) for p in audit_data.get("pages", [])}
+            srcs = [f.get("source") for f in report.get("findings") or [] if f.get("source")]
+            out["unknown_sources"] = sorted({s for s in srcs if _norm_url(s) not in read and not _technical_source(s)})
+            out["pages_read"] = len(read)
     score = qualification_score(report)
     if score is not None:
         out["score"] = score
@@ -1068,7 +1305,10 @@ def run_task(db: Session, agent: Agent, *, kind: str, question: str | None, user
     profile = check_kind(agent, kind, project, lead)
     mark_stale(db, agent)
     db.commit()
-    task = AgentTask(agent_id=agent.id, kind=kind, input_text=question if kind == "question" else None, status="running",
+    if kind in profile.needs_text and not (question or "").strip():
+        raise AgentRunError(422, "question_required", "Write what is needed")
+    task = AgentTask(agent_id=agent.id, kind=kind, input_text=question if kind == "question" or kind in profile.needs_text else None,
+                     status="running",
                      requested_by_user_id=user.id, project_id=project.id if project else None, lead_id=lead.id if lead else None)
     db.add(task)
     try:
@@ -1128,6 +1368,10 @@ def run_task(db: Session, agent: Agent, *, kind: str, question: str | None, user
             pa.target = (lead.email or lead.phone or "") if pa.action in ("email.send", "proposal.send", "client.contact") else ""
         elif agent.key in ("sales-manager", "sales-researcher"):
             pa.target = ""  # without one chosen lead there is no trusted address: the suggestion stays a draft
+        elif agent.key == "wordpress-developer":
+            # a website change can only be about the project's client site, taken from the client's record
+            client = db.get(Client, project.client_id) if project is not None and project.client_id else None
+            pa.target = (client.website or "") if client is not None and pa.action == "website.modify" else ""
         reason = None
         if pa.action not in APPROVAL_ACTIONS:
             reason = "unknown_action"

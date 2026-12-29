@@ -176,14 +176,19 @@ def test_runtime_info(url, model):
     assert assigned == {"tasks.overview", "projects.overview", "leads.overview", "approvals.overview", "clients.overview", "activity.recent"}
     assert all(t["permitted"] for t in r["tools"] if t["assigned"]) and r["metrics"]["tasks_30d"] == 0
     assert r["project_kinds"] == [] and r["needs_project"] == []
-    other = c.get("/api/v1/agents/wordpress-developer/runtime").json()
+    # an employee created in the app has no runtime (all five built-in employees have one since 9.4)
+    made = c.post("/api/v1/agents", json={"name": "Helper", "job_title": "Helper", "department_key": "operations"}, headers=ORIGIN).json()
+    other = c.get(f"/api/v1/agents/{made['key']}/runtime").json()
     assert other["available"] is False and other["kinds"] == []
+    assert c.post(f"/api/v1/agents/{made['key']}/tasks", json={"kind": "daily_brief"}, headers=ORIGIN).json()["detail"]["code"] == "agent_not_available"
+    assert c.delete(f"/api/v1/agents/{made['key']}", headers=ORIGIN).status_code == 204
 
 
 def test_refusals(url, model, db):
     c = client(url, model)
     assert run(c, "question").json()["detail"]["code"] == "question_required"
-    assert c.post("/api/v1/agents/wordpress-developer/tasks", json={"kind": "daily_brief"}, headers=ORIGIN).json()["detail"]["code"] == "agent_not_available"
+    # Youssef is still a draft here: an inactive employee is refused before its kinds are even checked
+    assert c.post("/api/v1/agents/wordpress-developer/tasks", json={"kind": "daily_brief"}, headers=ORIGIN).json()["detail"]["code"] == "agent_not_active"
     db.execute(update(Agent).where(Agent.key == "executive-assistant").values(status="paused"))
     db.commit()
     r = run(c)
