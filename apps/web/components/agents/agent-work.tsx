@@ -9,6 +9,8 @@ import {
   applyAgentPlan,
   type AgentDetail,
   QUAL_CRITERIA,
+  type DevStep,
+  type SiteAudit,
   type WebsiteCheck,
   type AgentMemoryItem,
   type AgentRuntime,
@@ -33,7 +35,7 @@ const KIND_TESTID: Partial<Record<AgentTaskKind, string>> = { daily_brief: "run-
 
 function Section({ title, children, testId }: { title: string; children: ReactNode; testId?: string }) {
   return (
-    <section className="grid gap-2" data-testid={testId}>
+    <section className="grid min-w-0 gap-2" data-testid={testId}>
       <h3 className="label">{title}</h3>
       {children}
     </section>
@@ -74,7 +76,7 @@ export function TaskReport({ task, agentKey, onChanged }: { task: AgentTaskDetai
   ].filter(Boolean);
 
   return (
-    <div className="grid gap-5" data-testid="task-report">
+    <div className="grid min-w-0 gap-5" data-testid="task-report">
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
         <bdi className="font-mono">{task.code}</bdi>
         <span>·</span>
@@ -178,6 +180,7 @@ export function TaskReport({ task, agentKey, onChanged }: { task: AgentTaskDetai
           <ProjectSections task={task} unknown={unknown} />
           <SalesSections task={task} />
           <ResearchSections task={task} />
+          <DevSections task={task} />
           {r.risks.length > 0 && (
             <Section title={t("rpRisks")}>
               <ul className="grid list-disc gap-1 ps-5 text-sm">{r.risks.map((x, i) => <li key={i} dir="auto">{x}</li>)}</ul>
@@ -191,13 +194,167 @@ export function TaskReport({ task, agentKey, onChanged }: { task: AgentTaskDetai
         </>
       )}
 
-      {agentKey && task.report?.plan && task.report.plan.length > 0 && <PlanCard task={task} agentKey={agentKey} onChanged={onChanged} />}
+      {agentKey && task.kind === "project_plan" && task.report?.plan && task.report.plan.length > 0 && <PlanCard task={task} agentKey={agentKey} onChanged={onChanged} />}
       <Checks task={task} />
     </div>
   );
 }
 
+const SEVERITY_TONE = { high: "danger", medium: "warn", low: "neutral" } as const;
+
+/** WordPress Developer parts of a report: the site's technical picture, findings, plan with hours, code drafts, tests. */
+function DevSections({ task }: { task: AgentTaskDetail }) {
+  const { t, td } = usePrefs();
+  const r = task.report;
+  const audit = task.tools.find((x) => x.key === "site.audit" && x.ok)?.data as SiteAudit | undefined;
+  if (!r || (!r.findings && !r.code && !audit && task.kind !== "implementation_plan")) return null;
+  const steps = task.kind === "site_audit" || task.kind === "implementation_plan" || (task.kind === "question" && !!r.findings) ? ((r.plan ?? []) as unknown as DevStep[]) : [];
+  const read = new Map((audit?.pages ?? []).map((p) => [normUrl(p.url), p.url]));
+  const risky = new Map((task.checks.risky_code ?? []).map((x) => [x.draft, x.patterns]));
+  const order = { high: 0, medium: 1, low: 2 } as const;
+  const findings = [...(r.findings ?? [])].sort((a, b) => order[a.severity] - order[b.severity]);
+  const wp = audit?.wordpress;
+  const sec = audit?.security;
+  const home = audit?.pages?.[0];
+  return (
+    <>
+      {audit && (
+        <Section title={t("wdSite")} testId="report-site">
+          {!audit.site ? (
+            <p className="text-sm text-muted">{t("wdNoSite")}</p>
+          ) : !home ? (
+            <p className="text-sm text-danger">{t("rsUnreadable")}</p>
+          ) : (
+            <div className="grid gap-2 text-sm">
+              <p className="flex flex-wrap gap-1.5" data-testid="site-wordpress">
+                {wp?.detected ? <Badge tone="primary">WordPress {wp.version ?? ""}</Badge> : <Badge>{t("wdNotWordpress")}</Badge>}
+                {wp?.woocommerce && <Badge tone="primary">WooCommerce {wp.woocommerce_version ?? ""}</Badge>}
+                {(wp?.themes ?? []).map((x) => (
+                  <Badge key={x}>{t("wdTheme")}: {x}</Badge>
+                ))}
+                <Badge tone={sec?.https ? "accent" : "danger"}>{sec?.https ? "HTTPS" : t("rsNoHttps")}</Badge>
+                {sec?.x_powered_by && <Badge tone="warn">{sec.x_powered_by}</Badge>}
+              </p>
+              {(wp?.plugins ?? []).length > 0 && (
+                <p className="text-xs" data-testid="site-plugins">
+                  <span className="text-muted">{t("wdPlugins", { n: wp?.plugins.length ?? 0 })}: </span>
+                  <bdi dir="ltr" className="font-mono">{wp?.plugins.map((p) => (p.version ? `${p.name} ${p.version}` : p.name)).join(" · ")}</bdi>
+                </p>
+              )}
+              <p className="flex flex-wrap gap-1.5 text-xs" data-testid="site-headers">
+                {Object.entries(sec?.headers ?? {}).map(([k, on]) => (
+                  <Badge key={k} tone={on ? "accent" : "neutral"}>
+                    {on ? "✓" : "✗"} {td(`hdr_${k}`, k)}
+                  </Badge>
+                ))}
+              </p>
+              <p className="text-xs text-muted" data-testid="site-speed">
+                {t("wdSpeed", { ms: home.ms ?? 0, kb: home.size_kb, scripts: home.scripts, blocking: home.render_blocking_scripts, styles: home.styles, images: home.images, noalt: home.images_without_alt })}
+                {home.mixed_content > 0 && ` · ${t("wdMixed", { n: home.mixed_content })}`}
+              </p>
+            </div>
+          )}
+        </Section>
+      )}
+      {findings.length > 0 && (
+        <Section title={t("wdFindings")} testId="report-findings">
+          <ul className="grid gap-2.5">
+            {findings.map((f, i) => (
+              <li key={i} className={`border-s-2 ps-3 text-sm ${f.severity === "high" ? "border-danger" : f.severity === "medium" ? "border-warn" : "border-border"}`} dir="auto">
+                <p className="flex flex-wrap items-center gap-2 font-semibold">
+                  {f.title}
+                  <Badge tone={SEVERITY_TONE[f.severity]}>{td(`sev_${f.severity}`, f.severity)}</Badge>
+                  <Badge>{td(`area_${f.area}`, f.area)}</Badge>
+                  {f.hours !== null && <span className="text-xs font-normal text-muted tabular-nums">{t("wdHours", { n: f.hours })}</span>}
+                </p>
+                {f.evidence && <p className="mt-0.5 text-xs text-muted">{f.evidence}</p>}
+                {f.fix && (
+                  <p className="mt-0.5 text-xs">
+                    <span className="font-semibold">{t("wdFix")}: </span>
+                    {f.fix}
+                  </p>
+                )}
+                {f.source && !read.has(normUrl(f.source)) && (task.checks.unknown_sources ?? []).includes(f.source) && (
+                  <p className="text-xs text-danger">⚠ {t("rsUnknownSource")}: {f.source}</p>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+      {(r.strengths ?? []).length > 0 && (
+        <Section title={t("wdStrengths")} testId="report-strengths">
+          <ul className="grid list-disc gap-1 ps-5 text-sm">{(r.strengths ?? []).map((x, i) => <li key={i} dir="auto">{x}</li>)}</ul>
+        </Section>
+      )}
+      {steps.length > 0 && (
+        <Section title={t("wdPlan")} testId="report-dev-plan">
+          <ol className="grid gap-1.5 text-sm">
+            {steps.map((s, i) => (
+              <li key={i} dir="auto">
+                <span className="font-semibold">
+                  {i + 1}. {s.step}
+                </span>
+                {s.hours !== null && <span className="ms-2 text-xs text-muted tabular-nums">{t("wdHours", { n: s.hours })}</span>}
+                {s.details && <span className="block text-xs text-muted">{s.details}</span>}
+              </li>
+            ))}
+          </ol>
+        </Section>
+      )}
+      {task.checks.estimate_hours !== undefined && (
+        <p className="text-sm" data-testid="report-hours">
+          <span className="font-semibold">{t("wdTotalHours", { n: task.checks.estimate_hours })}</span>{" "}
+          <span className="text-xs text-muted">{t("wdTotalHint")}</span>
+        </p>
+      )}
+      {(r.code ?? []).length > 0 && (
+        <Section title={t("wdCode")} testId="report-code">
+          <ul className="grid min-w-0 gap-3">
+            {(r.code ?? []).map((c, i) => (
+              <li key={i} className="min-w-0 border border-border" data-testid="code-draft">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border p-2">
+                  <p className="flex flex-wrap items-center gap-2 text-sm font-semibold" dir="auto">
+                    <Badge>{c.language}</Badge>
+                    {c.title}
+                    {c.where && <span className="text-xs font-normal text-muted">→ <bdi dir="ltr" className="font-mono">{c.where}</bdi></span>}
+                  </p>
+                  <CopyButton text={c.code} />
+                </div>
+                {risky.has(i) && (
+                  <p className="bg-danger-soft px-3 py-1.5 text-xs text-danger" data-testid="code-risky">
+                    ⚠ {t("wdRisky", { patterns: (risky.get(i) ?? []).join(", ") })}
+                  </p>
+                )}
+                <pre dir="ltr" className="max-h-80 max-w-full overflow-auto p-3 text-start font-mono text-xs leading-relaxed whitespace-pre"><code>{c.code}</code></pre>
+                {c.how_to_test && <p className="border-t border-border p-2 text-xs text-muted" dir="auto">{t("wdHowToTest")}: {c.how_to_test}</p>}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted">{t("wdCodeNote")}</p>
+        </Section>
+      )}
+      {(r.tests ?? []).length > 0 && (
+        <Section title={t("wdTests")} testId="report-tests">
+          <ul className="grid list-disc gap-1 ps-5 text-sm">{(r.tests ?? []).map((x, i) => <li key={i} dir="auto">{x}</li>)}</ul>
+        </Section>
+      )}
+    </>
+  );
+}
+
 const LEVEL_TONE = { strong: "accent", some: "warn", none: "neutral", unknown: "neutral" } as const;
+
+/** A page address as people read it: no "https://", Arabic letters instead of %d8%a7… (the link itself is unchanged). */
+const readableUrl = (u: string) => {
+  let out = u.replace(/^https?:\/\//, "");
+  try {
+    out = decodeURI(out);
+  } catch {
+    /* a malformed address is shown as it is */
+  }
+  return out;
+};
 
 const normUrl = (u: string) => u.trim().toLowerCase().split("#")[0].replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
 
@@ -215,8 +372,8 @@ function ResearchSections({ task }: { task: AgentTaskDetail }) {
     const page = read.get(normUrl(s));
     if (page)
       return (
-        <a href={page} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline" dir="ltr">
-          {page.replace(/^https?:\/\//, "")}
+        <a href={page} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-primary hover:underline" dir="ltr">
+          {readableUrl(page)}
         </a>
       );
     return bad.has(s) ? (
@@ -317,8 +474,8 @@ function ResearchSections({ task }: { task: AgentTaskDetail }) {
               <ul className="grid gap-1 text-xs" data-testid="website-pages">
                 {(web.pages ?? []).map((p) => (
                   <li key={p.url} className="flex flex-wrap items-center gap-2">
-                    <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline" dir="ltr">
-                      {p.url.replace(/^https?:\/\//, "")}
+                    <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-primary hover:underline" dir="ltr">
+                      {readableUrl(p.url)}
                     </a>
                     <span className="text-muted tabular-nums" dir="ltr">
                       {p.status} · {p.ms} ms
@@ -661,6 +818,8 @@ function Checks({ task }: { task: AgentTaskDetail }) {
               <Badge tone={x.ok ? "accent" : x.permitted ? "danger" : "warn"}>
                 {td(`tool_${x.key}`, x.key)}
                 {!x.ok && ` — ${x.permitted ? t("rpToolFailed") : t("rpToolNotPermitted")}`}
+                {/* the error's type helps find the cause quickly (it never holds data or secrets) */}
+                {!x.ok && x.permitted && x.error && <bdi className="font-mono"> ({x.error})</bdi>}
               </Badge>
             </li>
           ))}
@@ -734,7 +893,9 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
   const usesLeads = runtime.lead_kinds.length > 0;
   const loadLeads = useCallback(() => (usesLeads ? listLeads({ stage: "open", sort: "follow_up", limit: 100 }) : Promise.resolve(null)), [usesLeads]);
   const { state: leads } = useApi(loadLeads);
-  const actions: AgentTaskKind[] = runtime.kinds.filter((k) => k !== "question");
+  // kinds that need written input (e.g. an implementation plan's requirement) sit next to the text box
+  const textKinds: AgentTaskKind[] = runtime.kinds.filter((k) => runtime.needs_text.includes(k));
+  const actions: AgentTaskKind[] = runtime.kinds.filter((k) => k !== "question" && !runtime.needs_text.includes(k));
   const [error, setError] = useState<string | null>(null);
   const [current, setCurrent] = useState<AgentTaskDetail | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -755,7 +916,8 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
     try {
       const pid = runtime.project_kinds.includes(kind) ? projectId : "";
       const lid = runtime.lead_kinds.includes(kind) ? leadId : "";
-      const task = await runAgentTask(agent.key, kind, kind === "question" ? question.trim() : undefined, pid || undefined, lid || undefined);
+      const text = kind === "question" || runtime.needs_text.includes(kind) ? question.trim() : undefined;
+      const task = await runAgentTask(agent.key, kind, text, pid || undefined, lid || undefined);
       setCurrent(task);
       if (kind === "question" && task.status === "succeeded") setQuestion("");
     } catch (err) {
@@ -828,10 +990,20 @@ export function AgentWork({ agent, runtime, onRan }: { agent: AgentDetail; runti
             >
               <label className="sr-only" htmlFor="agent-question">{t("awQuestion")}</label>
               <textarea id="agent-question" name="question" dir="auto" rows={2} maxLength={2000} value={question} onChange={(e) => setQuestion(e.target.value)}
-                placeholder={t("awQuestionPh")} className={`${inputClass} h-auto min-w-0 flex-1 py-2`} data-testid="question-input" />
+                placeholder={textKinds.length ? t("awQuestionOrNeedPh") : t("awQuestionPh")} className={`${inputClass} h-auto min-w-0 flex-1 py-2`} data-testid="question-input" />
               <Button type="submit" disabled={running !== null || !question.trim()} data-testid="run-question">
                 {t("awAsk")}
               </Button>
+              {textKinds.map((kind) => {
+                const needs = runtime.needs_project.includes(kind) && !projectId;
+                return (
+                  <Button key={kind} type="button" variant="primary" disabled={running !== null || !question.trim() || needs}
+                    title={needs ? t("awChooseProject") : !question.trim() ? t("awWriteNeed") : undefined}
+                    onClick={() => void go(kind)} data-testid={`run-${kind}`}>
+                    {td(`kind_${kind}`, kind)}
+                  </Button>
+                );
+              })}
             </form>
             {running && (
               <p role="status" className="flex items-center gap-2 text-sm text-muted" data-testid="work-running">

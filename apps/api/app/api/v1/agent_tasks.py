@@ -63,13 +63,14 @@ class Runtime(BaseModel):
     needs_project: list[str]          # kinds that must be
     lead_kinds: list[str]             # kinds that can be about one lead
     needs_lead: list[str]
+    needs_text: list[str]             # kinds (besides question) that need written input, e.g. the requirement of a plan
     tools: list[ToolState]
     memory_enabled: bool
     metrics: Metrics
 
 
 class TaskBody(BaseModel):
-    kind: Literal["daily_brief", "weekly_report", "question", "project_review", "project_plan", "pipeline_review", "lead_strategy", "lead_research"]
+    kind: Literal["daily_brief", "weekly_report", "question", "project_review", "project_plan", "pipeline_review", "lead_strategy", "lead_research", "site_audit", "implementation_plan"]
     question: str | None = Field(None, max_length=2000)
     project_id: uuid.UUID | None = None
     lead_id: uuid.UUID | None = None
@@ -238,6 +239,7 @@ def runtime(key: str, _: AuthContext = Depends(READ), db: Session = Depends(get_
         "needs_project": list(PROFILES[a.key].needs_project) if a.key in RUNTIMES else [],
         "lead_kinds": list(PROFILES[a.key].lead_kinds) if a.key in RUNTIMES else [],
         "needs_lead": list(PROFILES[a.key].needs_lead) if a.key in RUNTIMES else [],
+        "needs_text": list(PROFILES[a.key].needs_text) if a.key in RUNTIMES else [],
         "tools": [{"key": t["key"], "permission": t["permission"], "assigned": t["key"] in assigned, "permitted": t["permission"] in perms} for t in TOOLS],
         "memory_enabled": bool((a.memory_config or {}).get("enabled")),
         "metrics": {
@@ -265,8 +267,9 @@ def list_tasks(key: str, limit: int = Query(20, ge=1, le=100), offset: int = Que
 def give_task(key: str, body: TaskBody, request: Request, auth: AuthContext = Depends(RUN), db: Session = Depends(get_db),
               s: Settings = Depends(app_settings)) -> dict:
     a = get_or_404(db, key)
-    if body.kind == "question" and not body.question:
-        raise problem(422, "question_required", "Write the question", "question")
+    text_kinds = ("question", *(PROFILES[a.key].needs_text if a.key in RUNTIMES else ()))
+    if body.kind in text_kinds and not (body.question or "").strip():
+        raise problem(422, "question_required", "Write the question" if body.kind == "question" else "Write what is needed", "question")
     project = None
     if body.project_id is not None:
         project = db.get(Project, body.project_id)
@@ -278,7 +281,7 @@ def give_task(key: str, body: TaskBody, request: Request, auth: AuthContext = De
         if lead is None:
             raise problem(422, "invalid_lead", "Lead not found", "lead_id")
     try:
-        t = run_task(db, a, kind=body.kind, question=body.question if body.kind == "question" else None, user=auth.user, settings=s,
+        t = run_task(db, a, kind=body.kind, question=body.question if body.kind in text_kinds else None, user=auth.user, settings=s,
                      request=request, project=project, lead=lead)
     except AgentRunError as e:
         raise problem(e.status, e.code, e.message) from None

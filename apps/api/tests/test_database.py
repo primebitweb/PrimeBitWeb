@@ -123,6 +123,10 @@ def test_seed_agents_departments_and_safe_defaults(db):
             assert a.tools == ["tasks.overview", "projects.overview", "leads.overview", "approvals.overview", "clients.overview", "activity.recent"]
             assert a.permissions == ["company.read", "audit.read", "drafts.create"]  # nothing external
             assert a.memory_config == {"enabled": True, "recent_reports": 3}
+        elif a.key == "wordpress-developer":  # Phase 9.4: reads projects and the client's public site; no website.modify
+            assert a.tools == ["projects.overview", "project.detail", "site.audit"]
+            assert a.permissions == ["company.read", "drafts.create", "research.public"]
+            assert a.memory_config == {"enabled": True, "recent_reports": 3}
         elif a.key == "sales-researcher":  # Phase 9.3: reads leads and the lead's public website; never contacts anyone
             assert a.tools == ["leads.pipeline", "lead.detail", "website.check"]
             assert a.permissions == ["company.read", "drafts.create", "research.public"]

@@ -15,6 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.ai.defaults import compare, describe, restore
 from app.ai.policy import AGENT_PERMISSIONS, PERMISSION_KEYS, STATUSES, TOOL_KEYS, TOOLS, compose_instructions, shared_rules, split_instructions
 from app.core import audit
 from app.core.deps import AuthContext, get_db, require_permission
@@ -262,6 +263,28 @@ def list_agents(
 @router.get("/{key}", response_model=AgentDetail, summary="AI employee profile")
 def get_agent(key: str, _: AuthContext = Depends(READ), db: Session = Depends(get_db)) -> dict:
     return detail(get_or_404(db, key))
+
+
+@router.get("/{key}/defaults", summary="How this AI employee's tools, permissions and memory compare with its defaults")
+def get_defaults(key: str, _: AuthContext = Depends(READ), db: Session = Depends(get_db)) -> dict:
+    d = compare(get_or_404(db, key))
+    return {"has_defaults": d is not None, **(d or {})}
+
+
+@router.post("/{key}/restore-defaults", response_model=AgentDetail,
+             summary="Restore the default tools, permissions and memory (status, model and instructions are kept)")
+def restore_defaults(key: str, request: Request, auth: AuthContext = Depends(MANAGE), db: Session = Depends(get_db)) -> dict:
+    a = get_or_404(db, key)
+    before = a.memory_config
+    d = restore(a)
+    if d is None:
+        raise problem(409, "no_defaults", "This AI employee has no defaults (it was created here)")
+    if not d["matches"]:
+        audit.record(db, "agent.defaults_restored", request=request, user=auth.user, entity_type="agent", entity_id=a.id,
+                     details={"key": a.key, "changes": describe(d, before)})
+        db.commit()
+        db.refresh(a)
+    return detail(a)
 
 
 @router.post("", response_model=AgentDetail, status_code=201, summary="Create an AI employee (status draft)")

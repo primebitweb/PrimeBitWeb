@@ -284,3 +284,81 @@ def test_rules_and_question(url, model, db, site):
     web = next(k for k in t["tools"] if k["key"] == "website.check")
     assert web["ok"] is False and web["error"] == "not_permitted" and "data" not in web and not Site.hits
     assert db.scalar(select(AgentTask).where(AgentTask.id == uuid.UUID(t["id"]))).lead_id == x.id
+
+
+# ---------- restoring the defaults of employees edited before their migration ----------
+
+def test_agents_defaults_command(url, capsys):
+    from app.cli import agents_defaults
+    from app.models import AuditLog
+
+    eng = create_engine(url)
+    try:
+        with Session(eng) as db:
+            # like a CEO who activated Omar and cleared his tools before 0016 ran: the migration left him alone
+            db.execute(update(Agent).where(Agent.key == "sales-researcher").values(status="active", tools=[], permissions=["company.read", "email.send"]))
+            db.commit()
+            assert agents_defaults(db, apply=False) == 3
+            out = capsys.readouterr().out
+            assert "sales-researcher       DIFFERS (status: active)" in out
+            assert "tools missing: leads.pipeline, lead.detail, website.check" in out
+            assert "permissions missing: drafts.create, research.public" in out and "permissions extra: email.send" in out
+            assert "executive-assistant    OK" in out
+            db.expire_all()
+            assert db.scalar(select(Agent).where(Agent.key == "sales-researcher")).tools == []        # check only: nothing changed
+            assert agents_defaults(db, apply=True) == 0
+            db.expire_all()
+            a = db.scalar(select(Agent).where(Agent.key == "sales-researcher"))
+            assert a.tools == SR_TOOLS and a.permissions == ["company.read", "drafts.create", "research.public"] and a.status == "active"
+            e = db.scalar(select(AuditLog).where(AuditLog.action == "agent.defaults_restored"))
+            assert e.actor_type == "system" and e.details["key"] == "sales-researcher"
+            capsys.readouterr()
+            assert agents_defaults(db, apply=False) == 0
+            assert "DIFFERS" not in capsys.readouterr().out
+    finally:
+        eng.dispose()
+
+
+def test_restore_defaults_from_the_page(url, model):
+    from app.models import AuditLog
+
+    c = client(url, model)
+    a = "/api/v1/agents/sales-researcher"
+    assert c.patch(a, json={"tools": ["leads.pipeline"], "permissions": ["company.read"]}, headers=ORIGIN).status_code == 200
+    d = c.get(f"{a}/defaults").json()
+    assert d["has_defaults"] and not d["matches"]
+    assert d["tools_missing"] == ["lead.detail", "website.check"] and d["permissions_missing"] == ["drafts.create", "research.public"]
+    assert d["defaults"]["tools"] == SR_TOOLS
+    status = c.get(a).json()["status"]
+    r = c.post(f"{a}/restore-defaults", headers=ORIGIN)
+    assert r.status_code == 200 and r.json()["tools"] == SR_TOOLS and r.json()["status"] == status   # status kept
+    assert c.get(f"{a}/defaults").json()["matches"] is True
+    assert c.post(f"{a}/restore-defaults", headers=ORIGIN).status_code == 200                       # nothing to do: fine
+    eng = create_engine(url)
+    try:
+        with Session(eng) as db:
+            logs = list(db.scalars(select(AuditLog).where(AuditLog.action == "agent.defaults_restored", AuditLog.actor_type == "user")))
+            assert len(logs) == 1 and "tools missing: lead.detail, website.check" in logs[0].details["changes"]
+    finally:
+        eng.dispose()
+    # an employee the CEO created has no defaults
+    new = c.post("/api/v1/agents", json={"name": "Test Bot", "job_title": "Helper", "department_key": "sales"}, headers=ORIGIN)
+    assert new.status_code == 201, new.text
+    key = new.json()["key"]
+    assert c.get(f"/api/v1/agents/{key}/defaults").json() == {"has_defaults": False}
+    assert c.post(f"/api/v1/agents/{key}/restore-defaults", headers=ORIGIN).json()["detail"]["code"] == "no_defaults"
+    assert c.delete(f"/api/v1/agents/{key}", headers=ORIGIN).status_code == 204
+
+
+def test_numbered_steps_in_one_string_are_split():
+    from app.ai.runtime import ProjectHealth, ResearchReport, SalesReport, _lines
+
+    one = "1. اتصل بالعميل. 2. اطرح أسئلة عن الحجز. 3. قيّم مع حزمة PrimeBitWeb. 4. ابعت عرض. 5. تابع خلال 48 ساعة."
+    assert SalesReport.model_validate({"summary": "s", "strategy": [one]}).strategy == [
+        "اتصل بالعميل.", "اطرح أسئلة عن الحجز.", "قيّم مع حزمة PrimeBitWeb.", "ابعت عرض.", "تابع خلال 48 ساعة."]
+    assert ResearchReport.model_validate({"summary": "s", "questions": "1) مين صاحب القرار؟ 2) إمتى عايزين تبدأوا؟"}).questions == [
+        "مين صاحب القرار؟", "إمتى عايزين تبدأوا؟"]
+    assert ProjectHealth.model_validate({"name": "x", "next_steps": ["1. a", "2. b"]}).next_steps == ["a", "b"]
+    # years, prices and a lone number never split a sentence
+    assert _lines(["تأسست عام 2010. 2 فرع في جدة", "السعر 45,000 جنيه", "3. خطوة"], 10, 500) == [
+        "تأسست عام 2010. 2 فرع في جدة", "السعر 45,000 جنيه", "خطوة"]

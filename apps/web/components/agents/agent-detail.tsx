@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { AgentForm, InstructionsForm, statusTone } from "@/components/agents/agent-form";
+import { AgentDefaultsCard } from "@/components/agents/defaults-card";
 import { AgentMemoryCard, AgentModel, AgentToolsCard, AgentWork } from "@/components/agents/agent-work";
 import { IconChevron, IconLock } from "@/components/icons";
 import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorBox, PageHeader, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
@@ -372,6 +373,7 @@ export function AgentDetail({ agentKey }: { agentKey: string }) {
               </p>
             </Card>
           )}
+          <AgentDefaultsCard agent={a} canManage={canManage} onRestored={(x) => changed(x)} />
         </div>
 
         <div className="grid min-w-0 content-start gap-6 lg:col-span-2">
