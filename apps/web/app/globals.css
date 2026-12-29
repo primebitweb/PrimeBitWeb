@@ -146,3 +146,29 @@ html[lang="ar"] h3 {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Quotations (Phase 10.2): printing a page that holds a [data-print-root] prints that document only, on white A4. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body:has([data-print-root]) * {
+    visibility: hidden;
+  }
+  body:has([data-print-root]) [data-print-root],
+  body:has([data-print-root]) [data-print-root] * {
+    visibility: visible;
+  }
+  body:has([data-print-root]) [data-print-root] {
+    position: absolute;
+    inset: 0 0 auto 0;
+    margin: 0;
+    background: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  body:has([data-print-root]) {
+    background: #fff !important;
+  }
+}

@@ -190,9 +190,9 @@ def test_from_sales_manager_draft(url, db):
     assert q["title"] == "عرض مبدئي - نظام الحجز" and q["customer"]["id"] == lead and q["currency"] == "SAR" and q["language"] == "ar"
     assert [(i["name"], i["unit_price"]) for i in q["items"]] == [("موقع الأعمال", "5500.00"), ("العناية", "350.00"), ("Extra page", "0.00")]
     assert q["total"] == "5850.00" and q["recurring_monthly"] == "350.00"          # priced from the catalog, never from the AI's 99,999
-    assert any("no SAR price" in w for w in q["warnings"]) and any("SRV-9999" in w for w in q["warnings"])
+    assert sorted(q["warnings"]) == sorted(["unknown_service:SRV-9999", f"no_price:{q['items'][2]['service_code']}:SAR"])
     assert q["source_task"] == {"id": str(task.id), "code": task.code}
     r = c.post(f"{BASE}/from-task", json={"task_id": str(task.id), "draft": 0}, headers=ORIGIN)
-    assert r.status_code == 201 and r.json()["items"] == [] and r.json()["language"] == "en" and r.json()["warnings"]
+    assert r.status_code == 201 and r.json()["items"] == [] and r.json()["language"] == "en" and r.json()["warnings"] == ["no_services"]
     assert c.post(f"{BASE}/from-task", json={"task_id": str(task.id), "draft": 5}, headers=ORIGIN).json()["detail"]["code"] == "draft_not_found"
     assert c.post(f"{BASE}/from-task", json={"task_id": "00000000-0000-0000-0000-000000000000"}, headers=ORIGIN).status_code == 404

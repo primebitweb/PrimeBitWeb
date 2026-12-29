@@ -489,7 +489,9 @@ def delete_quotation(quotation_id: str, request: Request, auth: AuthContext = De
 @router.post("/from-task", response_model=QuotationDetail, status_code=201, summary="Start a draft quotation from a Sales Manager draft")
 def from_task(body: FromTask, request: Request, auth: AuthContext = Depends(MANAGE), db: Session = Depends(get_db)) -> dict:
     """The lead comes from the task, the lines are the catalog services the draft names by code (SRV-0002…), priced
-    from the catalog in the lead's currency. Nothing the AI wrote is taken as a price."""
+    from the catalog in the lead's currency. Nothing the AI wrote is taken as a price.
+    warnings: "unknown_service:SRV-0099" (named but not in the catalog), "no_price:SRV-0006:SAR" (line added at 0),
+    "no_services" (the draft names no catalog service)."""
     task = db.get(AgentTask, body.task_id)
     if task is None or task.status != "succeeded":
         raise problem(404, "task_not_found", "No finished AI task with this id", "task_id")
@@ -517,14 +519,14 @@ def from_task(body: FromTask, request: Request, auth: AuthContext = Depends(MANA
     for n in numbers:
         s = services.get(n)
         if s is None:
-            warnings.append(f"SRV-{n:04d}: not in the catalog")
+            warnings.append(f"unknown_service:SRV-{n:04d}")
         elif not any(p.currency == q.currency for p in s.prices):
-            warnings.append(f"{s.code}: no {q.currency} price — line added at 0, type the price")
+            warnings.append(f"no_price:{s.code}:{q.currency}")
             lines.append(ItemIn(service_id=s.id, unit_price=Decimal("0")))
         else:
             lines.append(ItemIn(service_id=s.id))
     if not numbers:
-        warnings.append("The draft names no catalog service (SRV-…): add the lines yourself")
+        warnings.append("no_services")
     build_items(db, q, lines)
     compute(q)
     db.add(q)
