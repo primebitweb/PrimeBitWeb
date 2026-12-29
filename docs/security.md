@@ -132,6 +132,13 @@ Every external or irreversible action (the "external" group above) goes through 
 - Needs the `research.public` permission (the tool is not run without it). No external permission: Omar never contacts anyone.
 - Contact details of the lead are never sent to the model. Sources that are not pages that were read are flagged and shown as plain text — only read pages become links (`rel="noopener noreferrer nofollow"`).
 
+## WordPress Developer (Phase 9.4)
+
+- `site.audit` (needs `research.public`) reads only what a visitor's browser receives from the client's website saved on the client record: pages (same site, robots.txt respected, at most 3), their response headers, and the files they reference. It **never** requests login pages, `xmlrpc.php`, `readme.html`, REST user lists or any hidden path, never posts, and never logs in — the test checks the exact paths requested. All webcheck safety rules apply (public addresses only, pinned IP, redirects re-checked, limits).
+- Code drafts are text for review: shown left-to-right, copied by a person, never executed or uploaded. Patterns such as `eval`, `base64_decode`, shell functions, remote includes, `DROP/TRUNCATE TABLE`, `DELETE` without `WHERE`, file writes and security-disabling constants are flagged (`risky_code`).
+- No `website.modify` by default. If granted, a suggested change becomes a pending approval request whose target is the client's website from the record (the model's address is ignored). The platform holds no client credentials, so an approved change is still carried out by a person.
+- Contact details of the client are not sent to the model (only its name and website).
+
 ## Restoring an AI employee's defaults
 
 - `GET /agents/{key}/defaults` (`agents.read`) compares tools, permissions and memory with `ai/employees/employees.json`; `POST /agents/{key}/restore-defaults` (`agents.manage`) puts them back. Status, model and instructions are never changed. The defaults contain no external permission, so restoring can only remove one, never add one. Audit: `agent.defaults_restored` with the list of changes.

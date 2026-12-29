@@ -130,3 +130,10 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - The report adds: the **qualification score** (computed by the system), the five criteria with level, evidence and source, what was found (each with its source), opportunities, questions for the first call, and **the website that was read** (pages with status and time, platform, HTTPS, mobile, WhatsApp, social, pages skipped by robots.txt).
 - A source is a link only if it is a page that was read; any other source is red text with ⚠.
 
+## WordPress Developer (Phase 9.4)
+
+- Same project picker. **Review the website** needs a project (its client's website is read). **Implementation plan** sits next to the text box: type the requirement, choose the project, press it.
+- The report adds: the website as a visitor's browser sees it (WordPress / WooCommerce versions, themes, plugins with versions, HTTPS, PHP version leaks, security headers ✓/✗, home page speed and images), findings sorted by severity with area, evidence, fix and hours, what is already good, the plan with hours, **the total hours added up by the system**, **code drafts** (left-to-right, Copy, where it goes, how to test, a red warning on risky code) and the test plan.
+- A Project Manager's plan keeps its "Add to project" card; a developer's plan never shows it.
+- Every report section has `min-width: 0` so a long code line scrolls inside its box instead of widening the page on a phone.
+
