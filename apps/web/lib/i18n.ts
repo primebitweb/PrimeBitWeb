@@ -1203,6 +1203,7 @@ const en = {
   rpPlanApplied: "Added to the project by {by} on {when}: {n} tasks",
   rpPlanDraft: "Nothing is added to the project until someone who manages projects and tasks adds it.",
   "act_agent.plan_applied": "AI plan added to a project",
+  "act_agent.defaults_restored": "AI employee reset to its default tools and permissions",
   err_kind_not_supported: "This AI employee doesn't do this kind of task.",
   err_project_required: "Choose the project.",
   err_project_not_supported: "This kind of task isn't about one project.",
@@ -1274,6 +1275,19 @@ const en = {
   platform_zid: "Zid",
   platform_wix: "Wix",
   platform_squarespace: "Squarespace",
+  // ---------- AI employee defaults ----------
+  dfTitle: "Default settings",
+  dfMatches: "Tools, permissions and memory are the defaults this employee was built with.",
+  dfDiffers: "Different from the defaults this employee was built with:",
+  dfToolsMissing: "Tools missing",
+  dfPermsMissing: "Permissions missing",
+  dfToolsExtra: "Extra tools",
+  dfPermsExtra: "Extra permissions",
+  dfMemory: "Memory settings differ.",
+  dfHint: "Restoring changes only tools, permissions and memory. Status, model and instructions stay as they are.",
+  dfRestore: "Restore the defaults",
+  dfConfirm: "Put this employee's tools, permissions and memory back to the defaults it was built with? Any extra permission you gave it is removed. This is recorded in the activity log.",
+  err_no_defaults: "This AI employee was created here, so it has no defaults.",
 };
 
 export type MessageKey = keyof typeof en;
@@ -2468,6 +2482,7 @@ const ar: Record<MessageKey, string> = {
   rpPlanApplied: "اتضافت للمشروع بواسطة {by} في {when}: {n} مهام",
   rpPlanDraft: "مفيش حاجة بتتضاف للمشروع غير لما حد بيدير المشاريع والمهام يضيفها.",
   "act_agent.plan_applied": "إضافة خطة الذكاء الاصطناعي لمشروع",
+  "act_agent.defaults_restored": "رجوع موظف ذكي لأدواته وصلاحياته الافتراضية",
   err_kind_not_supported: "الموظف الذكي ده مش بيعمل النوع ده من المهام.",
   err_project_required: "اختار المشروع.",
   err_project_not_supported: "النوع ده من المهام مش عن مشروع واحد.",
@@ -2540,6 +2555,19 @@ const ar: Record<MessageKey, string> = {
   platform_zid: "زد",
   platform_wix: "Wix",
   platform_squarespace: "Squarespace",
+  // ---------- AI employee defaults ----------
+  dfTitle: "الإعدادات الافتراضية",
+  dfMatches: "الأدوات والصلاحيات والذاكرة زي الافتراضي اللي الموظف ده اتبنى عليه.",
+  dfDiffers: "مختلف عن الافتراضي اللي الموظف ده اتبنى عليه:",
+  dfToolsMissing: "أدوات ناقصة",
+  dfPermsMissing: "صلاحيات ناقصة",
+  dfToolsExtra: "أدوات زيادة",
+  dfPermsExtra: "صلاحيات زيادة",
+  dfMemory: "إعدادات الذاكرة مختلفة.",
+  dfHint: "الرجوع بيغيّر الأدوات والصلاحيات والذاكرة بس. الحالة والموديل والتعليمات بيفضلوا زي ما هم.",
+  dfRestore: "رجّع الإعدادات الافتراضية",
+  dfConfirm: "ترجّع أدوات الموظف ده وصلاحياته وذاكرته للافتراضي اللي اتبنى عليه؟ أي صلاحية زيادة إنت ادتهاله هتتشال. العملية دي بتتسجل في سجل النشاط.",
+  err_no_defaults: "الموظف الذكي ده اتعمل هنا، فمالوش إعدادات افتراضية.",
 };
 
 const dictionaries: Record<Lang, Record<MessageKey, string>> = { en, ar };

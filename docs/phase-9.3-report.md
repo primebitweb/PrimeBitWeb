@@ -70,6 +70,9 @@ Omar researches and qualifies leads from public information, with a source for e
 | 10 | Browser, 13 checks: research needs a lead; score 70; qualification table; **only the 2 pages read are links** (new tab, noopener); the invented source is red text, not a link; website panel (WooCommerce, no HTTPS, not mobile-ready, WhatsApp); 3 pages read and robots respected; first-call questions; Laila's strategy afterwards; English; 390 px; no page errors | PASS 13/13 |
 | 11 | Upgrade from 9.2 with data (0015 → 0016): Omar's tools and permissions set, data kept; `test.ps1` "All checks passed" | PASS |
 
+| 12 | **CEO's PC** (2026-12-29): Omar answered from a real model (qwen/qwen3.8-27b) and honestly reported that his data was unavailable (score 0, nothing invented). Cause: his tools and permissions had not been filled, because the database update only fills untouched employees | Found → fixed below |
+| 13 | Defaults: **Default settings** card on every employee's page (differences + "Restore the defaults", confirm, audited, status kept; viewer sees no button) and `scripts\agents-defaults.ps1 [-Apply]`; failed tools now show their error type. Tests: 2 backend, 9 browser checks | PASS |
+
 Found and fixed while testing:
 - The latest-research lookup sorted by a column that doesn't exist (`created_at`). The test caught it before it could break Laila's lead tool.
 - Page timings showed in the wrong order in Arabic.

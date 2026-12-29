@@ -1008,3 +1008,22 @@ export const listWorkflowRuns = (q: { workflow?: string; status?: string; limit?
 export const getWorkflowRun = (id: string) => apiGet<WorkflowRunDetail>(runPath(id));
 export const cancelWorkflowRun = (id: string) => apiPost<WorkflowRunDetail>(`${runPath(id)}/cancel`);
 export const retryWorkflowRun = (id: string) => apiPost<WorkflowRunDetail>(`${runPath(id)}/retry`);
+
+// ---------- AI employee defaults ----------
+
+/** How an AI employee's tools, permissions and memory compare with its defaults (ai/employees/employees.json). */
+export type AgentDefaults =
+  | { has_defaults: false }
+  | {
+      has_defaults: true;
+      matches: boolean;
+      defaults: { tools: string[]; permissions: string[]; memory_config: Record<string, unknown> };
+      tools_missing: string[];
+      tools_extra: string[];
+      permissions_missing: string[];
+      permissions_extra: string[];
+      memory_differs: boolean;
+    };
+export const getAgentDefaults = (key: string) => apiGet<AgentDefaults>(`/agents/${encodeURIComponent(key)}/defaults`);
+/** Restore the default tools, permissions and memory; status, model and instructions are kept. */
+export const restoreAgentDefaults = (key: string) => apiPost<AgentDetail>(`/agents/${encodeURIComponent(key)}/restore-defaults`);

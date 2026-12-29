@@ -132,6 +132,12 @@ Every external or irreversible action (the "external" group above) goes through 
 - Needs the `research.public` permission (the tool is not run without it). No external permission: Omar never contacts anyone.
 - Contact details of the lead are never sent to the model. Sources that are not pages that were read are flagged and shown as plain text — only read pages become links (`rel="noopener noreferrer nofollow"`).
 
+## Restoring an AI employee's defaults
+
+- `GET /agents/{key}/defaults` (`agents.read`) compares tools, permissions and memory with `ai/employees/employees.json`; `POST /agents/{key}/restore-defaults` (`agents.manage`) puts them back. Status, model and instructions are never changed. The defaults contain no external permission, so restoring can only remove one, never add one. Audit: `agent.defaults_restored` with the list of changes.
+- Same from the command line: `scripts\agents-defaults.ps1` (check) / `-Apply` (restore, audited as the system).
+- Employees created in the app have no defaults (409 `no_defaults`).
+
 ## Workflows (Phase 8)
 
 - **Switched off until the CEO turns them on.** Built-in workflows are seeded disabled. Whoever turns one on becomes its owner: its notices go to them and its AI steps run with their permissions, checked again at every step (`owner_not_permitted` if `agents.run` was taken away).

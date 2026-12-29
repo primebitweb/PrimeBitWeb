@@ -129,6 +129,13 @@ Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_c
 3. Omar reads up to 4 pages of that website (`RESEARCH_MAX_PAGES` in `.env`), respecting the site's robots.txt. Your PC needs internet access. Sites inside your own network are never read.
 4. Laila's next strategy for that lead uses Omar's research automatically.
 
+## 3j. AI employees' default settings
+
+Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.
+
+- **On the employee's page**: the **Default settings** card says whether it matches; if not it lists what is missing or extra, and **Restore the defaults** puts them back (status, model and instructions are kept; recorded in the activity log).
+- **For all employees at once**: `powershell -ExecutionPolicy Bypass -File .\scripts\agents-defaults.ps1` shows the differences; add `-Apply` to restore them.
+
 ## 4. Run
 
 ```powershell

@@ -3,6 +3,7 @@
     python -m app.cli create-user --email you@example.com --name "Your Name" --role ceo
     python -m app.cli set-password --email you@example.com
     python -m app.cli list-users
+    python -m app.cli agents-defaults [--apply]
 
 Passwords are typed at a hidden prompt (never on the command line, never logged).
 For automation, --password-stdin reads the password from standard input instead.
@@ -139,6 +140,47 @@ def ai_test(db: Session, settings, model: str | None) -> int:
     return 0
 
 
+def agents_defaults(db: Session, apply: bool) -> int:
+    """Compare each AI employee's tools, permissions and memory with its defaults in ai/employees/employees.json.
+
+    A migration only fills the defaults when nobody had touched the employee yet, so an employee that was
+    edited earlier can miss them. Without --apply this only shows the differences; with --apply it restores
+    the defaults (status, model and instructions are kept) and records it in the activity log.
+    Exit code: 0 everything matches (or was restored), 3 differences found (check only).
+    """
+    from app.ai.defaults import compare, describe, employee_defaults, restore
+    from app.models import Agent
+
+    differences = 0
+    for key in employee_defaults():
+        a = db.scalar(select(Agent).where(Agent.key == key))
+        if a is None:
+            print(f"{key:22} MISSING — run db-init.ps1")
+            differences += 1
+            continue
+        d = compare(a)
+        if d["matches"]:
+            print(f"{key:22} OK      (status: {a.status})")
+            continue
+        differences += 1
+        lines = describe(d, a.memory_config)
+        print(f"{key:22} DIFFERS (status: {a.status})")
+        for line in lines:
+            print(f"{'':24}{line}")
+        if apply:
+            restore(a)
+            audit.record(db, "agent.defaults_restored", actor_type="system", actor_label="cli agents-defaults",
+                         entity_type="agent", entity_id=a.id, details={"key": key, "changes": lines})
+            print(f"{'':24}-> restored to the defaults")
+    if apply:
+        db.commit()
+        return 0
+    if differences:
+        print("\nRun again with --apply (scripts\\agents-defaults.ps1 -Apply) to restore the defaults.")
+        return 3
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="PrimeBitWeb account administration")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -154,6 +196,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("list-users", help="list users and their roles")
     t = sub.add_parser("ai-test", help="send one real request to the configured AI provider and show the result")
     t.add_argument("--model", default=None, help="model to try (default: AI_MODEL)")
+    d = sub.add_parser("agents-defaults", help="compare AI employees' tools, permissions and memory with their defaults")
+    d.add_argument("--apply", action="store_true", help="restore the defaults (status, model and instructions are kept)")
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -162,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
         with Session(engine) as db:
             if args.cmd == "ai-test":
                 return ai_test(db, settings, args.model)
+            if args.cmd == "agents-defaults":
+                return agents_defaults(db, args.apply)
             if args.cmd == "list-users":
                 users = list(db.scalars(select(User).order_by(User.created_at)))
                 if not users:
