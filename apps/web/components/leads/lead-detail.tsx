@@ -1,6 +1,7 @@
 "use client";
 
 import { QuotationsCard } from "@/components/quotations/quotations-card";
+import { InvoicesCard } from "@/components/invoices/invoices-card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
@@ -578,6 +579,7 @@ export function LeadDetail({ leadId }: { leadId: string }) {
           <FollowUp key={`${l.next_follow_up_at}|${l.stage}`} lead={l} canManage={canManage} onSaved={saved} />
 
           <QuotationsCard leadId={l.id} />
+          <InvoicesCard leadId={l.id} />
 
           <Card title={t("ldContact")} id="contact-title">
             <dl className="grid gap-4 text-sm">

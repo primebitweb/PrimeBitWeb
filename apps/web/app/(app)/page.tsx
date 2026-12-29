@@ -373,7 +373,6 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
         <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3" data-testid="coming-list">
           {(
             [
-              ["modInvoices", "10.3"],
               ["modFinance", "10.4"],
             ] as const
           ).map(([k, p]) => (

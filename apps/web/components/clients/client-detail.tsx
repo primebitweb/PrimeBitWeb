@@ -1,6 +1,7 @@
 "use client";
 
 import { QuotationsCard } from "@/components/quotations/quotations-card";
+import { InvoicesCard } from "@/components/invoices/invoices-card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -328,6 +329,7 @@ export function ClientDetail({ clientId }: { clientId: string }) {
           </Card>
 
           <QuotationsCard clientId={c.id} />
+          <InvoicesCard clientId={c.id} />
 
           <Card title={t("clNotes")} id="notes-title">
             {c.notes ? (

@@ -1,6 +1,6 @@
 "use client";
 
-import type { QuotationDetail } from "@/lib/api";
+import type { InvoiceDetail, QuotationDetail } from "@/lib/api";
 import { formatMoney, translate, type MessageKey } from "@/lib/i18n";
 
 /** "2026-12-29" → "29 December 2026" / "29 ديسمبر 2026" without time-zone shifts. */
@@ -25,6 +25,12 @@ const PER: Record<string, MessageKey | null> = { monthly: "qdPerMonth", yearly: 
 
 /** The quotation as the client sees it, in the quotation's own language (not the screen's). Printed as is. */
 export function QuotationDocument({ q }: { q: QuotationDetail }) {
+  return <CommercialDocument d={q} />;
+}
+
+/** A quotation or an invoice (Phase 10.3), in its own language: same layout, the invoice adds what was paid. */
+export function CommercialDocument({ d: q }: { d: QuotationDetail | InvoiceDetail }) {
+  const invoice = "due_date" in q ? q : null;
   const lang = q.language;
   const tr = (key: MessageKey, vars?: Record<string, string | number>) => translate(lang, key, vars);
   const money = (v: string) => formatMoney(lang, v, q.currency);
@@ -37,7 +43,7 @@ export function QuotationDocument({ q }: { q: QuotationDetail }) {
       dir={lang === "ar" ? "rtl" : "ltr"}
       lang={lang}
       data-print-root
-      data-testid="quotation-document"
+      data-testid={invoice ? "invoice-document" : "quotation-document"}
       className="mx-auto w-full max-w-[820px] bg-white p-4 text-[13px] leading-relaxed text-neutral-900 shadow-sm sm:p-10 print:max-w-none print:p-0 print:shadow-none"
     >
       <header className="flex flex-wrap items-start justify-between gap-6 border-b-2 border-neutral-900 pb-5">
@@ -51,14 +57,16 @@ export function QuotationDocument({ q }: { q: QuotationDetail }) {
           </div>
         </div>
         <div className="text-end">
-          <p className="text-xl font-bold uppercase tracking-wide text-neutral-700">{tr("qdQuotation")}</p>
+          <p className="text-xl font-bold uppercase tracking-wide text-neutral-700">{tr(invoice ? "idInvoice" : "qdQuotation")}</p>
+          {invoice?.status === "cancelled" && <p className="mt-1 inline-block border-2 border-red-700 px-2 text-sm font-bold uppercase text-red-700" data-testid="id-stamp">{tr("idStampCancelled")}</p>}
+          {invoice?.payment_state === "paid" && <p className="mt-1 inline-block border-2 border-emerald-700 px-2 text-sm font-bold uppercase text-emerald-700" data-testid="id-stamp">{tr("idStampPaid")}</p>}
           <dl className="mt-1 grid grid-cols-[auto_auto] justify-end gap-x-3 text-xs">
             <dt className="text-neutral-500">{tr("qdNo")}</dt>
             <dd className="font-mono font-semibold"><bdi dir="ltr">{q.code}</bdi></dd>
             <dt className="text-neutral-500">{tr("qdIssued")}</dt>
             <dd>{formatDay(lang, q.issue_date)}</dd>
-            <dt className="text-neutral-500">{tr("qdValidUntil")}</dt>
-            <dd>{formatDay(lang, q.valid_until)}</dd>
+            <dt className="text-neutral-500">{tr(invoice ? "idDueDate" : "qdValidUntil")}</dt>
+            <dd>{formatDay(lang, invoice ? invoice.due_date : (q as QuotationDetail).valid_until)}</dd>
           </dl>
         </div>
       </header>
@@ -136,11 +144,21 @@ export function QuotationDocument({ q }: { q: QuotationDetail }) {
           </dd>
         </dl>
       </div>
-      {(Number(q.recurring_monthly) > 0 || Number(q.recurring_yearly) > 0) && (
+      {invoice && Number(invoice.amount_paid) > 0 && (
+        <div className="mt-2 flex justify-end">
+          <dl className="grid w-full max-w-xs grid-cols-[1fr_auto] gap-x-4 gap-y-1.5 text-sm" data-testid="id-paid">
+            <dt className="text-neutral-600">{tr("idPaid")}</dt>
+            <dd className="text-end tabular-nums"><bdi dir="ltr">− {money(invoice.amount_paid)}</bdi></dd>
+            <dt className="font-bold">{tr("idBalance")}</dt>
+            <dd className="text-end font-bold tabular-nums" data-testid="id-balance"><bdi dir="ltr">{money(invoice.balance)}</bdi></dd>
+          </dl>
+        </div>
+      )}
+      {!invoice && (Number((q as QuotationDetail).recurring_monthly) > 0 || Number((q as QuotationDetail).recurring_yearly) > 0) && (
         <p className="mt-2 text-end text-xs text-neutral-600" data-testid="qd-recurring">
-          {Number(q.recurring_monthly) > 0 && withAmount(tr("qdThenMonthly"), money(q.recurring_monthly))}
-          {Number(q.recurring_monthly) > 0 && Number(q.recurring_yearly) > 0 && " · "}
-          {Number(q.recurring_yearly) > 0 && withAmount(tr("qdThenYearly"), money(q.recurring_yearly))}
+          {Number((q as QuotationDetail).recurring_monthly) > 0 && withAmount(tr("qdThenMonthly"), money((q as QuotationDetail).recurring_monthly))}
+          {Number((q as QuotationDetail).recurring_monthly) > 0 && Number((q as QuotationDetail).recurring_yearly) > 0 && " · "}
+          {Number((q as QuotationDetail).recurring_yearly) > 0 && withAmount(tr("qdThenYearly"), money((q as QuotationDetail).recurring_yearly))}
           {hasTax && ` ${tr("qdBeforeTax")}`}
         </p>
       )}
@@ -149,6 +167,12 @@ export function QuotationDocument({ q }: { q: QuotationDetail }) {
         <section className="mt-6 break-inside-avoid">
           <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{tr("qdNotes")}</p>
           <p className="mt-1 whitespace-pre-line" dir="auto">{q.notes}</p>
+        </section>
+      )}
+      {invoice?.payment_info && invoice.status !== "cancelled" && (
+        <section className="mt-6 break-inside-avoid">
+          <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{tr("idHowToPay")}</p>
+          <p className="mt-1 whitespace-pre-line" dir="auto" data-testid="id-payment-info">{invoice.payment_info}</p>
         </section>
       )}
       {q.terms && (

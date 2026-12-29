@@ -35,5 +35,6 @@ export const IconChevron = ({ className }: P) => base(<path d="M9 6l6 6-6 6" />,
 export const IconGlobe = ({ className }: P) => base(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.5 3.8 5.5 3.8 9s-1.3 6.5-3.8 9c-2.5-2.5-3.8-5.5-3.8-9S9.5 5.5 12 3z" /></>, className);
 export const IconWorkflow = ({ className }: P) => base(<><rect x="3" y="3" width="6" height="6" rx="1.5" /><rect x="15" y="15" width="6" height="6" rx="1.5" /><path d="M9 6h4a3 3 0 0 1 3 3v6" /><path d="M14 12l2 3 2-3" /></>, className);
 export const IconPlay = ({ className }: P) => base(<path d="M7 4l13 8-13 8z" />, className);
+export const IconReceipt = ({ className }: P) => base(<><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h3" /></>, className);
 export const IconFileText = ({ className }: P) => base(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></>, className);
 export const IconPackage = ({ className }: P) => base(<><path d="M21 8l-9-5-9 5v8l9 5 9-5z" /><path d="M3 8l9 5 9-5" /><path d="M12 13v8" /></>, className);

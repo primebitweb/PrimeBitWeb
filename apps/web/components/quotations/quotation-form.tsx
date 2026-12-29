@@ -5,7 +5,9 @@ import { cleanAmount } from "@/components/leads/lead-form";
 import { withAmount } from "@/components/quotations/quotation-document";
 import { Button, Field, inputClass, useApiErrorText } from "@/components/ui";
 import {
+  createInvoice,
   createQuotation,
+  type InvoiceDetail,
   CURRENCIES,
   type ClientItem,
   type Currency,
@@ -19,6 +21,7 @@ import {
   type QuotationDetail,
   type QuotationInput,
   type ServiceItem,
+  updateInvoice,
   updateQuotation,
 } from "@/lib/api";
 import { formatMoney } from "@/lib/i18n";
@@ -32,11 +35,13 @@ const priceIn = (s: ServiceItem, currency: Currency) => s.prices.find((p) => p.c
 const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 /** Write or change a draft quotation. Totals shown here are a preview: the platform computes the real ones on save. */
-export function QuotationForm({ quotation, initialLead, initialClient, onSaved, onCancel }: {
-  quotation?: QuotationDetail;
+export function QuotationForm({ quotation, kind: docKind = "quotation", initialLead, initialClient, onSaved, onCancel }: {
+  /** the document being edited: a quotation, or an invoice when kind is "invoice" (Phase 10.3) */
+  quotation?: QuotationDetail | InvoiceDetail;
+  kind?: "quotation" | "invoice";
   initialLead?: string;
   initialClient?: string;
-  onSaved: (q: QuotationDetail) => void;
+  onSaved: (q: { id: string }) => void;
   onCancel: () => void;
 }) {
   const { t, td, lang } = usePrefs();
@@ -50,7 +55,7 @@ export function QuotationForm({ quotation, initialLead, initialClient, onSaved, 
   const [currency, setCurrency] = useState<Currency>(quotation?.currency ?? "EGP");
   const [language, setLanguage] = useState<"ar" | "en">(quotation?.language ?? "ar");
   const [issueDate, setIssueDate] = useState(quotation?.issue_date ?? "");
-  const [validUntil, setValidUntil] = useState(quotation?.valid_until ?? "");
+  const [validUntil, setValidUntil] = useState(quotation ? ("due_date" in quotation ? quotation.due_date : quotation.valid_until) : "");
   const [discountType, setDiscountType] = useState<DiscountType>(quotation?.discount_type ?? "none");
   const [discountValue, setDiscountValue] = useState(quotation && quotation.discount_type !== "none" ? String(Number(quotation.discount_value)) : "");
   const [taxRate, setTaxRate] = useState(quotation && Number(quotation.tax_rate) > 0 ? String(Number(quotation.tax_rate)) : "");
@@ -151,7 +156,13 @@ export function QuotationForm({ quotation, initialLead, initialClient, onSaved, 
     if (validUntil) body.valid_until = validUntil;
     if (quotation) body.terms = terms.trim() || null;
     try {
-      onSaved(quotation ? await updateQuotation(quotation.id, body) : await createQuotation(body));
+      if (docKind === "invoice") {
+        const { valid_until: due, ...rest } = body;
+        const inv = { ...rest, ...(due ? { due_date: due } : {}) };
+        onSaved(quotation ? await updateInvoice(quotation.id, inv) : await createInvoice(inv));
+      } else {
+        onSaved(quotation ? await updateQuotation(quotation.id, body) : await createQuotation(body));
+      }
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -199,7 +210,7 @@ export function QuotationForm({ quotation, initialLead, initialClient, onSaved, 
         <Field label={t("qIssueDate")} hint={quotation ? undefined : t("qIssueHint")}>
           <input type="date" value={issueDate} onChange={(e) => setIssueDate(e.target.value)} className={inputClass} />
         </Field>
-        <Field label={t("qValidUntil")} hint={quotation ? undefined : t("qValidHint")}>
+        <Field label={t(docKind === "invoice" ? "iDueDate" : "qValidUntil")} hint={quotation ? undefined : t(docKind === "invoice" ? "iDueHint" : "qValidHint")}>
           <input type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} className={inputClass} data-testid="q-valid" />
         </Field>
       </div>
@@ -301,7 +312,7 @@ export function QuotationForm({ quotation, initialLead, initialClient, onSaved, 
           <textarea value={terms} onChange={(e) => setTerms(e.target.value)} maxLength={4000} rows={4} className={inputClass} dir="auto" data-testid="q-terms" />
         </Field>
       ) : (
-        <p className="text-xs text-muted">{t("qTermsDefault")}</p>
+        <p className="text-xs text-muted">{t(docKind === "invoice" ? "iTermsDefault" : "qTermsDefault")}</p>
       )}
 
       {error && <p role="alert" className="text-sm text-danger" data-testid="q-error">{error}</p>}

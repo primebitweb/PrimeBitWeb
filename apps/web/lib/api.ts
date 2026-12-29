@@ -1147,6 +1147,7 @@ export type QuotationDetail = QuotationItem & {
   source_task: { id: string; code: string } | null;
   company: { name: string; website: string | null; email: string | null; phone: string | null; address: string | null };
   created_at: string;
+  invoiced_percent: string;
   warnings: string[];
 };
 export type QuotationLineInput = {
@@ -1190,3 +1191,71 @@ export const setQuotationStatus = (id: string, status: Exclude<QuotationStatus, 
 export const duplicateQuotation = (id: string) => apiPost<QuotationDetail>(`${quotationPath(id)}/duplicate`, {});
 export const deleteQuotation = (id: string) => apiFetch<void>(quotationPath(id), { method: "DELETE" });
 export const quotationFromTask = (taskId: string, draft: number) => apiPost<QuotationDetail>("/quotations/from-task", { task_id: taskId, draft });
+
+// ---------- invoices and payments (Phase 10.3) ----------
+export const PAYMENT_METHODS = ["bank_transfer", "instapay", "vodafone_cash", "cash", "card", "paypal", "cheque", "other"] as const;
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export type InvoiceStatus = "draft" | "issued" | "cancelled";
+export type PaymentState = "unpaid" | "partial" | "paid";
+export type InvoicePayment = { id: string; amount: string; paid_on: string; method: PaymentMethod; reference: string | null; note: string | null; created_at: string };
+export type InvoiceItem = {
+  id: string;
+  code: string;
+  title: string;
+  status: InvoiceStatus;
+  payment_state: PaymentState | null;
+  is_overdue: boolean;
+  customer: QuotationCustomer;
+  currency: Currency;
+  language: "ar" | "en";
+  issue_date: string;
+  due_date: string;
+  total: string;
+  amount_paid: string;
+  balance: string;
+  quotation: { id: string; code: string } | null;
+  updated_at: string;
+};
+export type InvoiceDetail = InvoiceItem & {
+  items: QuotationLine[];
+  payments: InvoicePayment[];
+  quotation_percent: string | null;
+  discount_type: DiscountType;
+  discount_value: string;
+  tax_rate: string;
+  tax_label: string | null;
+  subtotal: string;
+  discount_amount: string;
+  tax_amount: string;
+  notes: string | null;
+  terms: string | null;
+  payment_info: string | null;
+  issued_at: string | null;
+  cancelled_at: string | null;
+  company: QuotationDetail["company"];
+  created_at: string;
+};
+export type InvoiceInput = Omit<QuotationInput, "valid_until"> & { due_date?: string };
+export type InvoiceFilter = InvoiceStatus | "open" | "unpaid" | "partial" | "paid" | "overdue";
+export type InvoiceQuery = { q?: string; status?: InvoiceFilter; client_id?: string; lead_id?: string; quotation_id?: string; limit?: number };
+export type InvoicePage = { items: InvoiceItem[]; total: number; owed: Record<string, string>; overdue: Record<string, string> };
+export type PaymentInput = { amount: string; paid_on?: string; method: PaymentMethod; reference?: string | null; note?: string | null };
+const invoicePath = (id: string) => `/invoices/${encodeURIComponent(id)}`;
+export function listInvoices(query: InvoiceQuery = {}) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "") params.set(k, String(v));
+  const qs = params.toString();
+  return apiGet<InvoicePage>(`/invoices${qs ? `?${qs}` : ""}`);
+}
+export const getInvoice = (id: string) => apiGet<InvoiceDetail>(invoicePath(id));
+export const createInvoice = (body: InvoiceInput) => apiPost<InvoiceDetail>("/invoices", body);
+export const updateInvoice = (id: string, body: InvoiceInput) => apiFetch<InvoiceDetail>(invoicePath(id), { method: "PATCH", body: JSON.stringify(body) });
+export const invoiceFromQuotation = (quotationId: string, percent: string) =>
+  apiPost<InvoiceDetail>("/invoices/from-quotation", { quotation_id: quotationId, percent });
+export const issueInvoice = (id: string) => apiPost<InvoiceDetail>(`${invoicePath(id)}/issue`, {});
+export const cancelInvoice = (id: string) => apiPost<InvoiceDetail>(`${invoicePath(id)}/cancel`, {});
+export const duplicateInvoice = (id: string) => apiPost<InvoiceDetail>(`${invoicePath(id)}/duplicate`, {});
+export const deleteInvoice = (id: string) => apiFetch<void>(invoicePath(id), { method: "DELETE" });
+export const addPayment = (id: string, body: PaymentInput) => apiPost<InvoiceDetail>(`${invoicePath(id)}/payments`, body);
+export const deletePayment = (id: string, paymentId: string) =>
+  apiFetch<InvoiceDetail>(`${invoicePath(id)}/payments/${encodeURIComponent(paymentId)}`, { method: "DELETE" });

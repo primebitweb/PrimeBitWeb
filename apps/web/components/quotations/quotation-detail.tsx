@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { QuotationDocument } from "@/components/quotations/quotation-document";
 import { QuotationForm } from "@/components/quotations/quotation-form";
-import { Badge, Button, Card, ConfirmDialog, ErrorBox, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
+import { cleanAmount } from "@/components/leads/lead-form";
+import { Badge, Button, Card, ConfirmDialog, ErrorBox, inputClass, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
-import { deleteQuotation, duplicateQuotation, getQuotation, type QuotationDetail, type QuotationItem, type QuotationStatus, setQuotationStatus } from "@/lib/api";
+import { deleteQuotation, duplicateQuotation, getQuotation, invoiceFromQuotation, type QuotationDetail, type QuotationItem, type QuotationStatus, setQuotationStatus } from "@/lib/api";
 import { formatDateTime } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
@@ -28,6 +29,54 @@ export function StatusBadge({ q }: { q: Pick<QuotationItem, "status" | "is_expir
 export const WARNINGS_KEY = (id: string) => `quotation-warnings:${id}`;
 
 type Act = Exclude<QuotationStatus, "draft"> | "delete";
+
+/** On an accepted quotation: invoice it in full or by payment stage (50 / 30 / 20 or any %), never past 100%. */
+function InvoiceQuotation({ q }: { q: QuotationDetail }) {
+  const { t } = usePrefs();
+  const router = useRouter();
+  const errorText = useApiErrorText();
+  const [custom, setCustom] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const done = Number(q.invoiced_percent);
+  const left = Math.round((100 - done) * 100) / 100;
+  async function make(percent: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const inv = await invoiceFromQuotation(q.id, percent);
+      router.push(`/invoices/${inv.id}`);
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <Card title={t("qInvoiceTitle")} className="print:hidden">
+      <div className="grid gap-3" data-testid="q-invoice">
+        <p className="text-sm text-muted">
+          {done > 0 ? t("qInvoiced", { done: done, left: left }) : t("qNotInvoiced")}{" "}
+        </p>
+        {left > 0 && (
+          <div className="flex flex-wrap items-end gap-2">
+            {done === 0 && <Button variant="primary" disabled={busy} onClick={() => void make("100")} data-testid="q-invoice-full">{t("qInvoiceFull")}</Button>}
+            {["50", "30", "20"].filter((p) => Number(p) <= left).map((p) => (
+              <Button key={p} disabled={busy} onClick={() => void make(p)} data-testid={`q-invoice-${p}`}>{t("qInvoiceStage", { p })}</Button>
+            ))}
+            <label className="grid gap-1 text-xs text-muted">
+              {t("qInvoiceOther")}
+              <span className="flex gap-1">
+                <input inputMode="decimal" value={custom} onChange={(e) => setCustom(cleanAmount(e.target.value))} className={`${inputClass} !w-20`} aria-label={t("qInvoiceOther")} data-testid="q-invoice-custom" />
+                <Button disabled={busy || !custom} onClick={() => void make(custom)} data-testid="q-invoice-custom-go">%</Button>
+              </span>
+            </label>
+          </div>
+        )}
+        {error && <p role="alert" className="text-sm text-danger">{error}</p>}
+      </div>
+    </Card>
+  );
+}
 
 export function QuotationView({ quotationId }: { quotationId: string }) {
   const { t, lang } = usePrefs();
@@ -164,6 +213,7 @@ export function QuotationView({ quotationId }: { quotationId: string }) {
         </div>
       )}
       {q.status !== "draft" && <p className="text-xs text-muted print:hidden">{t("qLockedNote")}</p>}
+      {q.status === "accepted" && session.can("invoices.manage") && <InvoiceQuotation q={q} />}
       {error && <p role="alert" className="text-sm text-danger print:hidden">{error}</p>}
 
       {editing ? (
