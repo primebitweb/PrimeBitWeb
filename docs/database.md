@@ -53,6 +53,8 @@ All tables use UUID primary keys (`gen_random_uuid()`), and `created_at` / `upda
 | `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` | LangGraph's saved run state (Phase 8) | created and upgraded by LangGraph itself (`PostgresSaver.setup()`, called by `db-init`), not by Alembic; Alembic is told to ignore them |
 | `services` | Services and packages catalog (0018) | `number` from `service_number_seq` (SRV-0001); `name` unique case-insensitive, `name_ar`; `category` website/online_store/landing_page/redesign/maintenance/seo/hosting/custom_development/other; `pricing` fixed/starting_from/hourly/monthly/yearly; descriptions en/ar; `includes` JSONB list; `delivery_days` 1–365; `active` (hidden = false); `sort_order`; creator SET NULL |
 | `service_prices` | One price per currency for a service (0018) | unique (service, currency); currency from the lead currencies; `amount` NUMERIC(14,2) > 0; cascade with the service |
+| `quotations` | Quotations (0019) | `number` from `quotation_number_seq` (QUO-0001); `client_id` / `lead_id` (SET NULL) with the customer's name, contact, email and phone copied; `currency`, `language` (ar/en); `status` draft/sent/accepted/rejected/cancelled; `issue_date`, `valid_until` (≥ issue); `discount_type` none/percent/amount + `discount_value`; `tax_rate` 0–100 + `tax_label`; computed `subtotal`, `discount_amount`, `tax_amount`, `total`, `recurring_monthly`, `recurring_yearly`; `notes`, `terms`; `sent_at`, `decided_at`; `source_task_id` (AI draft) |
+| `quotation_items` | Quotation lines (0019) | `position`; `service_id` (SET NULL) + `service_code`; `name`, `description`, `pricing` (as the catalog), `quantity` > 0, `unit_price` ≥ 0, `line_total`; cascade with the quotation |
 | `notifications` | Per-user notifications | cascade on user delete; `type` (catalog in `app/core/notify.py`); `severity` info/success/warning/error; English `title`/`body` + `params` (JSONB) the interface turns into the reader's language; `link`; `entity_type`/`entity_id` together (0010); `dedupe_key` unique per user when set (reminders appear once); indexes: unread per user, newest per user; read ones older than 90 days are removed |
 
 Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles`, `Department.agents`, `Agent.department`.
@@ -63,7 +65,7 @@ Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles
 |---|---|
 | `database/seeds/departments.json` | 7 departments (English + Arabic) |
 | `ai/workflows/workflows.json` | 4 built-in workflows (daily brief, weekly review, weekly projects review, weekly sales review), inserted switched off |
-| `database/seeds/roles.json` | 28 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
+| `database/seeds/roles.json` | 30 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
 | `ai/employees/employees.json` | 5 AI employees and their departments |
 | `ai/prompts/*.md` | Role instructions; `_shared-rules.md` (honesty + CEO approval rules) is appended to every employee |
 

@@ -144,3 +144,11 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - With `services.manage`: **Add a service** and **Edit** open a dialog (names, type, pricing, prices — numbers only, one per currency, add/remove a currency — includes one per line, delivery days, shown, descriptions in both languages); **Hide/Show**; **Delete** with a confirmation that suggests hiding instead.
 - Dashboard "Coming in later phases" now lists 10.2 quotations, 10.3 invoices and payments, 10.4 financial reports.
 
+## Quotations (Phase 10.2)
+
+- `/quotations` (sidebar "Quotations", `quotations.read`): table with title and code, customer (lead or client), total and "then … per month", status (with "Expired" when a sent quotation is past its validity), valid-until; search and status filter (open, each status, expired).
+- `/quotations/new` (`?lead=` / `?client=` preselects the customer): title, lead or client, currency (follows the lead's), quotation language, dates (empty = today and 14 days), lines from the catalog (name, description = what the package includes, billing and the price in the quotation's currency are filled; changing the currency re-prices catalog lines) or typed, discount (percent or amount), tax, notes. A live preview of the totals; the server computes the real ones.
+- `/quotations/[id]`: the document as the client sees it, in the quotation's own language (not the screen's), with **Print / PDF** (prints the document only, A4 — "Save as PDF" in the print window), **Edit** (drafts only, terms editable), **Mark as sent** (confirmation: the system doesn't send anything; locks the quotation), **Client accepted / rejected**, **Make a copy**, **Cancel**, **Delete draft**.
+- Lead and client pages: a "Quotations" card with their quotations and a "New quotation" shortcut.
+- Sales Manager drafts of type quotation/proposal: **Make a quotation** opens a draft priced from the catalog, with warnings (a code not in the catalog, no price in the currency).
+

@@ -42,6 +42,7 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/api/v1/workflows.py` | Workflows (on/off, schedule, run now), runs (list, detail, cancel, retry), engine state |
 | `app/db/alembic_filter.py` | Tells Alembic to leave LangGraph's own checkpoint tables alone |
 | `app/api/v1/services.py` | Services and packages catalog (Phase 10.1): list with search and filters, create, update (prices replace the list, one per currency), hide/show, delete; audited |
+| `app/api/v1/quotations.py` | Quotations (Phase 10.2): for a client or a lead, lines from the catalog (name and price copied) or typed, totals computed by the platform (subtotal − discount + tax; monthly/yearly lines also summed), draft → sent → accepted / rejected / cancelled, copy, delete drafts, start from a Sales Manager draft (SRV- codes priced from the catalog); audited. The platform never sends a quotation |
 | `app/api/v1/agent_tasks.py` | Runtime info and metrics, tasks (give / list / detail), memory (notes, report summaries) |
 | `app/api/v1/dashboard.py` | `GET /api/v1/dashboard/summary` (real counts; blocks by permission) |
 | `app/api/v1/departments.py` | Departments CRUD |
@@ -153,6 +154,9 @@ Decisions:
 | POST | `/api/v1/workflows/runs/{id}/cancel` · `/retry` | cancel a waiting run (withdraws its pending approval) · retry a failed run from the failed step; `workflows.manage` |
 | GET | `/api/v1/workflows/engine` | is the background engine running, last check, emergency stop; `workflows.read` |
 | GET | `/api/v1/services` · `/api/v1/services/{id}` | catalog (`?q=&category=&active=&currency=`), hidden ones last; `services.read` |
+| GET | `/api/v1/quotations` · `/api/v1/quotations/{id}` | list (`?q=&status=draft|sent|accepted|rejected|cancelled|open|expired&client_id=&lead_id=`), detail with lines, totals and the company details for printing; `quotations.read` |
+| POST · PATCH · DELETE | `/api/v1/quotations` · `/api/v1/quotations/{id}` | write a draft, change a draft (`items` replace all), delete a draft; `quotations.manage` |
+| POST | `/api/v1/quotations/{id}/status` · `/{id}/duplicate` · `/api/v1/quotations/from-task` | mark sent / accepted / rejected / cancelled; copy into a new draft; start a draft from a Sales Manager draft (`{task_id, draft}`); `quotations.manage` |
 | POST · PATCH · DELETE | `/api/v1/services` · `/api/v1/services/{id}` | add, change (`prices: [{currency, amount}]` replaces all), hide/show (`active`), delete; `services.manage` |
 | GET | `/api/v1/notifications/unread` | unread count + latest few (`?latest=8`) for the bell |
 | POST | `/api/v1/notifications/{id}/read` · `/unread` · `/api/v1/notifications/read-all?category=` | your own only (someone else's = 404) |
