@@ -348,3 +348,17 @@ def test_restore_defaults_from_the_page(url, model):
     assert c.get(f"/api/v1/agents/{key}/defaults").json() == {"has_defaults": False}
     assert c.post(f"/api/v1/agents/{key}/restore-defaults", headers=ORIGIN).json()["detail"]["code"] == "no_defaults"
     assert c.delete(f"/api/v1/agents/{key}", headers=ORIGIN).status_code == 204
+
+
+def test_numbered_steps_in_one_string_are_split():
+    from app.ai.runtime import ProjectHealth, ResearchReport, SalesReport, _lines
+
+    one = "1. اتصل بالعميل. 2. اطرح أسئلة عن الحجز. 3. قيّم مع حزمة PrimeBitWeb. 4. ابعت عرض. 5. تابع خلال 48 ساعة."
+    assert SalesReport.model_validate({"summary": "s", "strategy": [one]}).strategy == [
+        "اتصل بالعميل.", "اطرح أسئلة عن الحجز.", "قيّم مع حزمة PrimeBitWeb.", "ابعت عرض.", "تابع خلال 48 ساعة."]
+    assert ResearchReport.model_validate({"summary": "s", "questions": "1) مين صاحب القرار؟ 2) إمتى عايزين تبدأوا؟"}).questions == [
+        "مين صاحب القرار؟", "إمتى عايزين تبدأوا؟"]
+    assert ProjectHealth.model_validate({"name": "x", "next_steps": ["1. a", "2. b"]}).next_steps == ["a", "b"]
+    # years, prices and a lone number never split a sentence
+    assert _lines(["تأسست عام 2010. 2 فرع في جدة", "السعر 45,000 جنيه", "3. خطوة"], 10, 500) == [
+        "تأسست عام 2010. 2 فرع في جدة", "السعر 45,000 جنيه", "خطوة"]

@@ -74,6 +74,31 @@ def _items(v: Any, limit: int) -> list:
     return v[:limit]
 
 
+NUMBERED = re.compile(r"(?:^|(?<=\s))(\d{1,2})[.)]\s+")
+
+
+def _split_numbered(text: str) -> list[str]:
+    """'1. call them 2. ask about X 3. send the offer' → three items. Only when the numbers run 1, 2, 3…,
+    so a year or a price in a sentence never splits it."""
+    marks = list(NUMBERED.finditer(text))
+    if len(marks) < 2 or [int(m.group(1)) for m in marks] != list(range(1, len(marks) + 1)):
+        return [text]
+    parts = [text[m.end():(marks[i + 1].start() if i + 1 < len(marks) else len(text))] for i, m in enumerate(marks)]
+    return [x.strip(" ;،,\n") for x in parts if x.strip(" ;،,\n")]
+
+
+def _lines(v: Any, limit: int, size: int) -> list[str]:
+    """A list of short texts from whatever the model sent; numbered steps packed in one string are split."""
+    out: list[str] = []
+    for x in _items(v, limit):
+        t = _text(x, size * 4)
+        for part in _split_numbered(t) if t else []:
+            part = re.sub(r"^\d{1,2}[.)]\s+", "", part).strip()  # "1. step" → "step"
+            if part:
+                out.append(part[:size])
+    return out[:limit]
+
+
 class _Lenient(BaseModel):
     """Free models format JSON loosely: trim, cut and coerce instead of failing the whole report."""
 
@@ -135,7 +160,7 @@ class Escalation(_Lenient):
     @field_validator("options", mode="before")
     @classmethod
     def _opts(cls, v: Any) -> list[str]:
-        return [_text(x, 300) for x in _items(v, 5) if _text(x, 300)]
+        return _lines(v, 5, 300)
 
     @field_validator("recommendation", mode="before")
     @classmethod
@@ -248,7 +273,7 @@ class ExecutiveReport(_Lenient):
     @field_validator("risks", "missing_data", mode="before")
     @classmethod
     def _l(cls, v: Any) -> list[str]:
-        return [t for t in (_text(x, 500) for x in _items(v, 10)) if t]
+        return _lines(v, 10, 500)
 
 
 # ---------- Project Manager report (Phase 9) ----------
@@ -297,7 +322,7 @@ class ProjectHealth(_Lenient):
     @field_validator("next_steps", mode="before")
     @classmethod
     def _s(cls, v: Any) -> list[str]:
-        return [t for t in (_text(x, 300) for x in _items(v, 5)) if t]
+        return _lines(v, 5, 300)
 
 
 class Blocker(_Lenient):
@@ -460,7 +485,7 @@ class ProjectReport(_Lenient):
     @field_validator("risks", "missing_data", mode="before")
     @classmethod
     def _l(cls, v: Any) -> list[str]:
-        return [t for t in (_text(x, 500) for x in _items(v, 10)) if t]
+        return _lines(v, 10, 500)
 
 
 # ---------- Sales Manager report (Phase 9.2) ----------
@@ -571,7 +596,7 @@ class SalesReport(_Lenient):
     @field_validator("insights", "strategy", "risks", "missing_data", mode="before")
     @classmethod
     def _ls(cls, v: Any) -> list[str]:
-        return [t for t in (_text(x, 600) for x in _items(v, 10)) if t]
+        return _lines(v, 10, 600)
 
 
 # ---------- Sales Researcher report (Phase 9.3) ----------
@@ -695,7 +720,7 @@ class ResearchReport(_Lenient):
     @field_validator("questions", "risks", "missing_data", mode="before")
     @classmethod
     def _l(cls, v: Any) -> list[str]:
-        return [t for t in (_text(x, 500) for x in _items(v, 10)) if t]
+        return _lines(v, 10, 500)
 
 
 def qualification_score(report: dict[str, Any]) -> int | None:

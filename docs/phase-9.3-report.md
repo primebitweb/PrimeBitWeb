@@ -73,6 +73,9 @@ Omar researches and qualifies leads from public information, with a source for e
 | 12 | **CEO's PC** (2026-12-29): Omar answered from a real model (qwen/qwen3.8-27b) and honestly reported that his data was unavailable (score 0, nothing invented). Cause: his tools and permissions had not been filled, because the database update only fills untouched employees | Found → fixed below |
 | 13 | Defaults: **Default settings** card on every employee's page (differences + "Restore the defaults", confirm, audited, status kept; viewer sees no button) and `scripts\agents-defaults.ps1 [-Apply]`; failed tools now show their error type. Tests: 2 backend, 9 browser checks | PASS |
 
+| 14 | **CEO's PC after restoring the defaults** (2026-12-29 05:08): Omar researched HBR Clinics (hbrclinics.com) — WordPress/WooCommerce, bookings by WhatsApp and phone, score **70** with real page sources; Laila's strategy for the same lead built on it | **PASS** |
+| 15 | Fixes from those screenshots: Arabic page addresses shown readable (not %d8%a7…); numbered steps packed in one sentence ("1. … 2. … 3.") split into separate items in every report — years and prices never split | PASS (363 backend, 13/13 browser) |
+
 Found and fixed while testing:
 - The latest-research lookup sorted by a column that doesn't exist (`created_at`). The test caught it before it could break Laila's lead tool.
 - Page timings showed in the wrong order in Arabic.

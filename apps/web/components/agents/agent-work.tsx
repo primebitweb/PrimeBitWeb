@@ -199,6 +199,17 @@ export function TaskReport({ task, agentKey, onChanged }: { task: AgentTaskDetai
 
 const LEVEL_TONE = { strong: "accent", some: "warn", none: "neutral", unknown: "neutral" } as const;
 
+/** A page address as people read it: no "https://", Arabic letters instead of %d8%a7… (the link itself is unchanged). */
+const readableUrl = (u: string) => {
+  let out = u.replace(/^https?:\/\//, "");
+  try {
+    out = decodeURI(out);
+  } catch {
+    /* a malformed address is shown as it is */
+  }
+  return out;
+};
+
 const normUrl = (u: string) => u.trim().toLowerCase().split("#")[0].replace(/^https?:\/\/(www\.)?/, "").replace(/\/+$/, "");
 
 /** Sales Researcher parts of a report: score, qualification, sourced facts, opportunities, and the website that was read. */
@@ -215,8 +226,8 @@ function ResearchSections({ task }: { task: AgentTaskDetail }) {
     const page = read.get(normUrl(s));
     if (page)
       return (
-        <a href={page} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline" dir="ltr">
-          {page.replace(/^https?:\/\//, "")}
+        <a href={page} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-primary hover:underline" dir="ltr">
+          {readableUrl(page)}
         </a>
       );
     return bad.has(s) ? (
@@ -317,8 +328,8 @@ function ResearchSections({ task }: { task: AgentTaskDetail }) {
               <ul className="grid gap-1 text-xs" data-testid="website-pages">
                 {(web.pages ?? []).map((p) => (
                   <li key={p.url} className="flex flex-wrap items-center gap-2">
-                    <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="text-primary hover:underline" dir="ltr">
-                      {p.url.replace(/^https?:\/\//, "")}
+                    <a href={p.url} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-primary hover:underline" dir="ltr">
+                      {readableUrl(p.url)}
                     </a>
                     <span className="text-muted tabular-nums" dir="ltr">
                       {p.status} · {p.ms} ms
