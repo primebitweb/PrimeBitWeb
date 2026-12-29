@@ -373,7 +373,9 @@ function DashboardBody({ d }: { d: DashboardSummary }) {
         <ul className="grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-3" data-testid="coming-list">
           {(
             [
-              ["modFinance", "10.4"],
+              ["modIntegrations", "11"],
+              ["modLeadGen", "11b"],
+              ["modMoreAgents", "12"],
             ] as const
           ).map(([k, p]) => (
             <li key={k} className="flex items-center justify-between gap-3 rounded-md border border-dashed border-border px-3 py-2.5">

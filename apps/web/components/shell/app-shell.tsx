@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   IconActivity, IconBot, IconFileText,
   IconReceipt,
+  IconChart,
   IconPackage, IconWorkflow, IconBriefcase, IconBuilding, IconChecklist, IconShieldCheck, IconSparkle, IconFolder, IconTarget, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
 } from "@/components/icons";
 import { Skeleton } from "@/components/ui";
@@ -28,6 +29,7 @@ const NAV: NavItem[] = [
   { href: "/services", label: "navServices", icon: IconPackage, permission: "services.read" },
   { href: "/quotations", label: "navQuotations", icon: IconFileText, permission: "quotations.read" },
   { href: "/invoices", label: "navInvoices", icon: IconReceipt, permission: "invoices.read" },
+  { href: "/reports", label: "navReports", icon: IconChart, permission: "finance.reports" },
   { href: "/tasks", label: "navTasks", icon: IconChecklist, permission: "tasks.read" },
   { href: "/workflows", label: "navWorkflows", icon: IconWorkflow, permission: "workflows.read" },
   { href: "/approvals", label: "navApprovals", icon: IconShieldCheck, permission: "approvals.read" },
