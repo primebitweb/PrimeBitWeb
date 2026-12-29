@@ -152,3 +152,11 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - Lead and client pages: a "Quotations" card with their quotations and a "New quotation" shortcut.
 - Sales Manager drafts of type quotation/proposal: **Make a quotation** opens a draft priced from the catalog, with warnings (a code not in the catalog, no price in the currency).
 
+## Invoices and payments (Phase 10.3)
+
+- `/invoices` (sidebar "Invoices", `invoices.read`): "still owed" and "overdue" per currency; table with title and code, customer, total, left to pay, status (draft / unpaid / partly paid / paid / cancelled, plus "Overdue"), due date; search and filters.
+- On an accepted quotation: **Invoice this quotation** — full amount (while nothing is invoiced), stages 50% / 30% / 20% (only those that still fit) or any %, with how much is already invoiced.
+- `/invoices/new` (`?lead=` / `?client=`): the same editor as quotations, with a due date (empty = 7 days).
+- `/invoices/[id]`: total / paid / left; **Issue** (confirmation: locks it, nothing is sent), **Record a payment** (amount defaults to what is left, date, method, reference, note), payments list with **Remove** (confirmation), **Make a copy** (e.g. next month's care plan), **Cancel** (no payments), **Delete draft**, **Print / PDF**. The printed invoice shows paid and balance, a "Paid" or "Cancelled" stamp, and "How to pay" from `COMPANY_PAYMENT_INFO`.
+- Lead and client pages: an "Invoices" card.
+

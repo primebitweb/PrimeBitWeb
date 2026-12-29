@@ -151,6 +151,12 @@ Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_c
 2. http://localhost:3000/quotations → **New quotation**, or **New quotation** on a lead's page, or **Make a quotation** under a Sales Manager draft.
 3. **Print / PDF** → "Save as PDF", send it yourself, then **Mark as sent**.
 
+## 3m. Invoices and payments (from Phase 10.3)
+
+1. Optional: in `.env`, `COMPANY_PAYMENT_INFO=` what clients need to pay you (bank account, InstaPay address…), printed on invoices under "How to pay"; restart `dev.ps1`.
+2. On an accepted quotation → **Invoice this quotation** (full amount or a 50 / 30 / 20 % stage), or http://localhost:3000/invoices → **New invoice**.
+3. **Issue invoice** → **Print / PDF** → send it yourself. When money arrives: **Record a payment**.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.
