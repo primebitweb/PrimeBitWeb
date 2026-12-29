@@ -52,6 +52,8 @@ Audit: `service.created`, `updated`, `hidden`, `shown`, `deleted`, with old → 
 - `scripts/services-import.ps1` (`python -m app.cli services-import`): adds services whose name is missing, validated with the API rules, recorded in the activity log; never changes or re-adds what the CEO edited.
 - `docs/pricing-guide.md`: market position, 12 pricing rules (per-market prices, tiers, hours per package, 50/30/20 payments, founding-client 20%, discount limits, annual prepay, rush +25%, revisions, exclusions, minimum project, price review) and the price table with sources.
 
+**Totals in Laila's drafts:** a total that is the exact sum of 2–3 catalog prices written in the same draft (e.g. Business 5,500 + Care 350 = 5,850 SAR, seen in the CEO's first real run) is no longer flagged; discounts and totals whose parts aren't in the draft still are.
+
 **Screens.**
 - `/services`: cards with prices in every currency. "Starting from" comes before the price; per month, year or hour comes after it.
 - Search and filters.
@@ -64,7 +66,7 @@ Audit: `service.created`, `updated`, `hidden`, `shown`, `deleted`, with old → 
 
 | # | Scenario | Result |
 |---|---|---|
-| 1 | Backend `pytest`: 374 tests (4 new for the catalog, 1 for Laila's prices; counts, tables, routes and Laila's defaults updated) | PASS 374/374 |
+| 1 | Backend `pytest`: 375 tests (5 new for the catalog, 1 for Laila's prices; counts, tables, routes and Laila's defaults updated) | PASS 375/375 |
 | 2 | Create (spaces cleaned, empty "includes" dropped, prices with 2 decimals), list order (hidden last), filters (shown, hidden, currency, type, Arabic and English search), detail, viewer can read | PASS |
 | 3 | Refused: duplicate name (case ignored), two prices in one currency, amount 0, unknown currency, 3 decimals, unknown type or pricing, 0 delivery days, blank name, 21 "includes", bad id | PASS |
 | 4 | Prices replaced (SAR removed, USD added), hide, empty name refused, viewer 403 on add/change/delete, delete; audit created → updated (old/new prices) → hidden → deleted | PASS |

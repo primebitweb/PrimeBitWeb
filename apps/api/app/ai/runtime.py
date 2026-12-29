@@ -1187,6 +1187,16 @@ def amounts_in(text: str) -> set[int]:
     return out
 
 
+def unverified_in(text: str, known: set[int]) -> set[int]:
+    """Amounts in a draft that are not in the data. A total is accepted when it is the exact sum of 2 or 3 known
+    amounts written in the same draft (e.g. a package 5,500 + a monthly plan 350 = 5,850); a discount is not."""
+    found = amounts_in(text)
+    parts = sorted(found & known)
+    sums = {a + b for i, a in enumerate(parts) for b in parts[i + 1:]}
+    sums |= {a + b + c for i, a in enumerate(parts) for j, b in enumerate(parts[i + 1:], i + 1) for c in parts[j + 1:]}
+    return found - known - sums
+
+
 def _norm_url(u: str) -> str:
     u = u.strip().lower().split("#")[0]
     u = re.sub(r"^https?://(www\.)?", "", u)
@@ -1258,7 +1268,7 @@ def verify(report: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
     if any(texts):
         # prices must come from the data (a lead's estimated value), never from the model
         known = amounts_in(_dumps(data))
-        out["unverified_amounts"] = sorted({n for t in texts for n in amounts_in(t)} - known)
+        out["unverified_amounts"] = sorted({n for t in texts for n in unverified_in(t, known)})
     return out
 
 
