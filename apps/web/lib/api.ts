@@ -798,7 +798,7 @@ export const setAIPause = (active: boolean, reason?: string) => apiPost<AIStatus
 
 // ---------- AI employee tasks and memory (7) ----------
 
-export type AgentTaskKind = "daily_brief" | "weekly_report" | "question" | "project_review" | "project_plan" | "pipeline_review" | "lead_strategy" | "lead_research";
+export type AgentTaskKind = "daily_brief" | "weekly_report" | "question" | "project_review" | "project_plan" | "pipeline_review" | "lead_strategy" | "lead_research" | "site_audit" | "implementation_plan";
 export type AgentRuntime = {
   available: boolean;
   provider_configured: boolean;
@@ -809,11 +809,26 @@ export type AgentRuntime = {
   needs_project: AgentTaskKind[]; // must be
   lead_kinds: AgentTaskKind[]; // can be about one lead
   needs_lead: AgentTaskKind[];
+  needs_text: AgentTaskKind[]; // besides "question", kinds that need written input (an implementation plan's requirement)
   tools: { key: string; permission: string; assigned: boolean; permitted: boolean }[];
   memory_enabled: boolean;
   metrics: { tasks_30d: number; succeeded_30d: number; failed_30d: number; avg_latency_ms: number | null; tokens_30d: number; last_task_at: string | null };
 };
 export type ReportPriority = { title: string; why: string | null; owner: string | null; ref: string | null };
+export type DevFinding = { area: string; severity: "high" | "medium" | "low"; title: string; evidence: string | null; source: string | null; fix: string | null; hours: number | null };
+/** A WordPress Developer's plan step (a Project Manager's plan holds milestones instead: see PlanMilestone). */
+export type DevStep = { step: string; details: string | null; hours: number | null };
+/** What site.audit returns (Phase 9.4): the client's public site as a visitor's browser receives it. */
+export type SiteAudit = {
+  site: string | null;
+  note?: string;
+  final_url?: string;
+  wordpress?: { detected: boolean; version: string | null; themes: string[]; child_theme: boolean; plugins: { name: string; version: string | null }[]; woocommerce: boolean; woocommerce_version: string | null };
+  security?: { https: boolean; http_redirects_to_https: boolean | null; headers: Record<string, boolean>; server: string | null; x_powered_by: string | null };
+  pages?: { url: string; status: number | null; ms: number | null; size_kb: number; scripts: number; render_blocking_scripts: number; styles: number; images: number; images_without_alt: number; images_not_lazy: number; mixed_content: number; h1_count: number; description: boolean; canonical: boolean; open_graph: boolean }[];
+  blocked_by_robots?: string[];
+  errors?: { url: string; error: string }[];
+};
 export const QUAL_CRITERIA = ["fit", "need", "budget", "decision_maker", "timing"] as const;
 export type QualCriterion = (typeof QUAL_CRITERIA)[number];
 /** What website.check returns (Phase 9.3): the pages of a lead's public website that were read. */
@@ -855,6 +870,10 @@ export type ExecutiveReport = {
   qualification?: Partial<Record<QualCriterion, { level: "strong" | "some" | "none" | "unknown"; evidence: string | null; source: string | null }>>;
   opportunities?: { service: string; why: string | null; source: string | null }[];
   questions?: string[];
+  findings?: DevFinding[];
+  strengths?: string[];
+  code?: { title: string; language: string; where: string | null; code: string; how_to_test: string | null }[];
+  tests?: string[];
   risks: string[];
   missing_data: string[];
   proposed_actions: { action: string; title: string; target: string; content: string; reason: string | null }[];
@@ -895,6 +914,8 @@ export type AgentTaskDetail = AgentTaskItem & {
     unknown_sources?: string[];
     unsourced?: number;
     pages_read?: number;
+    estimate_hours?: number;
+    risky_code?: { draft: number; title: string | null; patterns: string[] }[];
     applied?: { at: string; by: string; milestones: string[]; tasks: string[] };
   };
   tools: AgentToolResult[];
