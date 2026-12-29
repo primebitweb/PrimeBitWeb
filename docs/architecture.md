@@ -41,6 +41,7 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/workflows/worker.py` | Background thread in the API process: makes the scheduled runs (one per time slot, no catch-up), starts queued runs, retries later, resumes runs whose approval was decided, recovers runs left running; does nothing during the emergency stop |
 | `app/api/v1/workflows.py` | Workflows (on/off, schedule, run now), runs (list, detail, cancel, retry), engine state |
 | `app/db/alembic_filter.py` | Tells Alembic to leave LangGraph's own checkpoint tables alone |
+| `app/api/v1/services.py` | Services and packages catalog (Phase 10.1): list with search and filters, create, update (prices replace the list, one per currency), hide/show, delete; audited |
 | `app/api/v1/agent_tasks.py` | Runtime info and metrics, tasks (give / list / detail), memory (notes, report summaries) |
 | `app/api/v1/dashboard.py` | `GET /api/v1/dashboard/summary` (real counts; blocks by permission) |
 | `app/api/v1/departments.py` | Departments CRUD |
@@ -151,6 +152,8 @@ Decisions:
 | GET | `/api/v1/workflows/runs` · `/api/v1/workflows/runs/{id}` | runs newest first (`?workflow=&status=`), a run with every step, output, attempts and links; `workflows.read` |
 | POST | `/api/v1/workflows/runs/{id}/cancel` · `/retry` | cancel a waiting run (withdraws its pending approval) · retry a failed run from the failed step; `workflows.manage` |
 | GET | `/api/v1/workflows/engine` | is the background engine running, last check, emergency stop; `workflows.read` |
+| GET | `/api/v1/services` · `/api/v1/services/{id}` | catalog (`?q=&category=&active=&currency=`), hidden ones last; `services.read` |
+| POST · PATCH · DELETE | `/api/v1/services` · `/api/v1/services/{id}` | add, change (`prices: [{currency, amount}]` replaces all), hide/show (`active`), delete; `services.manage` |
 | GET | `/api/v1/notifications/unread` | unread count + latest few (`?latest=8`) for the bell |
 | POST | `/api/v1/notifications/{id}/read` · `/unread` · `/api/v1/notifications/read-all?category=` | your own only (someone else's = 404) |
 | POST | `/api/v1/leads/{id}/convert` | `{client_id?}`: create a client from the lead (409 `name_taken` / `email_taken` with the existing client so the UI can offer linking) or link an existing one; stage becomes won; `leads.manage` + `clients.manage` |

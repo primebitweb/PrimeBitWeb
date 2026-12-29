@@ -1,0 +1,258 @@
+{
+  "_about": "PrimeBitWeb starting catalog, from primebitweb.github.io and market prices checked in December 2026 (1 USD ≈ 54 EGP, 1 SAR ≈ 14.4 EGP). Loaded only by scripts/services-import.ps1, which adds the services that are missing by name and never changes or re-adds what you edited or deleted. The pricing rules are in docs/pricing-guide.md.",
+  "services": [
+    {
+      "name": "Launch — business website",
+      "name_ar": "باقة الانطلاق — موقع شركة",
+      "category": "website",
+      "pricing": "fixed",
+      "delivery_days": 14,
+      "sort_order": 10,
+      "prices": {"EGP": 12000, "SAR": 2500, "USD": 450},
+      "includes": [
+        "حتى 5 صفحات بلغة واحدة",
+        "تصميم متجاوب للموبايل أولاً",
+        "نموذج تواصل وزر واتساب",
+        "تهيئة SEO داخلي وضبط السرعة",
+        "جلسة تدريب واحدة وفيديو تسليم مسجّل",
+        "دعم 30 يوم بعد الإطلاق"
+      ],
+      "description": "A fast, clean website for a business that needs to be found and contacted. Delivered in 1–2 weeks.",
+      "description_ar": "موقع سريع وواضح لنشاط محتاج يظهر ويستقبل تواصل العملاء. التسليم خلال 1–2 أسبوع."
+    },
+    {
+      "name": "Business — bilingual company site",
+      "name_ar": "باقة الأعمال — موقع شركة بلغتين",
+      "category": "website",
+      "pricing": "fixed",
+      "delivery_days": 28,
+      "sort_order": 20,
+      "prices": {"EGP": 25000, "SAR": 5500, "USD": 1100},
+      "includes": [
+        "حتى 10 صفحات بالعربي والإنجليزي مع RTL صحيح",
+        "تصميم خاص على Figma",
+        "مدونة أو أخبار",
+        "Google Analytics و Search Console و Schema",
+        "حجز ونماذج وتجميع عملاء من واتساب",
+        "تدريب وفيديو تسليم مسجّل",
+        "دعم 60 يوم بعد الإطلاق"
+      ],
+      "description": "A bilingual company website with a custom design, built to win trust and leads. Delivered in 2–4 weeks.",
+      "description_ar": "موقع شركة بلغتين بتصميم خاص، معمول يكسب ثقة العميل ويجيب طلبات. التسليم خلال 2–4 أسابيع."
+    },
+    {
+      "name": "Store — WooCommerce store",
+      "name_ar": "باقة المتجر — متجر ووكومرس",
+      "category": "online_store",
+      "pricing": "fixed",
+      "delivery_days": 28,
+      "sort_order": 30,
+      "prices": {"EGP": 30000, "SAR": 6500, "USD": 1300},
+      "includes": [
+        "رفع حتى 50 منتج مع المتغيرات",
+        "بوابتين دفع + الدفع عند الاستلام",
+        "مناطق شحن وكوبونات",
+        "استرجاع السلات المتروكة",
+        "متجر ملك العميل بالكامل",
+        "تدريب الفريق وفيديو تسليم مسجّل",
+        "دعم 60 يوم بعد الإطلاق"
+      ],
+      "description": "A WooCommerce store the client owns, ready to sell with local payments and shipping. Delivered in 3–4 weeks.",
+      "description_ar": "متجر ووكومرس ملك العميل، جاهز للبيع بالدفع والشحن المحلي. التسليم خلال 3–4 أسابيع."
+    },
+    {
+      "name": "Store Pro — growing store",
+      "name_ar": "باقة المتجر برو — متجر بينمو",
+      "category": "online_store",
+      "pricing": "fixed",
+      "delivery_days": 42,
+      "sort_order": 40,
+      "prices": {"EGP": 55000, "SAR": 12000, "USD": 2400},
+      "includes": [
+        "كل ما في باقة المتجر",
+        "رفع حتى 200 منتج بالعربي والإنجليزي",
+        "فلاتر متقدمة وتقييمات",
+        "تتبع التجارة الإلكترونية GA4 و Meta",
+        "تحسين السرعة (Core Web Vitals)",
+        "دعم 90 يوم بعد الإطلاق"
+      ],
+      "description": "The most chosen package: a bilingual store with tracking and speed work, for brands that already sell. Delivered in 4–6 weeks.",
+      "description_ar": "الباقة الأكثر طلبًا: متجر بلغتين مع تتبع وتحسين سرعة، لبراند بيبيع فعلاً. التسليم خلال 4–6 أسابيع."
+    },
+    {
+      "name": "Marketplace & B2B",
+      "name_ar": "منصة متعددة البائعين و B2B",
+      "category": "online_store",
+      "pricing": "starting_from",
+      "delivery_days": 70,
+      "sort_order": 50,
+      "prices": {"EGP": 120000, "SAR": 25000, "USD": 5000},
+      "includes": [
+        "Dokan متعدد البائعين أو متجر جملة B2B",
+        "لوحات تحكم للبائعين وعمولات ومدفوعات",
+        "أسعار متدرجة وطلبات عروض أسعار",
+        "حسابات شركات وموافقات",
+        "تكاملات حسب الحاجة (تُسعّر بعد تحديد النطاق)",
+        "تدريب وفيديو تسليم مسجّل"
+      ],
+      "description": "Multi-vendor marketplaces and wholesale stores. Price starts here and is fixed after a scoping session. 6–10 weeks.",
+      "description_ar": "منصات متعددة البائعين ومتاجر جملة. السعر يبدأ من هنا ويتحدد نهائيًا بعد جلسة تحديد النطاق. 6–10 أسابيع."
+    },
+    {
+      "name": "Care — monthly maintenance",
+      "name_ar": "خطة العناية — صيانة شهرية",
+      "category": "maintenance",
+      "pricing": "monthly",
+      "sort_order": 60,
+      "prices": {"EGP": 2000, "SAR": 350, "USD": 65},
+      "includes": [
+        "تحديثات مُختبرة للووردبريس والإضافات والقالب",
+        "نسخ احتياطي يومي",
+        "حماية ومراقبة تشغيل الموقع",
+        "تقرير شهري بلغة بسيطة"
+      ],
+      "description": "Keeps a website safe, backed up and up to date.",
+      "description_ar": "بتخلي الموقع آمن ومتحدّث وعليه نسخة احتياطية دايمًا."
+    },
+    {
+      "name": "Care Plus — maintenance and small edits",
+      "name_ar": "خطة العناية بلس — صيانة وتعديلات صغيرة",
+      "category": "maintenance",
+      "pricing": "monthly",
+      "sort_order": 70,
+      "prices": {"EGP": 3500, "SAR": 650, "USD": 120},
+      "includes": [
+        "كل ما في خطة العناية",
+        "أولوية في إصلاح الأعطال",
+        "تعديلات صغيرة حتى ساعتين في الشهر",
+        "فحص سرعة شهري"
+      ],
+      "description": "Care plus priority fixes and up to two hours of small edits a month.",
+      "description_ar": "خطة العناية + أولوية في الإصلاح وتعديلات صغيرة لحد ساعتين في الشهر."
+    },
+    {
+      "name": "Store Care — store maintenance",
+      "name_ar": "عناية المتاجر — صيانة متجر",
+      "category": "maintenance",
+      "pricing": "monthly",
+      "sort_order": 80,
+      "prices": {"EGP": 5500, "SAR": 1100, "USD": 200},
+      "includes": [
+        "كل ما في خطة العناية",
+        "فحص دورة الطلب والدفع والشحن",
+        "حل تعارض الإضافات",
+        "4 ساعات مطوّر في الشهر"
+      ],
+      "description": "Maintenance for WooCommerce stores, with order-flow checks and four developer hours a month.",
+      "description_ar": "صيانة لمتاجر ووكومرس مع فحص دورة الطلب و4 ساعات مطوّر في الشهر."
+    },
+    {
+      "name": "SEO Start",
+      "name_ar": "سيو البداية",
+      "category": "seo",
+      "pricing": "monthly",
+      "sort_order": 90,
+      "prices": {"EGP": 6000, "SAR": 1500, "USD": 300},
+      "includes": [
+        "إصلاحات تقنية",
+        "خريطة كلمات مفتاحية",
+        "تحسين داخلي للصفحات",
+        "Google Business Profile و SEO محلي",
+        "تقرير شهري بلغة بسيطة",
+        "حد أدنى 3 شهور"
+      ],
+      "description": "The SEO foundation for a local business, run with a dedicated SEO specialist. Three-month minimum.",
+      "description_ar": "أساس السيو لنشاط محلي مع متخصص سيو. حد أدنى 3 شهور."
+    },
+    {
+      "name": "SEO Growth",
+      "name_ar": "سيو النمو",
+      "category": "seo",
+      "pricing": "monthly",
+      "sort_order": 100,
+      "prices": {"EGP": 12000, "SAR": 3000, "USD": 600},
+      "includes": [
+        "كل ما في سيو البداية",
+        "محتوى شهري",
+        "بناء سلطة الموقع (روابط وإشارات)",
+        "حد أدنى 3 شهور"
+      ],
+      "description": "SEO Start plus monthly content and authority building. Three-month minimum.",
+      "description_ar": "سيو البداية + محتوى شهري وبناء سلطة للموقع. حد أدنى 3 شهور."
+    },
+    {
+      "name": "SEO Store",
+      "name_ar": "سيو المتاجر",
+      "category": "seo",
+      "pricing": "monthly",
+      "sort_order": 110,
+      "prices": {"EGP": 15000, "SAR": 3500, "USD": 700},
+      "includes": [
+        "سيو الأقسام والمنتجات",
+        "Schema للمنتجات",
+        "محتوى للتجارة الإلكترونية",
+        "تقرير شهري",
+        "حد أدنى 3 شهور"
+      ],
+      "description": "SEO for online stores: categories, products, schema and e-commerce content. Three-month minimum.",
+      "description_ar": "سيو للمتاجر: الأقسام والمنتجات والـ Schema ومحتوى التجارة الإلكترونية. حد أدنى 3 شهور."
+    },
+    {
+      "name": "Integrations",
+      "name_ar": "التكاملات والربط",
+      "category": "custom_development",
+      "pricing": "starting_from",
+      "sort_order": 120,
+      "prices": {"EGP": 15000, "SAR": 3000, "USD": 600},
+      "includes": [
+        "ربط ERPNext أو CRM",
+        "واجهات الدفع والشحن وواتساب",
+        "السعر النهائي بعد تحديد النطاق"
+      ],
+      "description": "Connecting a site or store to ERPNext, a CRM, payment, shipping or WhatsApp APIs. Priced per integration after scoping.",
+      "description_ar": "ربط الموقع أو المتجر بـ ERPNext أو CRM أو واجهات الدفع والشحن وواتساب. يتسعّر لكل تكامل بعد تحديد النطاق."
+    },
+    {
+      "name": "Product upload — 50 products",
+      "name_ar": "رفع منتجات — كل 50 منتج",
+      "category": "other",
+      "pricing": "fixed",
+      "delivery_days": 3,
+      "sort_order": 130,
+      "prices": {"EGP": 2500, "SAR": 500, "USD": 100},
+      "includes": [
+        "رفع 50 منتج بالصور والمتغيرات والأسعار",
+        "وصف منتجات بمساعدة الذكاء الاصطناعي يراجعه إنسان",
+        "العميل يوفّر الصور والبيانات"
+      ],
+      "description": "Extra product upload, per batch of 50, beyond what a package includes.",
+      "description_ar": "رفع منتجات إضافية، لكل 50 منتج، زيادة على اللي في الباقة."
+    },
+    {
+      "name": "Extra page",
+      "name_ar": "صفحة إضافية",
+      "category": "other",
+      "pricing": "fixed",
+      "delivery_days": 2,
+      "sort_order": 140,
+      "prices": {"EGP": 1500, "SAR": 300, "USD": 60},
+      "includes": ["صفحة إضافية بنفس تصميم الموقع ولغاته"],
+      "description": "One more page beyond what a package includes, in the site's design and languages.",
+      "description_ar": "صفحة زيادة على اللي في الباقة، بنفس تصميم الموقع ولغاته."
+    },
+    {
+      "name": "Development hour",
+      "name_ar": "ساعة تطوير",
+      "category": "custom_development",
+      "pricing": "hourly",
+      "sort_order": 150,
+      "prices": {"EGP": 750, "SAR": 150, "USD": 40},
+      "includes": [
+        "تعديلات وطلبات خارج نطاق الباقة",
+        "تُحسب بأجزاء نص ساعة، مع تقدير مكتوب قبل البدء"
+      ],
+      "description": "Change requests and work outside a package's scope, with a written estimate first.",
+      "description_ar": "طلبات التعديل والشغل خارج نطاق الباقة، بتقدير مكتوب قبل البدء."
+    }
+  ]
+}

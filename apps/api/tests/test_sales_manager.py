@@ -269,3 +269,15 @@ def test_catalog_prices_are_known_prices(url, model, db):
     finally:
         db.delete(svc)
         db.commit()
+
+
+def test_totals_of_known_prices_are_accepted():
+    """A first-payment total made of catalog prices written in the same draft is not flagged; a discount or a made-up total is."""
+    from app.ai.runtime import unverified_in
+
+    known = {5500, 350, 45000}
+    assert unverified_in("Business 5,500 SAR + Care 350 SAR / month. Total: 5,850 SAR", known) == set()
+    assert unverified_in("Business 5,500 SAR, 10% off: 4,950 SAR", known) == {4950}
+    assert unverified_in("Total: 5,850 SAR", known) == {5850}            # its parts are not written in the draft
+    assert unverified_in("5,500 + 350 + 45,000 = 50,850", known) == set()
+    assert unverified_in("Total 6,000 for 5,500 and 350", known) == {6000}

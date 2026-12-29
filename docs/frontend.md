@@ -137,3 +137,10 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - A Project Manager's plan keeps its "Add to project" card; a developer's plan never shows it.
 - Every report section has `min-width: 0` so a long code line scrolls inside its box instead of widening the page on a phone.
 
+## Services & packages (Phase 10.1)
+
+- `/services` (sidebar "Services & packages", `services.read`): cards with the name (Arabic or English), code, type, prices in every currency ("starting from" before the price, "per month / year / hour" after it), delivery days, and a "Hidden" badge.
+- Search, type filter, and Shown / Hidden / All (shown by default).
+- With `services.manage`: **Add a service** and **Edit** open a dialog (names, type, pricing, prices — numbers only, one per currency, add/remove a currency — includes one per line, delivery days, shown, descriptions in both languages); **Hide/Show**; **Delete** with a confirmation that suggests hiding instead.
+- Dashboard "Coming in later phases" now lists 10.2 quotations, 10.3 invoices and payments, 10.4 financial reports.
+
