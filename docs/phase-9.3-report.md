@@ -76,13 +76,15 @@ Omar researches and qualifies leads from public information, with a source for e
 | 14 | **CEO's PC after restoring the defaults** (2026-12-29 05:08): Omar researched HBR Clinics (hbrclinics.com) — WordPress/WooCommerce, bookings by WhatsApp and phone, score **70** with real page sources; Laila's strategy for the same lead built on it | **PASS** |
 | 15 | Fixes from those screenshots: Arabic page addresses shown readable (not %d8%a7…); numbered steps packed in one sentence ("1. … 2. … 3.") split into separate items in every report — years and prices never split | PASS (363 backend, 13/13 browser) |
 
+| 16 | **CEO** (2026-12-29 05:19): approved ("ابدا المرحلة الجديدة") | **PASS** |
+
 Found and fixed while testing:
 - The latest-research lookup sorted by a column that doesn't exist (`created_at`). The test caught it before it could break Laila's lead tool.
 - Page timings showed in the wrong order in Arabic.
 
 ## Known issues
 
-- **A real run on the CEO's PC is still to do.** It needs internet access to reach real websites. Some sites block automated readers or need JavaScript to show content; then Omar says the site could not be read and works from the record.
+- Some sites block automated readers or need JavaScript to show content; then Omar says the site could not be read and works from the record.
 - Omar doesn't discover new businesses; that's Phase 11b by design.
 - The website reader connects directly, not through a proxy. That is normal for a home or office PC.
 - Next: 9.4 WordPress Developer, the most sensitive (client websites). It will start with read-only checks and drafts, and any change will need approval.
