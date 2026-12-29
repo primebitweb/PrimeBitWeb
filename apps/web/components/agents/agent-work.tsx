@@ -661,6 +661,8 @@ function Checks({ task }: { task: AgentTaskDetail }) {
               <Badge tone={x.ok ? "accent" : x.permitted ? "danger" : "warn"}>
                 {td(`tool_${x.key}`, x.key)}
                 {!x.ok && ` — ${x.permitted ? t("rpToolFailed") : t("rpToolNotPermitted")}`}
+                {/* the error's type helps find the cause quickly (it never holds data or secrets) */}
+                {!x.ok && x.permitted && x.error && <bdi className="font-mono"> ({x.error})</bdi>}
               </Badge>
             </li>
           ))}
