@@ -51,6 +51,13 @@ class Settings(BaseSettings):
     # The company's local time zone: decides what "today" means for follow-ups (IANA name).
     company_timezone: str = "Africa/Cairo"
 
+    # Printed at the top of quotations (Phase 10.2). Leave a value empty to hide it.
+    company_name: str = "PrimeBitWeb"
+    company_website: str = "https://primebitweb.github.io"
+    company_email: str = ""
+    company_phone: str = ""
+    company_address: str = ""
+
     # AI provider (Phase 6). The backend talks to it; the key never leaves the server.
     # freellmapi: FreeLLMAPI (OpenAI-compatible /v1, Bearer unified key). The Windows desktop app
     #   (Microsoft Store / .exe) listens on http://127.0.0.1:31415/v1; a server install

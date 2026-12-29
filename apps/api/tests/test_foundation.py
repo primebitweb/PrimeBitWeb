@@ -41,6 +41,8 @@ def test_only_real_routes_are_exposed():
         "/api/v1/agents", "/api/v1/agents/catalog", "/api/v1/agents/{key}",
         "/api/v1/clients", "/api/v1/clients/{client_id}",
         "/api/v1/services", "/api/v1/services/{service_id}",
+        "/api/v1/quotations", "/api/v1/quotations/{quotation_id}", "/api/v1/quotations/{quotation_id}/status",
+        "/api/v1/quotations/{quotation_id}/duplicate", "/api/v1/quotations/from-task",
         "/api/v1/leads", "/api/v1/leads/summary", "/api/v1/leads/{lead_id}", "/api/v1/leads/{lead_id}/activities",
         "/api/v1/leads/{lead_id}/activities/{activity_id}", "/api/v1/leads/{lead_id}/convert",
         "/api/v1/projects", "/api/v1/projects/summary", "/api/v1/projects/{project_id}", "/api/v1/projects/{project_id}/milestones",

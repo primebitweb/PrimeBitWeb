@@ -955,5 +955,95 @@ UPDATE agents SET tools = '["leads.overview", "leads.pipeline", "lead.detail", "
 
 UPDATE alembic_version SET version_num='0018' WHERE alembic_version.version_num = '0017';
 
+-- Running upgrade 0018 -> 0019
+
+CREATE SEQUENCE quotation_number_seq START 1;
+
+CREATE TABLE quotations (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number INTEGER DEFAULT nextval('quotation_number_seq') NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    client_id UUID, 
+    lead_id UUID, 
+    customer_name VARCHAR(200) NOT NULL, 
+    customer_contact VARCHAR(120), 
+    customer_email VARCHAR(254), 
+    customer_phone VARCHAR(16), 
+    currency VARCHAR(3) NOT NULL, 
+    language VARCHAR(2) DEFAULT 'ar' NOT NULL, 
+    status VARCHAR(10) DEFAULT 'draft' NOT NULL, 
+    issue_date DATE NOT NULL, 
+    valid_until DATE NOT NULL, 
+    discount_type VARCHAR(10) DEFAULT 'none' NOT NULL, 
+    discount_value NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    tax_rate NUMERIC(5, 2) DEFAULT '0' NOT NULL, 
+    tax_label VARCHAR(40), 
+    subtotal NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    discount_amount NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    tax_amount NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    total NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    recurring_monthly NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    recurring_yearly NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    notes TEXT, 
+    terms TEXT, 
+    sent_at TIMESTAMP WITH TIME ZONE, 
+    decided_at TIMESTAMP WITH TIME ZONE, 
+    source_task_id UUID, 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_quotations PRIMARY KEY (id), 
+    CONSTRAINT ck_quotations_currency_valid CHECK (currency IN ('EGP', 'USD', 'EUR', 'SAR', 'AED', 'KWD', 'QAR', 'GBP')), 
+    CONSTRAINT ck_quotations_discount_percent_range CHECK (discount_type <> 'percent' OR discount_value <= 100), 
+    CONSTRAINT ck_quotations_discount_type_valid CHECK (discount_type IN ('none', 'percent', 'amount')), 
+    CONSTRAINT ck_quotations_language_valid CHECK (language IN ('ar', 'en')), 
+    CONSTRAINT ck_quotations_status_valid CHECK (status IN ('draft', 'sent', 'accepted', 'rejected', 'cancelled')), 
+    CONSTRAINT ck_quotations_discount_not_negative CHECK (discount_value >= 0), 
+    CONSTRAINT ck_quotations_title_not_blank CHECK (length(trim(title)) > 0), 
+    CONSTRAINT ck_quotations_tax_rate_range CHECK (tax_rate >= 0 AND tax_rate <= 100), 
+    CONSTRAINT ck_quotations_total_not_negative CHECK (total >= 0), 
+    CONSTRAINT ck_quotations_valid_after_issue CHECK (valid_until >= issue_date), 
+    CONSTRAINT fk_quotations_client_id_clients FOREIGN KEY(client_id) REFERENCES clients (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_quotations_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_quotations_lead_id_leads FOREIGN KEY(lead_id) REFERENCES leads (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_quotations_source_task_id_agent_tasks FOREIGN KEY(source_task_id) REFERENCES agent_tasks (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_quotations_number UNIQUE (number)
+);
+
+CREATE INDEX ix_quotations_client_id ON quotations (client_id);
+
+CREATE INDEX ix_quotations_lead_id ON quotations (lead_id);
+
+CREATE INDEX ix_quotations_status ON quotations (status);
+
+CREATE INDEX ix_quotations_status_issue ON quotations (status, issue_date);
+
+CREATE TABLE quotation_items (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    quotation_id UUID NOT NULL, 
+    position INTEGER NOT NULL, 
+    service_id UUID, 
+    service_code VARCHAR(12), 
+    name VARCHAR(200) NOT NULL, 
+    description TEXT, 
+    pricing VARCHAR(20) DEFAULT 'fixed' NOT NULL, 
+    quantity NUMERIC(10, 2) DEFAULT '1' NOT NULL, 
+    unit_price NUMERIC(14, 2) NOT NULL, 
+    line_total NUMERIC(14, 2) NOT NULL, 
+    CONSTRAINT pk_quotation_items PRIMARY KEY (id), 
+    CONSTRAINT ck_quotation_items_pricing_valid CHECK (pricing IN ('fixed', 'starting_from', 'hourly', 'monthly', 'yearly')), 
+    CONSTRAINT ck_quotation_items_name_not_blank CHECK (length(trim(name)) > 0), 
+    CONSTRAINT ck_quotation_items_quantity_positive CHECK (quantity > 0), 
+    CONSTRAINT ck_quotation_items_unit_price_not_negative CHECK (unit_price >= 0), 
+    CONSTRAINT fk_quotation_items_quotation_id_quotations FOREIGN KEY(quotation_id) REFERENCES quotations (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_quotation_items_service_id_services FOREIGN KEY(service_id) REFERENCES services (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_quotation_items_quotation_id ON quotation_items (quotation_id);
+
+CREATE TRIGGER trg_quotations_updated_at BEFORE UPDATE ON quotations FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0019' WHERE alembic_version.version_num = '0018';
+
 COMMIT;
 
