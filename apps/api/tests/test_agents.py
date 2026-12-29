@@ -79,7 +79,7 @@ def test_catalog(ceo):
     assert {"email.send", "client.contact", "social.publish", "proposal.send", "payment.make", "website.modify", "data.delete"} == ext
     assert {t["key"] for t in c["tools"]} == {"tasks.overview", "projects.overview", "leads.overview", "approvals.overview",
                                                "clients.overview", "activity.recent", "project.detail", "team.workload",
-                                               "leads.pipeline", "lead.detail", "website.check", "site.audit"}
+                                               "leads.pipeline", "lead.detail", "website.check", "site.audit", "services.catalog"}
     assert all(t["group"] == "read" for t in c["tools"]) and c["activation_requires_model"] is True
 
 

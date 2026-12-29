@@ -901,5 +901,59 @@ UPDATE agents SET tools = '["projects.overview", "project.detail", "site.audit"]
 
 UPDATE alembic_version SET version_num='0017' WHERE alembic_version.version_num = '0016';
 
+-- Running upgrade 0017 -> 0018
+
+CREATE SEQUENCE service_number_seq START 1;
+
+CREATE TABLE services (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number INTEGER DEFAULT nextval('service_number_seq') NOT NULL, 
+    name VARCHAR(150) NOT NULL, 
+    name_ar VARCHAR(150), 
+    category VARCHAR(30) DEFAULT 'website' NOT NULL, 
+    pricing VARCHAR(20) DEFAULT 'fixed' NOT NULL, 
+    description TEXT, 
+    description_ar TEXT, 
+    includes JSONB DEFAULT '[]'::jsonb NOT NULL, 
+    delivery_days INTEGER, 
+    active BOOLEAN DEFAULT true NOT NULL, 
+    sort_order INTEGER DEFAULT 0 NOT NULL, 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_services PRIMARY KEY (id), 
+    CONSTRAINT ck_services_category_valid CHECK (category IN ('website', 'online_store', 'landing_page', 'redesign', 'maintenance', 'seo', 'hosting', 'custom_development', 'other')), 
+    CONSTRAINT ck_services_includes_is_list CHECK (jsonb_typeof(includes) = 'array'), 
+    CONSTRAINT ck_services_pricing_valid CHECK (pricing IN ('fixed', 'starting_from', 'hourly', 'monthly', 'yearly')), 
+    CONSTRAINT ck_services_delivery_days_range CHECK (delivery_days IS NULL OR delivery_days BETWEEN 1 AND 365), 
+    CONSTRAINT ck_services_name_not_blank CHECK (length(trim(name)) > 0), 
+    CONSTRAINT fk_services_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_services_number UNIQUE (number)
+);
+
+CREATE INDEX ix_services_active_sort ON services (active, sort_order);
+
+CREATE UNIQUE INDEX uq_services_name ON services (lower(name));
+
+CREATE TABLE service_prices (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    service_id UUID NOT NULL, 
+    currency VARCHAR(3) NOT NULL, 
+    amount NUMERIC(14, 2) NOT NULL, 
+    CONSTRAINT pk_service_prices PRIMARY KEY (id), 
+    CONSTRAINT ck_service_prices_currency_valid CHECK (currency IN ('EGP', 'USD', 'EUR', 'SAR', 'AED', 'KWD', 'QAR', 'GBP')), 
+    CONSTRAINT ck_service_prices_amount_positive CHECK (amount > 0), 
+    CONSTRAINT fk_service_prices_service_id_services FOREIGN KEY(service_id) REFERENCES services (id) ON DELETE CASCADE, 
+    CONSTRAINT one_price_per_currency UNIQUE (service_id, currency)
+);
+
+CREATE INDEX ix_service_prices_service_id ON service_prices (service_id);
+
+CREATE TRIGGER trg_services_updated_at BEFORE UPDATE ON services FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE agents SET tools = '["leads.overview", "leads.pipeline", "lead.detail", "services.catalog"]'::jsonb WHERE key = 'sales-manager' AND tools = '["leads.overview", "leads.pipeline", "lead.detail"]'::jsonb;
+
+UPDATE alembic_version SET version_num='0018' WHERE alembic_version.version_num = '0017';
+
 COMMIT;
 
