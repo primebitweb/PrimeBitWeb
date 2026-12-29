@@ -1097,3 +1097,96 @@ export const getService = (id: string) => apiGet<ServiceDetail>(servicePath(id))
 export const createService = (body: ServiceInput) => apiPost<ServiceDetail>("/services", body);
 export const updateService = (id: string, body: ServiceInput) => apiFetch<ServiceDetail>(servicePath(id), { method: "PATCH", body: JSON.stringify(body) });
 export const deleteService = (id: string) => apiFetch<void>(servicePath(id), { method: "DELETE" });
+
+// ---------- quotations (Phase 10.2) ----------
+export const QUOTATION_STATUSES = ["draft", "sent", "accepted", "rejected", "cancelled"] as const;
+export type QuotationStatus = (typeof QUOTATION_STATUSES)[number];
+export type DiscountType = "none" | "percent" | "amount";
+export type QuotationLine = {
+  id: string;
+  position: number;
+  service_id: string | null;
+  service_code: string | null;
+  name: string;
+  description: string | null;
+  pricing: PricingType;
+  quantity: string;
+  unit_price: string;
+  line_total: string;
+};
+export type QuotationCustomer = { kind: "client" | "lead" | null; id: string | null; name: string; contact: string | null; email: string | null; phone: string | null };
+export type QuotationItem = {
+  id: string;
+  code: string;
+  title: string;
+  status: QuotationStatus;
+  is_expired: boolean;
+  customer: QuotationCustomer;
+  currency: Currency;
+  language: "ar" | "en";
+  issue_date: string;
+  valid_until: string;
+  total: string;
+  recurring_monthly: string;
+  recurring_yearly: string;
+  updated_at: string;
+};
+export type QuotationDetail = QuotationItem & {
+  items: QuotationLine[];
+  discount_type: DiscountType;
+  discount_value: string;
+  tax_rate: string;
+  tax_label: string | null;
+  subtotal: string;
+  discount_amount: string;
+  tax_amount: string;
+  notes: string | null;
+  terms: string | null;
+  sent_at: string | null;
+  decided_at: string | null;
+  source_task: { id: string; code: string } | null;
+  company: { name: string; website: string | null; email: string | null; phone: string | null; address: string | null };
+  created_at: string;
+  warnings: string[];
+};
+export type QuotationLineInput = {
+  service_id?: string | null;
+  name?: string | null;
+  description?: string | null;
+  pricing?: PricingType;
+  quantity?: string;
+  unit_price?: string | null;
+};
+export type QuotationInput = {
+  title?: string;
+  client_id?: string | null;
+  lead_id?: string | null;
+  currency?: Currency;
+  language?: "ar" | "en";
+  issue_date?: string;
+  valid_until?: string;
+  discount_type?: DiscountType;
+  discount_value?: string;
+  tax_rate?: string;
+  tax_label?: string | null;
+  notes?: string | null;
+  terms?: string | null;
+  items?: QuotationLineInput[];
+};
+export type QuotationQuery = { q?: string; status?: QuotationStatus | "expired" | "open"; client_id?: string; lead_id?: string; limit?: number };
+const quotationPath = (id: string) => `/quotations/${encodeURIComponent(id)}`;
+export function listQuotations(query: QuotationQuery = {}) {
+  const params = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v !== undefined && v !== "") params.set(k, String(v));
+  const qs = params.toString();
+  return apiGet<{ items: QuotationItem[]; total: number }>(`/quotations${qs ? `?${qs}` : ""}`);
+}
+export const getQuotation = (id: string) => apiGet<QuotationDetail>(quotationPath(id));
+export const createQuotation = (body: QuotationInput) => apiPost<QuotationDetail>("/quotations", body);
+export const updateQuotation = (id: string, body: QuotationInput) =>
+  apiFetch<QuotationDetail>(quotationPath(id), { method: "PATCH", body: JSON.stringify(body) });
+export const setQuotationStatus = (id: string, status: Exclude<QuotationStatus, "draft">) =>
+  apiPost<QuotationDetail>(`${quotationPath(id)}/status`, { status });
+export const duplicateQuotation = (id: string) => apiPost<QuotationDetail>(`${quotationPath(id)}/duplicate`, {});
+export const deleteQuotation = (id: string) => apiFetch<void>(quotationPath(id), { method: "DELETE" });
+export const quotationFromTask = (taskId: string, draft: number) => apiPost<QuotationDetail>("/quotations/from-task", { task_id: taskId, draft });

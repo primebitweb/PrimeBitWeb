@@ -16,6 +16,7 @@ const FILTERS = [
   { key: "filterAI", action: "ai." },
   { key: "filterWorkflows", action: "workflow." },
   { key: "filterServices", action: "service." },
+  { key: "filterQuotations", action: "quotation." },
 ] as const;
 
 function ActivityPage() {

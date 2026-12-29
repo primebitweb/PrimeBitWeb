@@ -1,5 +1,6 @@
 "use client";
 
+import { QuotationsCard } from "@/components/quotations/quotations-card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -325,6 +326,8 @@ export function ClientDetail({ clientId }: { clientId: string }) {
               <Row label={t("clAddedBy")}>{c.created_by?.full_name ?? dash}</Row>
             </dl>
           </Card>
+
+          <QuotationsCard clientId={c.id} />
 
           <Card title={t("clNotes")} id="notes-title">
             {c.notes ? (

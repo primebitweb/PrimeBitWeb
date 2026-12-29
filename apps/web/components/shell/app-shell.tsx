@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  IconActivity, IconBot, IconPackage, IconWorkflow, IconBriefcase, IconBuilding, IconChecklist, IconShieldCheck, IconSparkle, IconFolder, IconTarget, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
+  IconActivity, IconBot, IconFileText,
+  IconPackage, IconWorkflow, IconBriefcase, IconBuilding, IconChecklist, IconShieldCheck, IconSparkle, IconFolder, IconTarget, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
 } from "@/components/icons";
 import { Skeleton } from "@/components/ui";
 import type { MessageKey } from "@/lib/i18n";
@@ -24,6 +25,7 @@ const NAV: NavItem[] = [
   { href: "/clients", label: "navClients", icon: IconBriefcase, permission: "clients.read" },
   { href: "/projects", label: "navProjects", icon: IconFolder, permission: "projects.read" },
   { href: "/services", label: "navServices", icon: IconPackage, permission: "services.read" },
+  { href: "/quotations", label: "navQuotations", icon: IconFileText, permission: "quotations.read" },
   { href: "/tasks", label: "navTasks", icon: IconChecklist, permission: "tasks.read" },
   { href: "/workflows", label: "navWorkflows", icon: IconWorkflow, permission: "workflows.read" },
   { href: "/approvals", label: "navApprovals", icon: IconShieldCheck, permission: "approvals.read" },

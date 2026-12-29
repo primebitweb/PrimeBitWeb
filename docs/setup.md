@@ -145,6 +145,12 @@ Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_c
    It adds only services whose name is missing, so running it again never overwrites your edits. Then review the prices at http://localhost:3000/services (or **Add a service** for anything else you sell).
 2. Laila (Sales Manager) quotes only from these prices; if her "Default settings" card shows **Services & prices** missing, press **Restore the defaults**.
 
+## 3l. Quotations (from Phase 10.2)
+
+1. Optional: in `.env`, set what is printed at the top of quotations — `COMPANY_NAME`, `COMPANY_WEBSITE`, `COMPANY_EMAIL`, `COMPANY_PHONE`, `COMPANY_ADDRESS` (empty values are hidden) — and restart `dev.ps1`.
+2. http://localhost:3000/quotations → **New quotation**, or **New quotation** on a lead's page, or **Make a quotation** under a Sales Manager draft.
+3. **Print / PDF** → "Save as PDF", send it yourself, then **Mark as sent**.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

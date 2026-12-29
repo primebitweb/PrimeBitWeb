@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { type FormEvent, type ReactNode, useCallback, useState } from "react";
 import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorBox, inputClass, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
+import { WARNINGS_KEY } from "@/components/quotations/quotation-detail";
 import { useApi } from "@/hooks/use-api";
 import {
   addAgentNote,
@@ -22,6 +24,7 @@ import {
   listAgentTasks,
   listLeads,
   listProjects,
+  quotationFromTask,
   runAgentTask,
   updateAgent,
 } from "@/lib/api";
@@ -571,7 +574,10 @@ function SalesSections({ task }: { task: AgentTaskDetail }) {
                     <Badge>{td(`draft_${d.type}`, d.type)}</Badge>
                     {d.title}
                   </p>
-                  <CopyButton text={d.content} />
+                  <span className="flex flex-wrap gap-1.5">
+                    {(d.type === "quotation" || d.type === "proposal") && task.lead && <MakeQuotation taskId={task.id} draft={i} />}
+                    <CopyButton text={d.content} />
+                  </span>
                 </div>
                 <p className="mt-2 whitespace-pre-line text-sm leading-relaxed" dir="auto">{d.content}</p>
               </li>
@@ -580,6 +586,41 @@ function SalesSections({ task }: { task: AgentTaskDetail }) {
           <p className="text-xs text-muted">{t("rpDraftsNote")}</p>
         </Section>
       )}
+    </>
+  );
+}
+
+/** Start a draft quotation from this draft: the platform takes the lead and prices the SRV- codes it names from the catalog. */
+function MakeQuotation({ taskId, draft }: { taskId: string; draft: number }) {
+  const { t } = usePrefs();
+  const session = useSession();
+  const router = useRouter();
+  const errorText = useApiErrorText();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!session.can("quotations.manage")) return null;
+  async function make() {
+    setBusy(true);
+    setError(null);
+    try {
+      const q = await quotationFromTask(taskId, draft);
+      try {
+        if (q.warnings.length) sessionStorage.setItem(WARNINGS_KEY(q.id), JSON.stringify(q.warnings));
+      } catch {
+        /* storage unavailable: the quotation still opens */
+      }
+      router.push(`/quotations/${q.id}`);
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <>
+      <Button className="h-7 px-2 text-xs" onClick={() => void make()} disabled={busy} data-testid="draft-to-quotation">
+        {t("qFromDraft")}
+      </Button>
+      {error && <span role="alert" className="text-xs text-danger">{error}</span>}
     </>
   );
 }
