@@ -65,7 +65,7 @@ Write price offers for leads and clients from the catalog, print them or save th
 | 6 | From a Sales Manager draft: lead, SAR, Arabic; 3 named services → lines; the AI's 99,999 ignored; total 5,850; warnings for SRV-9999 and a missing SAR price; English draft with no codes → empty draft + warning; bad draft or task → 404 | PASS |
 | 7 | ESLint, `tsc`, `next build` | PASS |
 | 8 | Browser, 23 checks: dashboard; empty list; new for a SAR lead (currency follows, catalog price 5,500, numbers-only price, live preview 6,345); saved document and platform total; then 350 per month; print hides the app and shows only the document (A4 PDF rendered); edit (no discount → 7,050, terms editable); mark sent → locked; copy and delete copy; accept; filter; lead page card; Laila's draft → quotation 5,850 with warnings; activity log; document stays Arabic on an English screen; mobile 390 px without overflow; viewer can only print; no page errors | PASS 23/23 |
-| 9 | Upgrade from 10.1 (0018) with data → 0019: +2 permissions, `test.ps1` | see the PR |
+| 9 | Upgrade from 10.1 (0018) with data (15 services) → 0019: +2 permissions (30), services kept, AI employees match their defaults, `test.ps1` "All checks passed" | PASS |
 
 ## Known issues
 
