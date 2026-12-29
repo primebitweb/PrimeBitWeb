@@ -106,3 +106,33 @@ def test_update_prices_hide_delete_and_audit(url, db):
     assert actions == ["service.created", "service.updated", "service.hidden", "service.deleted"]
     upd = db.scalar(select(AuditLog).where(AuditLog.action == "service.updated", AuditLog.entity_id == sid))
     assert upd.details["changes"]["prices"] == [{"EGP": "45000.00", "SAR": "6500.50"}, {"EGP": "50000.00", "USD": "1200.00"}]
+
+
+def test_services_import_adds_missing_only(url, db, capsys):
+    """scripts/services-import.ps1: the starting catalog is valid, added once, and never overwrites an edited service."""
+    import json
+
+    from app.cli import services_import
+    from app.db.seed import SEEDS
+
+    seed = json.loads((SEEDS / "services.json").read_text(encoding="utf-8"))["services"]
+    names = [s["name"] for s in seed]
+    assert len(names) == len(set(n.lower() for n in names))
+    assert all({"EGP", "SAR", "USD"} <= set(s["prices"]) for s in seed)
+
+    db.add(Service(name=seed[0]["name"].upper(), category="website", pricing="fixed", includes=[]))  # already there, edited by the CEO
+    db.commit()
+    assert services_import(db) == 0
+    out = capsys.readouterr().out
+    assert f"{len(seed) - 1} added, 1 already" in out
+    rows = {s.name: s for s in db.scalars(select(Service)).all()}
+    assert len(rows) == len(seed)
+    assert rows[seed[0]["name"].upper()].prices == []  # left as it is
+    store = rows["Store Pro — growing store"]
+    assert {p.currency: int(p.amount) for p in store.prices} == {"EGP": 55000, "SAR": 12000, "USD": 2400}
+    assert store.code.startswith("SRV-") and store.delivery_days == 42 and store.includes
+    assert rows["Development hour"].pricing == "hourly" and rows["Care — monthly maintenance"].pricing == "monthly"
+    logged = db.scalars(select(AuditLog).where(AuditLog.action == "service.created", AuditLog.actor_label == "cli services-import")).all()
+    assert len(logged) == len(seed) - 1
+    assert services_import(db) == 0  # second run adds nothing
+    assert "0 added" in capsys.readouterr().out

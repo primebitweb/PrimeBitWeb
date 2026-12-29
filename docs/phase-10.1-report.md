@@ -47,6 +47,11 @@ Audit: `service.created`, `updated`, `hidden`, `shown`, `deleted`, with old → 
 - Catalog prices count as known amounts, so they aren't flagged.
 - `0018` gives her the tool if her tools were still the 9.2 defaults. Otherwise her "Default settings" card shows it missing.
 
+**Starting catalog** (CEO request after the first report):
+- `database/seeds/services.json`: the 5 packages, 3 care plans and 3 SEO plans from primebitweb.github.io, plus integrations, product upload, extra page and the development hour, each with EGP, SAR and USD prices researched against the December 2026 market.
+- `scripts/services-import.ps1` (`python -m app.cli services-import`): adds services whose name is missing, validated with the API rules, recorded in the activity log; never changes or re-adds what the CEO edited.
+- `docs/pricing-guide.md`: market position, 12 pricing rules (per-market prices, tiers, hours per package, 50/30/20 payments, founding-client 20%, discount limits, annual prepay, rush +25%, revisions, exclusions, minimum project, price review) and the price table with sources.
+
 **Screens.**
 - `/services`: cards with prices in every currency. "Starting from" comes before the price; per month, year or hour comes after it.
 - Search and filters.
@@ -59,13 +64,14 @@ Audit: `service.created`, `updated`, `hidden`, `shown`, `deleted`, with old → 
 
 | # | Scenario | Result |
 |---|---|---|
-| 1 | Backend `pytest`: 373 tests (3 new for the catalog, 1 for Laila's prices; counts, tables, routes and Laila's defaults updated) | PASS 373/373 |
+| 1 | Backend `pytest`: 374 tests (4 new for the catalog, 1 for Laila's prices; counts, tables, routes and Laila's defaults updated) | PASS 374/374 |
 | 2 | Create (spaces cleaned, empty "includes" dropped, prices with 2 decimals), list order (hidden last), filters (shown, hidden, currency, type, Arabic and English search), detail, viewer can read | PASS |
 | 3 | Refused: duplicate name (case ignored), two prices in one currency, amount 0, unknown currency, 3 decimals, unknown type or pricing, 0 delivery days, blank name, 21 "includes", bad id | PASS |
 | 4 | Prices replaced (SAR removed, USD added), hide, empty name refused, viewer 403 on add/change/delete, delete; audit created → updated (old/new prices) → hidden → deleted | PASS |
 | 5 | Laila: a lead strategy reads `lead.detail` + `services.catalog`; **12,500 from the catalog is not flagged**; a pipeline review does not read the catalog | PASS |
 | 6 | ESLint, `tsc`, `next build` | PASS |
 | 7 | Browser, 14 checks: dashboard list; empty state; amount keeps numbers only ("45,000abc" → 45000); add with EGP + SAR, includes and delivery; card and prices; edit (new price, SAR removed); hide → Hidden filter; duplicate name refused; delete; activity log entries; viewer read-only; English; 390 px; no page errors | PASS 14/14 |
+| 7b | `services-import`: the seed file is valid (unique names, EGP/SAR/USD for each), a service the CEO already has is left as it is, the others are added with codes, prices, delivery and includes, audit entries, a second run adds nothing | PASS |
 | 8 | Upgrade from `main` (Phase 9, 0017) with data → 0018: +2 permissions (28), Laila gets `services.catalog`, data kept, `agents-defaults.ps1` all match; `test.ps1` "All checks passed" | PASS |
 
 ## Known issues

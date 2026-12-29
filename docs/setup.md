@@ -138,7 +138,11 @@ Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_c
 
 ## 3k. Services & packages (from Phase 10.1)
 
-1. Open http://localhost:3000/services and press **Add a service** for each package you sell, with its prices (EGP for Egypt, SAR for Saudi Arabia…).
+1. Add the starting catalog (the packages from primebitweb.github.io with suggested EGP / SAR / USD prices; rules in `docs/pricing-guide.md`):
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\scripts\services-import.ps1
+   ```
+   It adds only services whose name is missing, so running it again never overwrites your edits. Then review the prices at http://localhost:3000/services (or **Add a service** for anything else you sell).
 2. Laila (Sales Manager) quotes only from these prices; if her "Default settings" card shows **Services & prices** missing, press **Restore the defaults**.
 
 ## 3j. AI employees' default settings

@@ -181,6 +181,49 @@ def agents_defaults(db: Session, apply: bool) -> int:
     return 0
 
 
+def services_import(db: Session) -> int:
+    """Add the starting catalog in database/seeds/services.json: only services whose name is not in the catalog yet.
+
+    Nothing that exists is changed, and a service you deleted comes back only if you run this again. Each added
+    service is checked with the same rules as the API and recorded in the activity log.
+    """
+    import json
+
+    from pydantic import ValidationError
+
+    from app.api.v1.services import ServiceCreate, set_prices, snapshot
+    from app.db.seed import SEEDS
+    from app.models import Service
+
+    data = json.loads((SEEDS / "services.json").read_text(encoding="utf-8"))
+    added = skipped = 0
+    for raw in data["services"]:
+        raw = {**raw, "prices": [{"currency": c, "amount": a} for c, a in raw.get("prices", {}).items()]}
+        try:
+            body = ServiceCreate(**raw)
+        except ValidationError as exc:
+            raise CliError(f"services.json: {raw.get('name')!r} is not valid: {exc.errors()[0]['msg']}") from None
+        if db.scalar(select(Service.id).where(func.lower(Service.name) == body.name.lower()).limit(1)) is not None:
+            print(f"  exists   {body.name}")
+            skipped += 1
+            continue
+        s = Service(name=body.name, name_ar=body.name_ar, category=body.category, pricing=body.pricing, description=body.description,
+                    description_ar=body.description_ar, includes=body.includes or [], delivery_days=body.delivery_days,
+                    active=body.active, sort_order=body.sort_order or 0)
+        set_prices(s, body.prices or [])
+        db.add(s)
+        db.flush()
+        db.refresh(s)
+        audit.record(db, "service.created", actor_type="system", actor_label="cli services-import", entity_type="service",
+                     entity_id=s.id, details={"code": s.code, **snapshot(s)})
+        prices = ", ".join(f"{p.amount:,.0f} {p.currency}" for p in s.prices)
+        print(f"  added    {s.code}  {s.name}  ({prices})")
+        added += 1
+    db.commit()
+    print(f"\nServices: {added} added, {skipped} already in the catalog (left as they are).")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="PrimeBitWeb account administration")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -198,6 +241,7 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--model", default=None, help="model to try (default: AI_MODEL)")
     d = sub.add_parser("agents-defaults", help="compare AI employees' tools, permissions and memory with their defaults")
     d.add_argument("--apply", action="store_true", help="restore the defaults (status, model and instructions are kept)")
+    sub.add_parser("services-import", help="add the starting services and packages (database/seeds/services.json) that are missing")
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -208,6 +252,8 @@ def main(argv: list[str] | None = None) -> int:
                 return ai_test(db, settings, args.model)
             if args.cmd == "agents-defaults":
                 return agents_defaults(db, args.apply)
+            if args.cmd == "services-import":
+                return services_import(db)
             if args.cmd == "list-users":
                 users = list(db.scalars(select(User).order_by(User.created_at)))
                 if not users:
