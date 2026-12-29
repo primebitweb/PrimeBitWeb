@@ -44,6 +44,7 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/api/v1/services.py` | Services and packages catalog (Phase 10.1): list with search and filters, create, update (prices replace the list, one per currency), hide/show, delete; audited |
 | `app/api/v1/quotations.py` | Quotations (Phase 10.2): for a client or a lead, lines from the catalog (name and price copied) or typed, totals computed by the platform (subtotal − discount + tax; monthly/yearly lines also summed), draft → sent → accepted / rejected / cancelled, copy, delete drafts, start from a Sales Manager draft (SRV- codes priced from the catalog); audited. The platform never sends a quotation |
 | `app/api/v1/invoices.py` | Invoices and payments (Phase 10.3): internal records (not official e-invoices); from an accepted quotation in full or by stage (the stages of one quotation can't pass 100%, the last takes exactly what is left), or written by hand; draft → issued (locked) / cancelled (only with no payments); payments on issued invoices, never more than the balance; paid / partial / unpaid and overdue computed; owed and overdue per currency; audited |
+| `app/api/v1/reports.py` | Financial reports (Phase 10.4): read-only summary for a period, per currency and never converted — collected (payments by date), invoiced (issued invoices by date), still owed and overdue (today), per month, who owes most, quotations written and win rate, services sold (accepted quotations), payment methods |
 | `app/api/v1/agent_tasks.py` | Runtime info and metrics, tasks (give / list / detail), memory (notes, report summaries) |
 | `app/api/v1/dashboard.py` | `GET /api/v1/dashboard/summary` (real counts; blocks by permission) |
 | `app/api/v1/departments.py` | Departments CRUD |
@@ -162,6 +163,7 @@ Decisions:
 | POST · PATCH · DELETE | `/api/v1/invoices` · `/api/v1/invoices/{id}` | write a draft, change a draft, delete a draft; `invoices.manage` |
 | POST | `/api/v1/invoices/from-quotation` · `/{id}/issue` · `/{id}/cancel` · `/{id}/duplicate` | invoice an accepted quotation (`{quotation_id, percent}`), issue, cancel (no payments), copy into a new draft; `invoices.manage` |
 | POST · DELETE | `/api/v1/invoices/{id}/payments` · `/{id}/payments/{payment_id}` | record a payment (`amount ≤ balance`, not in the future, method, reference), remove one recorded by mistake; `invoices.manage` |
+| GET | `/api/v1/reports/finance` | `?from=&to=` (default: the last 12 whole months to today; at most 3 years); `finance.reports` |
 | POST · PATCH · DELETE | `/api/v1/services` · `/api/v1/services/{id}` | add, change (`prices: [{currency, amount}]` replaces all), hide/show (`active`), delete; `services.manage` |
 | GET | `/api/v1/notifications/unread` | unread count + latest few (`?latest=8`) for the bell |
 | POST | `/api/v1/notifications/{id}/read` · `/unread` · `/api/v1/notifications/read-all?category=` | your own only (someone else's = 404) |

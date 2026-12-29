@@ -25,7 +25,7 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 ## Permissions (RBAC)
 
 - Users have roles; roles have permissions (`database/seeds/roles.json`).
-- `ceo`: all 32 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `workflows.read`, `services.read`, `quotations.read`, `invoices.read`, `notifications.read`.
+- `ceo`: all 33 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `workflows.read`, `services.read`, `quotations.read`, `invoices.read`, `finance.reports`, `notifications.read`.
 - New permissions are added to existing databases by `db-init` (the seed inserts what is missing).
 - Every protected endpoint declares what it needs. No session → **401**; missing permission → **403** with the permission name, and the denial is audited.
 
@@ -70,6 +70,7 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `GET /api/v1/quotations`, `/api/v1/quotations/{id}` | `quotations.read` |
 | `POST /api/v1/quotations`, `PATCH`/`DELETE /api/v1/quotations/{id}`, `POST .../status`, `.../duplicate`, `/quotations/from-task` | `quotations.manage` |
 | `GET /api/v1/invoices`, `/api/v1/invoices/{id}` | `invoices.read` |
+| `GET /api/v1/reports/finance` | `finance.reports` |
 | `POST /api/v1/invoices`, `/from-quotation`, `PATCH`/`DELETE /api/v1/invoices/{id}`, `.../issue`, `.../cancel`, `.../duplicate`, `POST`/`DELETE .../payments` | `invoices.manage` |
 | `PATCH /api/v1/workflows/{key}`, `POST .../run`, `POST .../runs/{id}/cancel`, `/retry` | `workflows.manage` (turning on, running or retrying a workflow with AI steps also needs `agents.run`) |
 
