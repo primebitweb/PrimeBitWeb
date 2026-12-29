@@ -25,7 +25,7 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 ## Permissions (RBAC)
 
 - Users have roles; roles have permissions (`database/seeds/roles.json`).
-- `ceo`: all 30 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `workflows.read`, `services.read`, `quotations.read`, `notifications.read`.
+- `ceo`: all 32 permissions. `viewer`: `users.read`, `departments.read`, `agents.read`, `clients.read`, `leads.read`, `projects.read`, `tasks.read`, `approvals.read`, `workflows.read`, `services.read`, `quotations.read`, `invoices.read`, `notifications.read`.
 - New permissions are added to existing databases by `db-init` (the seed inserts what is missing).
 - Every protected endpoint declares what it needs. No session → **401**; missing permission → **403** with the permission name, and the denial is audited.
 
@@ -69,6 +69,8 @@ Not yet: limiting attempts per IP address across many emails (planned before any
 | `POST /api/v1/services`, `PATCH`/`DELETE /api/v1/services/{id}` | `services.manage` |
 | `GET /api/v1/quotations`, `/api/v1/quotations/{id}` | `quotations.read` |
 | `POST /api/v1/quotations`, `PATCH`/`DELETE /api/v1/quotations/{id}`, `POST .../status`, `.../duplicate`, `/quotations/from-task` | `quotations.manage` |
+| `GET /api/v1/invoices`, `/api/v1/invoices/{id}` | `invoices.read` |
+| `POST /api/v1/invoices`, `/from-quotation`, `PATCH`/`DELETE /api/v1/invoices/{id}`, `.../issue`, `.../cancel`, `.../duplicate`, `POST`/`DELETE .../payments` | `invoices.manage` |
 | `PATCH /api/v1/workflows/{key}`, `POST .../run`, `POST .../runs/{id}/cancel`, `/retry` | `workflows.manage` (turning on, running or retrying a workflow with AI steps also needs `agents.run`) |
 
 ## AI employee permissions
@@ -224,4 +226,10 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - The platform never sends a quotation. "Sent" records that a person sent it (printed or saved as PDF and shared); an AI employee still can't send proposals (`proposal.send` stays an approval request).
 - Prices on a quotation come from the catalog or are typed by a person; a quotation made from a Sales Manager draft takes only the SRV- codes from the draft and prices them from the catalog, never amounts written by the AI.
 - Totals are computed on the server; a sent quotation can't be edited or deleted (copy it to revise), so what the client received stays on record. Every change is audited.
+
+## Invoices and payments (Phase 10.3)
+
+- Invoices are internal records, not official e-invoices (e.g. Egypt's ETA). The platform never sends an invoice and never takes payments: payments are recorded by a person after the money arrived.
+- Amounts are computed on the server: totals from the lines, the amount paid from the payments (row lock on the invoice while a payment is added or removed). A payment can't exceed the balance or be dated in the future; an invoice with payments can't be cancelled or deleted (payments table: `ON DELETE RESTRICT`).
+- An issued invoice can't be edited. Every invoice and payment change is audited (`invoice.*`, `payment.recorded`, `payment.deleted` with amount, method and reference).
 

@@ -57,6 +57,8 @@ class Settings(BaseSettings):
     company_email: str = ""
     company_phone: str = ""
     company_address: str = ""
+    # Printed on invoices under "How to pay" (bank account, InstaPay address…). Empty = not printed.
+    company_payment_info: str = ""
 
     # AI provider (Phase 6). The backend talks to it; the key never leaves the server.
     # freellmapi: FreeLLMAPI (OpenAI-compatible /v1, Bearer unified key). The Windows desktop app

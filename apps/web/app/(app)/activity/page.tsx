@@ -17,6 +17,8 @@ const FILTERS = [
   { key: "filterWorkflows", action: "workflow." },
   { key: "filterServices", action: "service." },
   { key: "filterQuotations", action: "quotation." },
+  { key: "filterInvoices", action: "invoice." },
+  { key: "filterPayments", action: "payment." },
 ] as const;
 
 function ActivityPage() {

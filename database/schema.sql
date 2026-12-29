@@ -1045,5 +1045,123 @@ CREATE TRIGGER trg_quotations_updated_at BEFORE UPDATE ON quotations FOR EACH RO
 
 UPDATE alembic_version SET version_num='0019' WHERE alembic_version.version_num = '0018';
 
+-- Running upgrade 0019 -> 0020
+
+CREATE SEQUENCE invoice_number_seq START 1;
+
+CREATE TABLE invoices (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number INTEGER DEFAULT nextval('invoice_number_seq') NOT NULL, 
+    title VARCHAR(200) NOT NULL, 
+    client_id UUID, 
+    lead_id UUID, 
+    customer_name VARCHAR(200) NOT NULL, 
+    customer_contact VARCHAR(120), 
+    customer_email VARCHAR(254), 
+    customer_phone VARCHAR(16), 
+    quotation_id UUID, 
+    quotation_percent NUMERIC(5, 2), 
+    currency VARCHAR(3) NOT NULL, 
+    language VARCHAR(2) DEFAULT 'ar' NOT NULL, 
+    status VARCHAR(10) DEFAULT 'draft' NOT NULL, 
+    issue_date DATE NOT NULL, 
+    due_date DATE NOT NULL, 
+    discount_type VARCHAR(10) DEFAULT 'none' NOT NULL, 
+    discount_value NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    tax_rate NUMERIC(5, 2) DEFAULT '0' NOT NULL, 
+    tax_label VARCHAR(40), 
+    subtotal NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    discount_amount NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    tax_amount NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    total NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    amount_paid NUMERIC(14, 2) DEFAULT '0' NOT NULL, 
+    notes TEXT, 
+    terms TEXT, 
+    issued_at TIMESTAMP WITH TIME ZONE, 
+    cancelled_at TIMESTAMP WITH TIME ZONE, 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_invoices PRIMARY KEY (id), 
+    CONSTRAINT ck_invoices_currency_valid CHECK (currency IN ('EGP', 'USD', 'EUR', 'SAR', 'AED', 'KWD', 'QAR', 'GBP')), 
+    CONSTRAINT ck_invoices_discount_percent_range CHECK (discount_type <> 'percent' OR discount_value <= 100), 
+    CONSTRAINT ck_invoices_discount_type_valid CHECK (discount_type IN ('none', 'percent', 'amount')), 
+    CONSTRAINT ck_invoices_language_valid CHECK (language IN ('ar', 'en')), 
+    CONSTRAINT ck_invoices_status_valid CHECK (status IN ('draft', 'issued', 'cancelled')), 
+    CONSTRAINT ck_invoices_paid_within_total CHECK (amount_paid >= 0 AND amount_paid <= total), 
+    CONSTRAINT ck_invoices_discount_not_negative CHECK (discount_value >= 0), 
+    CONSTRAINT ck_invoices_due_after_issue CHECK (due_date >= issue_date), 
+    CONSTRAINT ck_invoices_title_not_blank CHECK (length(trim(title)) > 0), 
+    CONSTRAINT ck_invoices_quotation_percent_range CHECK (quotation_percent IS NULL OR (quotation_percent > 0 AND quotation_percent <= 100)), 
+    CONSTRAINT ck_invoices_tax_rate_range CHECK (tax_rate >= 0 AND tax_rate <= 100), 
+    CONSTRAINT ck_invoices_total_not_negative CHECK (total >= 0), 
+    CONSTRAINT fk_invoices_client_id_clients FOREIGN KEY(client_id) REFERENCES clients (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_invoices_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_invoices_lead_id_leads FOREIGN KEY(lead_id) REFERENCES leads (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_invoices_quotation_id_quotations FOREIGN KEY(quotation_id) REFERENCES quotations (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_invoices_number UNIQUE (number)
+);
+
+CREATE INDEX ix_invoices_client_id ON invoices (client_id);
+
+CREATE INDEX ix_invoices_lead_id ON invoices (lead_id);
+
+CREATE INDEX ix_invoices_quotation_id ON invoices (quotation_id);
+
+CREATE INDEX ix_invoices_status ON invoices (status);
+
+CREATE INDEX ix_invoices_status_due ON invoices (status, due_date);
+
+CREATE TABLE invoice_items (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    invoice_id UUID NOT NULL, 
+    position INTEGER NOT NULL, 
+    service_id UUID, 
+    service_code VARCHAR(12), 
+    name VARCHAR(200) NOT NULL, 
+    description TEXT, 
+    pricing VARCHAR(20) DEFAULT 'fixed' NOT NULL, 
+    quantity NUMERIC(10, 2) DEFAULT '1' NOT NULL, 
+    unit_price NUMERIC(14, 2) NOT NULL, 
+    line_total NUMERIC(14, 2) NOT NULL, 
+    CONSTRAINT pk_invoice_items PRIMARY KEY (id), 
+    CONSTRAINT ck_invoice_items_pricing_valid CHECK (pricing IN ('fixed', 'starting_from', 'hourly', 'monthly', 'yearly')), 
+    CONSTRAINT ck_invoice_items_name_not_blank CHECK (length(trim(name)) > 0), 
+    CONSTRAINT ck_invoice_items_quantity_positive CHECK (quantity > 0), 
+    CONSTRAINT ck_invoice_items_unit_price_not_negative CHECK (unit_price >= 0), 
+    CONSTRAINT fk_invoice_items_invoice_id_invoices FOREIGN KEY(invoice_id) REFERENCES invoices (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_invoice_items_service_id_services FOREIGN KEY(service_id) REFERENCES services (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_invoice_items_invoice_id ON invoice_items (invoice_id);
+
+CREATE TABLE payments (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    invoice_id UUID NOT NULL, 
+    amount NUMERIC(14, 2) NOT NULL, 
+    paid_on DATE NOT NULL, 
+    method VARCHAR(20) NOT NULL, 
+    reference VARCHAR(120), 
+    note VARCHAR(500), 
+    recorded_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_payments PRIMARY KEY (id), 
+    CONSTRAINT ck_payments_method_valid CHECK (method IN ('bank_transfer', 'instapay', 'vodafone_cash', 'cash', 'card', 'paypal', 'cheque', 'other')), 
+    CONSTRAINT ck_payments_amount_positive CHECK (amount > 0), 
+    CONSTRAINT fk_payments_invoice_id_invoices FOREIGN KEY(invoice_id) REFERENCES invoices (id) ON DELETE RESTRICT, 
+    CONSTRAINT fk_payments_recorded_by_user_id_users FOREIGN KEY(recorded_by_user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_payments_invoice_id ON payments (invoice_id);
+
+CREATE INDEX ix_payments_paid_on ON payments (paid_on);
+
+CREATE TRIGGER trg_invoices_updated_at BEFORE UPDATE ON invoices FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_payments_updated_at BEFORE UPDATE ON payments FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0020' WHERE alembic_version.version_num = '0019';
+
 COMMIT;
 

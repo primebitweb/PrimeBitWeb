@@ -43,6 +43,9 @@ def test_only_real_routes_are_exposed():
         "/api/v1/services", "/api/v1/services/{service_id}",
         "/api/v1/quotations", "/api/v1/quotations/{quotation_id}", "/api/v1/quotations/{quotation_id}/status",
         "/api/v1/quotations/{quotation_id}/duplicate", "/api/v1/quotations/from-task",
+        "/api/v1/invoices", "/api/v1/invoices/{invoice_id}", "/api/v1/invoices/from-quotation", "/api/v1/invoices/{invoice_id}/issue",
+        "/api/v1/invoices/{invoice_id}/cancel", "/api/v1/invoices/{invoice_id}/duplicate", "/api/v1/invoices/{invoice_id}/payments",
+        "/api/v1/invoices/{invoice_id}/payments/{payment_id}",
         "/api/v1/leads", "/api/v1/leads/summary", "/api/v1/leads/{lead_id}", "/api/v1/leads/{lead_id}/activities",
         "/api/v1/leads/{lead_id}/activities/{activity_id}", "/api/v1/leads/{lead_id}/convert",
         "/api/v1/projects", "/api/v1/projects/summary", "/api/v1/projects/{project_id}", "/api/v1/projects/{project_id}/milestones",
@@ -133,7 +136,7 @@ def test_unhandled_error_returns_safe_json():
 
 
 def test_unknown_route_404():
-    assert make_client().get("/api/v1/invoices").status_code == 404
+    assert make_client().get("/api/v1/no-such-module").status_code == 404
 
 
 def test_overview_requires_sign_in():
