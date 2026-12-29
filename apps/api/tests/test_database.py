@@ -149,9 +149,9 @@ def test_seed_agents_departments_and_safe_defaults(db):
 
 def test_roles_and_permissions(db):
     roles = {r.key: r for r in db.scalars(select(Role))}
-    assert len(roles["ceo"].permissions) == 32
+    assert len(roles["ceo"].permissions) == 33
     assert {p.key for p in roles["viewer"].permissions} == {
-        "users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "tasks.read", "approvals.read", "workflows.read", "services.read", "quotations.read", "invoices.read", "notifications.read",
+        "users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "tasks.read", "approvals.read", "workflows.read", "services.read", "quotations.read", "invoices.read", "finance.reports", "notifications.read",
     }
 
 

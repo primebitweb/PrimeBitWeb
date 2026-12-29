@@ -31,6 +31,7 @@
     {"key": "quotations.manage", "description": "Write quotations, mark them sent, accepted, rejected or cancelled, and delete drafts"},
     {"key": "invoices.read", "description": "View invoices, their payments and what is owed"},
     {"key": "invoices.manage", "description": "Write and issue invoices, cancel unpaid ones, and record or remove payments"},
+    {"key": "finance.reports", "description": "View the financial reports: collected, invoiced, owed, quotations and services sold"},
     {"key": "settings.manage", "description": "Change company and system settings"}
   ],
   "roles": [
@@ -38,6 +39,6 @@
      "description": "Founder and CEO. Full access, final approver.", "permissions": "*"},
     {"key": "viewer", "name": "Viewer", "is_system": true,
      "description": "Read-only access to company data.",
-     "permissions": ["users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "tasks.read", "approvals.read", "workflows.read", "services.read", "quotations.read", "invoices.read", "notifications.read"]}
+     "permissions": ["users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "tasks.read", "approvals.read", "workflows.read", "services.read", "quotations.read", "invoices.read", "finance.reports", "notifications.read"]}
   ]
 }
