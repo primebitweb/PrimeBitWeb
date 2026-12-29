@@ -42,7 +42,7 @@ CEO = ("ceo@primebitweb.com", "Correct-Horse-Battery-9")
 VIEWER = ("viewer@primebitweb.com", "Another-Long-Pass-42")
 ORIGIN = {"Origin": "http://localhost:3000"}
 SM = "/api/v1/agents/sales-manager"
-SM_TOOLS = ["leads.overview", "leads.pipeline", "lead.detail"]
+SM_TOOLS = ["leads.overview", "leads.pipeline", "lead.detail", "services.catalog"]
 
 
 class Model(BaseHTTPRequestHandler):
@@ -188,7 +188,7 @@ def test_lead_strategy_reads_one_lead_and_checks_prices(url, model, db):
     a, b = seed(db)
     t = give(client(url, model), "lead_strategy", lead_id=str(a.id)).json()
     assert t["status"] == "succeeded" and t["lead"] == {"id": str(a.id), "name": "متجر التمر"}
-    assert [x["key"] for x in t["tools"]] == ["lead.detail"]
+    assert {x["key"] for x in t["tools"]} == {"lead.detail", "services.catalog"}   # the lead + the price list (10.1)
     prompt = Model.seen[-1]["messages"][-1]["content"]
     assert "the lead متجر التمر" in prompt and "عيادة النور" not in prompt                 # only this lead
     assert "العميل عايز متجر بالعربي والإنجليزي" in prompt                                  # its history
@@ -222,7 +222,7 @@ def test_rules(url, model, db):
                   headers=ORIGIN).json()["detail"]["code"] in ("lead_not_supported", "agent_not_active")
     assert not Model.seen
     q = give(c, "question", question="مين أقرب عميل للقفل؟", lead_id=str(a.id)).json()
-    assert q["status"] == "succeeded" and q["report"]["answer"] and [x["key"] for x in q["tools"]] == ["lead.detail"]
+    assert q["status"] == "succeeded" and q["report"]["answer"] and {x["key"] for x in q["tools"]} == {"lead.detail", "services.catalog"}
     assert client(url, model, VIEWER).post(f"{SM}/tasks", json={"kind": "pipeline_review"}, headers=ORIGIN).status_code == 403
     # a deleted lead keeps the task
     db.execute(delete(Lead).where(Lead.id == a.id))
@@ -249,3 +249,23 @@ def test_weekly_sales_review_workflow(url, model, db):
     wf = db.scalar(select(Workflow).where(Workflow.key == "sales-review"))
     wf.enabled, wf.owner_user_id, wf.enabled_at = False, None, None
     db.commit()
+
+
+def test_catalog_prices_are_known_prices(url, model, db):
+    """10.1: a price taken from the services catalog is not flagged; the catalog is not read for a pipeline review."""
+    from app.models import Service, ServicePrice
+
+    a, _ = seed(db)
+    svc = Service(name="Hosting yearly", category="hosting", pricing="yearly", prices=[ServicePrice(currency="EGP", amount=12500)])
+    db.add(svc)
+    db.commit()
+    try:
+        t = give(client(url, model), "lead_strategy", lead_id=str(a.id)).json()
+        cat = next(x for x in t["tools"] if x["key"] == "services.catalog")["data"]
+        assert cat["services"][0]["prices"] == {"EGP": "12500.00"} and cat["services"][0]["pricing"] == "yearly"
+        assert t["checks"]["unverified_amounts"] == []                    # 45,000 = lead value, 12,500 = catalog price
+        p = give(client(url, model), "pipeline_review").json()
+        assert "services.catalog" not in {x["key"] for x in p["tools"]}  # not needed to review the pipeline (tokens)
+    finally:
+        db.delete(svc)
+        db.commit()

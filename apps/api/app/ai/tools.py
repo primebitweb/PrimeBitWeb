@@ -33,6 +33,7 @@ from app.models import (
     LeadActivity,
     Project,
     ProjectMilestone,
+    Service,
     SystemControl,
     Task,
     User,
@@ -339,6 +340,15 @@ def site_audit(ctx: ToolContext) -> dict[str, Any]:
     return audit_site(client.website, max_pages=min(3, ctx.settings.research_max_pages), allow_private=ctx.settings.research_allow_private_hosts)
 
 
+def services_catalog(ctx: ToolContext) -> dict[str, Any]:
+    """PrimeBitWeb's active services and packages with their prices (Phase 10.1): the only prices a quotation may use."""
+    rows = list(ctx.db.scalars(select(Service).where(Service.active.is_(True)).order_by(Service.sort_order, Service.name).limit(40)))
+    return {"services": [{"code": s.code, "name": s.name, "name_ar": s.name_ar, "category": s.category, "pricing": s.pricing,
+                          "prices": {p.currency: _money(p.amount) for p in s.prices}, "delivery_days": s.delivery_days,
+                          "includes": list(s.includes or [])[:10], "description": (s.description or "")[:300] or None} for s in rows],
+            "note": "pricing: fixed = the price; starting_from = minimum; hourly / monthly / yearly = per hour / month / year"}
+
+
 def website_check(ctx: ToolContext) -> dict[str, Any]:
     """The public website saved on the lead: a few pages read safely (see app/ai/webcheck.py)."""
     x = ctx.db.get(Lead, ctx.lead_id)
@@ -385,6 +395,7 @@ TOOLS: list[Tool] = [
          website_check, needs_lead=True),
     Tool("site.audit", "research.public", "The project client's public website: WordPress, plugins, security headers, speed, SEO (only for a task about a project)",
          site_audit, needs_project=True),
+    Tool("services.catalog", "company.read", "PrimeBitWeb's services and packages with their prices", services_catalog),
     Tool("activity.recent", "audit.read", "What happened in the company in the period (from the activity log, without sign-ins)", activity_recent),
 ]
 BY_KEY = {t.key: t for t in TOOLS}

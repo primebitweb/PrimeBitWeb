@@ -947,7 +947,8 @@ SM_TASK_TEXT = {
         "Prepare the sales strategy for {scope}: where it stands, the steps to win it, the next step and when, risks, and "
         "drafts the CEO can review: a short follow-up message and, if the lead is at qualified or proposal stage, a proposal "
         "or quotation. Write drafts in the lead's language (Arabic for Egypt and the Gulf unless the history shows English). "
-        "NEVER invent prices or packages: use only the lead's estimated value from DATA, otherwise write [PRICE] for the CEO to fill."
+        "NEVER invent prices or packages: use only the services and prices in services.catalog (in the lead's currency) or "
+        "the lead's estimated value from DATA; if none fits, write [PRICE] for the CEO to fill. Name the package you quote."
     ),
     "question": (
         "Answer the CEO's question below about {scope} using only DATA and MEMORY. Put the direct answer in `answer`, "
@@ -1046,8 +1047,11 @@ def _sr_tools(kind: str, one_lead: bool) -> set[str]:
 
 
 def _sm_tools(kind: str, one_lead: bool) -> set[str]:
-    # one lead: only that lead's record and history; the pipeline list only for a pipeline review or a general question
-    return {"lead.detail"} if one_lead else {"leads.pipeline", "leads.overview"}
+    # one lead: only that lead's record and history (+ the price list, to quote); the pipeline list only for a
+    # pipeline review or a general question; the price list is not needed to review the pipeline
+    if one_lead:
+        return {"lead.detail", "services.catalog"}
+    return {"leads.pipeline", "leads.overview"} | ({"services.catalog"} if kind == "question" else set())
 
 
 PROFILES: dict[str, Profile] = {

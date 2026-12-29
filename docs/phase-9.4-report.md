@@ -78,9 +78,11 @@ It **never** requests login pages, xmlrpc, readme, REST user lists or other hidd
 | 9 | Karim 20/20, Omar 13/13, Laila 17/17 browser tests rerun after the shared changes | PASS |
 | 10 | Upgrade from 9.3 with data (0016 → 0017): Youssef's tools and permissions set; `agents-defaults.ps1` reports all five match; `test.ps1` "All checks passed" | PASS |
 
+| 11 | **CEO's PC** (2026-12-29 05:44): real site audit (AGT-0018: slow server response 3342 ms, missing H1, images without alt, missing security settings) and an implementation plan built on it (AGT-0019, 28.5 h) with qwen/qwen3.8-27b; approved ("موافق") | **PASS** |
+
 ## Known issues
 
-- **A real run on the CEO's PC is still to do.** The project's client needs a website, and the PC needs internet access.
+- The model may assume details it cannot see (e.g. the hosting company); the report lists them under questions, and the plan is a draft for review.
 - Versions are only what the site shows publicly. Many sites hide them, so Youssef says "unknown" instead of guessing.
 - No live speed measurement (Core Web Vitals), only signals from the HTML. A PageSpeed API could be added later with a key.
 - With this, **all five AI employees work.** Next is Phase 10 (remaining business modules).

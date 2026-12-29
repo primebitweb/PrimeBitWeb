@@ -1048,3 +1048,52 @@ export type AgentDefaults =
 export const getAgentDefaults = (key: string) => apiGet<AgentDefaults>(`/agents/${encodeURIComponent(key)}/defaults`);
 /** Restore the default tools, permissions and memory; status, model and instructions are kept. */
 export const restoreAgentDefaults = (key: string) => apiPost<AgentDetail>(`/agents/${encodeURIComponent(key)}/restore-defaults`);
+
+// ---------- services and packages catalog (10.1) ----------
+
+export const SERVICE_CATEGORIES = ["website", "online_store", "landing_page", "redesign", "maintenance", "seo", "hosting", "custom_development", "other"] as const;
+export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
+export const PRICING_TYPES = ["fixed", "starting_from", "hourly", "monthly", "yearly"] as const;
+export type PricingType = (typeof PRICING_TYPES)[number];
+export type ServicePriceRow = { currency: Currency; amount: string };
+export type ServiceItem = {
+  id: string;
+  code: string;
+  name: string;
+  name_ar: string | null;
+  category: ServiceCategory;
+  pricing: PricingType;
+  prices: ServicePriceRow[];
+  delivery_days: number | null;
+  active: boolean;
+  sort_order: number;
+  updated_at: string;
+};
+export type ServiceDetail = ServiceItem & { description: string | null; description_ar: string | null; includes: string[]; created_at: string };
+export type ServiceInput = {
+  name?: string;
+  name_ar?: string | null;
+  category?: ServiceCategory;
+  pricing?: PricingType;
+  description?: string | null;
+  description_ar?: string | null;
+  includes?: string[];
+  delivery_days?: number | null;
+  active?: boolean;
+  sort_order?: number;
+  prices?: ServicePriceRow[];
+};
+export type ServiceQuery = { q?: string; category?: ServiceCategory; active?: boolean; currency?: Currency };
+const servicePath = (id: string) => `/services/${encodeURIComponent(id)}`;
+export const listServices = (q: ServiceQuery = {}) => {
+  const p = new URLSearchParams({ limit: "200" });
+  if (q.q) p.set("q", q.q);
+  if (q.category) p.set("category", q.category);
+  if (q.active !== undefined) p.set("active", String(q.active));
+  if (q.currency) p.set("currency", q.currency);
+  return apiGet<{ items: ServiceItem[]; total: number }>(`/services?${p}`);
+};
+export const getService = (id: string) => apiGet<ServiceDetail>(servicePath(id));
+export const createService = (body: ServiceInput) => apiPost<ServiceDetail>("/services", body);
+export const updateService = (id: string, body: ServiceInput) => apiFetch<ServiceDetail>(servicePath(id), { method: "PATCH", body: JSON.stringify(body) });
+export const deleteService = (id: string) => apiFetch<void>(servicePath(id), { method: "DELETE" });

@@ -33,7 +33,7 @@
     "responsibilities": ["Manage the sales pipeline", "Review qualified leads", "Prepare sales strategies",
       "Draft proposals and quotations", "Track follow-ups", "Recommend next actions", "Report sales performance"],
     "instructions": "ai/prompts/sales-manager.md",
-    "tools": ["leads.overview", "leads.pipeline", "lead.detail"],
+    "tools": ["leads.overview", "leads.pipeline", "lead.detail", "services.catalog"],
     "permissions": ["company.read", "drafts.create"],
     "memory_config": {"enabled": true, "recent_reports": 3}
   },

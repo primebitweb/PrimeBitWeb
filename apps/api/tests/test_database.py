@@ -26,6 +26,7 @@ EXPECTED_TABLES = {
     "alembic_version", "users", "roles", "permissions", "user_roles", "role_permissions",
     "departments", "agents", "audit_logs", "notifications", "sessions", "clients", "leads", "lead_activities", "projects", "project_milestones", "tasks", "approval_requests", "system_controls", "ai_runs", "agent_tasks", "agent_memory",
     "workflows", "workflow_runs", "workflow_run_steps",
+    "services", "service_prices",
 }
 
 pytestmark = needs_db
@@ -132,7 +133,7 @@ def test_seed_agents_departments_and_safe_defaults(db):
             assert a.permissions == ["company.read", "drafts.create", "research.public"]
             assert a.memory_config == {"enabled": True, "recent_reports": 3}
         elif a.key == "sales-manager":  # Phase 9.2: pipeline and lead tools; no external permission (drafts only)
-            assert a.tools == ["leads.overview", "leads.pipeline", "lead.detail"]
+            assert a.tools == ["leads.overview", "leads.pipeline", "lead.detail", "services.catalog"]  # 10.1: price list
             assert a.permissions == ["company.read", "drafts.create"]
             assert a.memory_config == {"enabled": True, "recent_reports": 3}
         elif a.key == "project-manager":  # Phase 9: read tools for projects and the team; nothing external
@@ -148,9 +149,9 @@ def test_seed_agents_departments_and_safe_defaults(db):
 
 def test_roles_and_permissions(db):
     roles = {r.key: r for r in db.scalars(select(Role))}
-    assert len(roles["ceo"].permissions) == 26
+    assert len(roles["ceo"].permissions) == 28
     assert {p.key for p in roles["viewer"].permissions} == {
-        "users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "tasks.read", "approvals.read", "workflows.read", "notifications.read",
+        "users.read", "departments.read", "agents.read", "clients.read", "leads.read", "projects.read", "tasks.read", "approvals.read", "workflows.read", "services.read", "notifications.read",
     }
 
 
