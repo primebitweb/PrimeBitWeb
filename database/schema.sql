@@ -1365,5 +1365,17 @@ CREATE TRIGGER trg_do_not_contact_updated_at BEFORE UPDATE ON do_not_contact FOR
 
 UPDATE alembic_version SET version_num='0025' WHERE alembic_version.version_num = '0024';
 
+-- Running upgrade 0025 -> 0026
+
+ALTER TABLE lead_findings ADD COLUMN check_key VARCHAR(80);
+
+CREATE UNIQUE INDEX uq_lead_findings_lead_check ON lead_findings (lead_id, check_key) WHERE check_key IS NOT NULL;
+
+ALTER TABLE leads ADD COLUMN analysis JSONB;
+
+ALTER TABLE leads ADD COLUMN analyzed_at TIMESTAMP WITH TIME ZONE;
+
+UPDATE alembic_version SET version_num='0026' WHERE alembic_version.version_num = '0025';
+
 COMMIT;
 

@@ -5,6 +5,8 @@
   DELETE /leads/{id}/findings/{fid}        remove a wrong one (a correction = remove + add)
   PUT    /leads/{id}/score                 set the score from its reasons (the score is their sum), or clear it
   POST   /leads/{id}/merge                 move another lead (same company) into this one
+  POST   /leads/{id}/analyze               read the lead's website and save measured facts + a suggested score (11b.2)
+  POST   /leads/{id}/findings/from-research save Omar's latest research opinions as "AI assessment" findings (11b.2)
   GET    /do-not-contact                   the list
   POST   /do-not-contact                   add an email, phone or domain
   DELETE /do-not-contact/{id}              remove
@@ -13,12 +15,12 @@ Read: leads.read · Change: leads.manage. Nothing here contacts anyone.
 """
 
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import AwareDatetime, BaseModel, Field, field_validator
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -28,7 +30,8 @@ from app.core import audit
 from app.core.deps import AuthContext, get_db
 from app.core.leadkeys import domain_of, email_key
 from app.core.phone import InvalidPhone, normalize_phone
-from app.models import Agent, DoNotContact, LeadActivity, LeadFinding
+from app.core.lead_analysis import analyze
+from app.models import Agent, AgentTask, DoNotContact, LeadActivity, LeadFinding
 
 router = APIRouter(tags=["lead generation"])
 
@@ -53,7 +56,7 @@ class FindingIn(BaseModel):
 def finding_out(f: LeadFinding, users: dict, agents: dict) -> dict[str, Any]:
     agent = agents.get(f.agent_id)
     return {"id": str(f.id), "area": f.area, "basis": f.basis, "statement": f.statement, "source_url": f.source_url,
-            "collected_at": f.collected_at, "created_at": f.created_at,
+            "collected_at": f.collected_at, "created_at": f.created_at, "check_key": f.check_key,
             "created_by": user_ref(users[f.created_by_user_id]).model_dump() if f.created_by_user_id in users else None,
             "agent": {"id": str(agent.id), "name": agent.name, "name_ar": agent.name_ar} if agent else None}
 
@@ -188,6 +191,74 @@ def merge(lead_id: str, body: MergeIn, request: Request, auth: AuthContext = Dep
 
     db.refresh(lead)
     return detail(db, lead)
+
+
+# ---------- website analysis (11b.2) ----------
+
+ANALYZE_EVERY = timedelta(minutes=10)   # not more often per lead: we read someone else's website
+
+
+@router.post("/leads/{lead_id}/analyze", summary="Read the lead's website: measured facts + a suggested score (no AI)")
+def analyze_website(lead_id: str, request: Request, auth: AuthContext = Depends(MANAGE), db: Session = Depends(get_db)) -> dict:
+    from app.api.v1.leads import detail
+
+    lead = get_or_404(db, lead_id)
+    if not lead.website:
+        raise problem(422, "no_website", "Add the lead's website first", "website")
+    if lead.domain and db.scalar(select(DoNotContact).where(DoNotContact.kind == "domain", DoNotContact.value == lead.domain)):
+        raise problem(409, "do_not_contact", "This website is on the do-not-contact list")
+    now = datetime.now(timezone.utc)
+    if lead.analyzed_at and now - lead.analyzed_at < ANALYZE_EVERY:
+        exc = problem(409, "too_soon", "This website was analysed a few minutes ago; try again later")
+        exc.detail["retry_after_seconds"] = int((ANALYZE_EVERY - (now - lead.analyzed_at)).total_seconds()) + 1
+        raise exc
+    settings = request.app.state.settings
+    result = analyze(lead.website, lang=auth.user.preferred_language, allow_private=settings.research_allow_private_hosts, now=now)
+    # Running it again replaces what the last analysis found; findings written by people are kept.
+    db.execute(delete(LeadFinding).where(LeadFinding.lead_id == lead.id, LeadFinding.check_key.like("site.%")))
+    for f in result["findings"]:
+        db.add(LeadFinding(lead_id=lead.id, area=f["area"], basis=f["basis"], statement=f["statement"][:2000],
+                           source_url=f["source_url"][:500], collected_at=now, created_by_user_id=auth.user.id, check_key=f["check_key"]))
+    lead.analysis = {"summary": result["summary"], "suggested": result["suggested"]}
+    lead.analyzed_at = now
+    audit.record(db, "lead.analyzed", request=request, user=auth.user, entity_type="lead", entity_id=lead.id,
+                 details={"name": lead.name, "website": lead.website, "reachable": result["summary"]["reachable"],
+                          "findings": len(result["findings"]), "suggested_score": result["suggested"]["score"]})
+    db.commit()
+    db.refresh(lead)
+    return detail(db, lead)
+
+
+@router.post("/leads/{lead_id}/findings/from-research", summary="Save Omar's latest research opinions as AI-assessment findings")
+def findings_from_research(lead_id: str, request: Request, auth: AuthContext = Depends(MANAGE), db: Session = Depends(get_db)) -> dict:
+    lead = get_or_404(db, lead_id)
+    task = db.scalar(select(AgentTask).where(AgentTask.lead_id == lead.id, AgentTask.kind == "lead_research", AgentTask.status == "succeeded",
+                                            AgentTask.report.is_not(None)).order_by(AgentTask.started_at.desc()).limit(1))
+    if task is None:
+        raise problem(404, "no_research", "Omar has no finished research on this lead yet")
+    report = task.report or {}
+    items: list[tuple[str, str, str, str | None]] = []   # key, area, statement, source
+    if report.get("summary"):
+        items.append((f"omar.{task.code}.summary", "business", str(report["summary"])[:2000], None))
+    for i, o in enumerate((report.get("opportunities") or [])[:10], start=1):
+        if not isinstance(o, dict) or not o.get("service"):
+            continue
+        text = f"{o['service']}: {o['why']}" if o.get("why") else str(o["service"])
+        src = o.get("source") if isinstance(o.get("source"), str) and o["source"].startswith(("http://", "https://")) else None
+        items.append((f"omar.{task.code}.{i}", "other", text[:2000], src[:500] if src else None))
+    have = set(db.scalars(select(LeadFinding.check_key).where(LeadFinding.lead_id == lead.id, LeadFinding.check_key.like(f"omar.{task.code}.%"))))
+    added = 0
+    for key, area, text, src in items:
+        if key in have:
+            continue
+        db.add(LeadFinding(lead_id=lead.id, area=area, basis="ai_assessment", statement=text, source_url=src,
+                           collected_at=task.finished_at or task.started_at, agent_id=task.agent_id, check_key=key))
+        added += 1
+    if added:
+        audit.record(db, "lead.findings_from_research", request=request, user=auth.user, entity_type="lead", entity_id=lead.id,
+                     details={"name": lead.name, "task": task.code, "added": added})
+    db.commit()
+    return {"task": task.code, "added": added, "already": len(items) - added}
 
 
 # ---------- do not contact ----------

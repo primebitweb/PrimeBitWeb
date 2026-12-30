@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { FollowUpChip, fromLocalInput, LeadForm, PriorityBadge, stageTone, toLocalInput } from "@/components/leads/lead-form";
-import { DeleteLeadDialog, FindingsCard, LeadBanners, ScoreCard } from "@/components/leads/lead-research";
+import { AnalysisCard, DeleteLeadDialog, FindingsCard, LeadBanners, ScoreCard } from "@/components/leads/lead-research";
 import { IconChevron } from "@/components/icons";
 import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorBox, Field, inputClass, PageHeader, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
@@ -672,8 +672,9 @@ export function LeadDetail({ leadId }: { leadId: string }) {
             )}
           </Card>
 
-          <ScoreCard key={`${l.score}|${l.priority}|${l.scored_at}`} lead={l} canManage={canManage} onSaved={bump} />
-          <FindingsCard lead={l} canManage={canManage} onChanged={bump} />
+          <AnalysisCard lead={l} canManage={canManage} onDone={saved} />
+          <ScoreCard key={`${l.score}|${l.priority}|${l.scored_at}|${l.analyzed_at}`} lead={l} canManage={canManage} onSaved={bump} />
+          <FindingsCard key={l.analyzed_at ?? "none"} lead={l} canManage={canManage} onChanged={bump} />
           <Activities lead={l} canManage={canManage} onChanged={bump} />
         </div>
       </div>

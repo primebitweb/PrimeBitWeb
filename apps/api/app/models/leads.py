@@ -15,7 +15,7 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, Uuid, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text, UniqueConstraint, Uuid, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -86,6 +86,9 @@ class Lead(UUIDPrimaryKey, Timestamps, Base):
     found_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     assigned_agent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="SET NULL"), index=True)
     next_action: Mapped[str | None] = mapped_column(String(300))            # recommended next step
+    # Phase 11b.2: the last website analysis (measured facts and the suggested score; see app/core/lead_analysis.py)
+    analysis: Mapped[dict | None] = mapped_column(JSONB)
+    analyzed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     owner: Mapped[User | None] = relationship(foreign_keys=[owner_user_id])
     converted_client: Mapped[Client | None] = relationship(foreign_keys=[converted_client_id])
@@ -117,6 +120,8 @@ class LeadFinding(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint(_in("basis", FINDING_BASES), name="basis_valid"),
         CheckConstraint("length(trim(statement)) > 0", name="statement_not_blank"),
         CheckConstraint("basis <> 'verified' OR source_url IS NOT NULL", name="verified_has_source"),
+        # Findings made by a check (website analysis, a saved AI report) carry its key, so running it again replaces them.
+        Index("uq_lead_findings_lead_check", "lead_id", "check_key", unique=True, postgresql_where=text("check_key IS NOT NULL")),
     )
 
     lead_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -127,6 +132,7 @@ class LeadFinding(UUIDPrimaryKey, Timestamps, Base):
     collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
     agent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="SET NULL"))
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+    check_key: Mapped[str | None] = mapped_column(String(80))   # e.g. "site.https", "omar.LRS-0007.1"
 
 
 class DoNotContact(UUIDPrimaryKey, Timestamps, Base):

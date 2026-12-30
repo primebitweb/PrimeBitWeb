@@ -120,6 +120,8 @@ class LeadDetail(LeadItem):
     findings_count: int
     do_not_contact: list[DncRef]
     duplicates: list[Match]
+    analysis: dict[str, Any] | None = None     # Phase 11b.2: last website analysis {summary, suggested}
+    analyzed_at: datetime | None = None
 
 
 class LeadPage(BaseModel):
@@ -248,6 +250,7 @@ def detail(db: Session, lead: Lead) -> dict[str, Any]:
         "findings_count": findings,
         "do_not_contact": [DncRef(id=str(d.id), kind=d.kind, value=d.value, reason=d.reason) for d in dnc],
         "duplicates": [Match(id=str(x.id), name=x.name, stage=x.stage, matched=m) for x, m in dups],
+        "analysis": lead.analysis, "analyzed_at": lead.analyzed_at,
     }
 
 

@@ -8,7 +8,9 @@ import { Badge, Button, ConfirmDialog, Dialog, Field, inputClass, Skeleton, useA
 import { useApi } from "@/hooks/use-api";
 import {
   addLeadFinding,
+  analyzeLead,
   deleteLeadFinding,
+  findingsFromResearch,
   FINDING_AREAS,
   FINDING_BASES,
   type FindingArea,
@@ -117,6 +119,14 @@ export function ScoreCard({ lead, canManage, onSaved }: { lead: LeadDetail; canM
     setError(null);
     setEditing(true);
   };
+  const suggested = lead.analysis?.suggested;
+  const fillFromAnalysis = () => {
+    if (!suggested?.reasons.length) return;
+    setRows(suggested.reasons.map((r) => ({ factor: r.factor, points: String(r.points), basis: r.basis, note: r.note ?? "" })));
+    setPriority(lead.priority);
+    setError(null);
+    setEditing(true);
+  };
   const setRow = (i: number, k: keyof Row, v: string) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   async function save(clear = false) {
     setBusy(true);
@@ -138,7 +148,14 @@ export function ScoreCard({ lead, canManage, onSaved }: { lead: LeadDetail; canM
     <section className="border border-border bg-surface p-4" aria-labelledby="score-title" data-testid="lead-score">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="score-title" className="font-semibold">{t("scTitle")}</h2>
-        {canManage && !editing && <Button onClick={open} data-testid="score-edit">{t("scEdit")}</Button>}
+        {canManage && !editing && (
+          <span className="flex flex-wrap gap-2">
+            {suggested && suggested.score !== null && suggested.reasons.length > 0 && (
+              <Button onClick={fillFromAnalysis} data-testid="score-from-analysis">{t("scFromAnalysis", { score: suggested.score })}</Button>
+            )}
+            <Button onClick={open} data-testid="score-edit">{t("scEdit")}</Button>
+          </span>
+        )}
       </div>
       {!editing && (
         <>
@@ -212,6 +229,21 @@ export function FindingsCard({ lead, canManage, onChanged }: { lead: LeadDetail;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState<LeadFinding | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  async function fromOmar() {
+    setBusy(true);
+    setNote(null);
+    try {
+      const r = await findingsFromResearch(lead.id);
+      setNote({ ok: true, text: t("fdFromOmarDone", { added: r.added, task: r.task }) });
+      void reload();
+      onChanged();
+    } catch (err) {
+      setNote({ ok: false, text: err instanceof Error && "code" in err && (err as { code?: string }).code === "no_research" ? t("fdFromOmarNone") : errorText(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
   const needsSource = form.basis === "verified" && !form.source_url.trim();
   async function add() {
     setBusy(true);
@@ -249,8 +281,14 @@ export function FindingsCard({ lead, canManage, onChanged }: { lead: LeadDetail;
     <section className="border border-border bg-surface p-4" aria-labelledby="findings-title" data-testid="lead-findings">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 id="findings-title" className="font-semibold">{t("fdTitle")}</h2>
-        {canManage && !adding && <Button onClick={() => setAdding(true)} data-testid="finding-add">{t("fdAdd")}</Button>}
+        {canManage && !adding && (
+          <span className="flex flex-wrap gap-2">
+            <Button onClick={() => void fromOmar()} disabled={busy} data-testid="finding-from-omar">{t("fdFromOmar")}</Button>
+            <Button onClick={() => setAdding(true)} data-testid="finding-add">{t("fdAdd")}</Button>
+          </span>
+        )}
       </div>
+      {note && <p role={note.ok ? "status" : "alert"} className={`mb-3 text-sm ${note.ok ? "text-accent" : "text-danger"}`} data-testid="finding-note">{note.text}</p>}
       {state.kind === "loading" && <Skeleton className="h-16 w-full" />}
       {state.kind === "ready" && items.length === 0 && !adding && <p className="text-sm text-muted">{t("fdEmpty")}</p>}
       {areas.map((a) => (
@@ -260,7 +298,8 @@ export function FindingsCard({ lead, canManage, onChanged }: { lead: LeadDetail;
             {items.filter((i) => i.area === a).map((f) => (
               <li key={f.id} className="flex flex-wrap items-start justify-between gap-2 border-b border-border pb-2 last:border-0" data-testid="finding">
                 <span className="min-w-0 flex-1">
-                  <BasisBadge basis={f.basis} /> <span dir="auto" className="whitespace-pre-line">{f.statement}</span>
+                  <BasisBadge basis={f.basis} /> {f.check_key?.startsWith("site.") && <Badge>{t("fdAuto")}</Badge>}{" "}
+                  <span dir="auto" className="whitespace-pre-line">{f.statement}</span>
                   <span className="mt-0.5 block text-xs text-muted">
                     {f.source_url && (
                       <a href={f.source_url} target="_blank" rel="noopener noreferrer" dir="ltr" className="text-primary hover:underline">{f.source_url.replace(/^https?:\/\//, "").slice(0, 60)}</a>
@@ -344,5 +383,72 @@ export function DeleteLeadDialog({ lead, open, busy, onClose, onConfirm }: { lea
         </div>
       </div>
     </Dialog>
+  );
+}
+
+/** Website analysis: measured facts (no AI), the last result at a glance, and running it again. */
+export function AnalysisCard({ lead, canManage, onDone }: { lead: LeadDetail; canManage: boolean; onDone: (l: LeadDetail) => void }) {
+  const { t, lang } = usePrefs();
+  const errorText = useApiErrorText();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const a = lead.analysis?.summary;
+  async function run() {
+    setBusy(true);
+    setError(null);
+    try {
+      onDone(await analyzeLead(lead.id));
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const yesNo = (v: boolean | null | undefined) => (v === undefined || v === null ? t("anUnknown") : v ? t("anYes") : t("anNo"));
+  const platform = a
+    ? [a.woocommerce ? "WooCommerce" : null, a.wordpress ? `WordPress${a.wordpress_version ? ` ${a.wordpress_version}` : ""}` : null, ...(a.platforms ?? [])].filter(Boolean).join(" · ") || t("anUnknown")
+    : "";
+  return (
+    <section className="border border-border bg-surface p-4" aria-labelledby="analysis-title" data-testid="lead-analysis">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 id="analysis-title" className="font-semibold">{t("anTitle")}</h2>
+        {canManage && lead.website && (
+          <Button variant={a ? "secondary" : "primary"} onClick={() => void run()} disabled={busy} data-testid="analysis-run">
+            {busy ? t("anRunning") : a ? t("anAgain") : t("anRun")}
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-muted">{t("anHint")}</p>
+      {!lead.website && <p className="mt-2 text-sm text-muted">{t("anNoWebsite")}</p>}
+      {error && <p role="alert" className="mt-2 text-sm text-danger" data-testid="analysis-error">{error}</p>}
+      {a && lead.analyzed_at && (
+        <div className="mt-3 grid gap-3 text-sm" data-testid="analysis-summary">
+          <p className="text-xs text-muted">{t("anLast", { when: formatDateTime(lang, lead.analyzed_at) })}</p>
+          {!a.reachable ? (
+            <p className="text-danger">{t("anUnreachable")}</p>
+          ) : (
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5">
+              <dt className="text-muted">HTTPS</dt>
+              <dd>{yesNo(a.https)}{a.https && a.http_redirects_to_https === false ? ` (${t("anNo")} http → https)` : ""}</dd>
+              <dt className="text-muted">{t("anPlatform")}</dt>
+              <dd><bdi dir="ltr">{platform}</bdi></dd>
+              <dt className="text-muted">{t("anSpeed")}</dt>
+              <dd><bdi dir="ltr" className="tabular-nums">{a.home_ms ?? "—"} ms · {a.home_kb ?? "—"} KB</bdi></dd>
+              <dt className="text-muted">{t("anMobile")}</dt>
+              <dd>{yesNo(a.viewport)}</dd>
+              <dt className="text-muted">{t("anSeo")}</dt>
+              <dd>{a.seo_missing && a.seo_missing.length ? <span dir="auto">{a.seo_missing.join("، ")}</span> : t("anOk")}</dd>
+              <dt className="text-muted">{t("anFooter")}</dt>
+              <dd>{a.copyright_year ?? "—"}</dd>
+              <dt className="text-muted">{t("anContact")}</dt>
+              <dd dir="auto">{a.contact && a.contact.length ? a.contact.join("، ") : t("anNone")}</dd>
+            </dl>
+          )}
+          {lead.analysis?.suggested.score !== null && lead.analysis?.suggested.score !== undefined && (
+            <p className="font-semibold" data-testid="analysis-suggested">{t("anSuggested", { score: lead.analysis.suggested.score })}</p>
+          )}
+        </div>
+      )}
+    </section>
   );
 }

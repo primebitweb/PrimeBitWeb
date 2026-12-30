@@ -205,3 +205,7 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - Board: eight open stages; closed row has won, lost and not relevant. Cards and list show priority and score; list filters by priority and sorts by score. **Do-not-contact list** page at `/leads/do-not-contact`.
 - Lead form: industry, priority, where found, next step; a duplicate answer shows the existing lead(s) with links.
 - Lead page: priority/score badges, red do-not-contact and amber duplicate banners (with merge), "Not relevant", **Score and priority** (reasons with points and basis; the total adds up as you type), **What we know** (findings by area with basis badge and source), and delete with "add to the do-not-contact list".
+
+## Website analysis (Phase 11b.2)
+
+- Lead page → **Website analysis** card: run / run again (up to a minute; "try later" within 10 minutes), the last result at a glance (HTTPS, platform, speed, phones, SEO, footer year, public contact) and the suggested score. **Score and priority** gets *Fill from the website analysis*. **What we know** marks automatic findings and has *Save Omar's opinions from his latest research*.
