@@ -47,6 +47,7 @@ def test_only_real_routes_are_exposed():
         "/api/v1/invoices/{invoice_id}/cancel", "/api/v1/invoices/{invoice_id}/duplicate", "/api/v1/invoices/{invoice_id}/payments",
         "/api/v1/invoices/{invoice_id}/payments/{payment_id}", "/api/v1/reports/finance", "/api/v1/email/status", "/api/v1/email/test", "/api/v1/quotations/{quotation_id}/email-draft",
         "/api/v1/quotations/{quotation_id}/email", "/api/v1/invoices/{invoice_id}/email-draft", "/api/v1/invoices/{invoice_id}/email",
+        "/api/v1/intake/ping", "/api/v1/intake/website", "/api/v1/online/status",
         "/api/v1/leads", "/api/v1/leads/summary", "/api/v1/leads/{lead_id}", "/api/v1/leads/{lead_id}/activities",
         "/api/v1/leads/{lead_id}/activities/{activity_id}", "/api/v1/leads/{lead_id}/convert",
         "/api/v1/projects", "/api/v1/projects/summary", "/api/v1/projects/{project_id}", "/api/v1/projects/{project_id}/milestones",

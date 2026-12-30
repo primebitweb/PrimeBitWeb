@@ -51,6 +51,9 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
 
 
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+# The website contact form (Phase 11.4) has no session cookie, so a cross-site post is its normal use;
+# it checks its own key, origins and limits.
+INTAKE_PREFIX = "/api/v1/intake/"
 
 
 class OriginCheckMiddleware(BaseHTTPMiddleware):
@@ -61,13 +64,32 @@ class OriginCheckMiddleware(BaseHTTPMiddleware):
 
     def __init__(self, app, allowed_origins: list[str]):
         super().__init__(app)
-        self.allowed = set(allowed_origins)
+        self.allowed = {o.rstrip("/").lower() for o in allowed_origins}
 
     async def dispatch(self, request: Request, call_next) -> Response:
         origin = request.headers.get("origin")
-        if request.method in UNSAFE_METHODS and origin and origin.rstrip("/") not in self.allowed:
+        if (request.method in UNSAFE_METHODS and origin and origin.rstrip("/").lower() not in self.allowed
+                and not request.url.path.startswith(INTAKE_PREFIX)):
             logging.getLogger("app.security").warning("Blocked %s %s from origin %s", request.method, request.url.path, origin)
             from starlette.responses import JSONResponse
 
             return JSONResponse(status_code=403, content={"detail": {"code": "origin_not_allowed", "message": "Origin not allowed"}})
+        return await call_next(request)
+
+
+class PublicAccessGuard(BaseHTTPMiddleware):
+    """Tailscale Funnel opens a port to the whole internet and marks those requests with
+    `Tailscale-Funnel-Request` (Tailscale removes any copy a visitor sends). Such requests may reach
+    only the website form and the health check, so a Funnel pointed at the wrong port or path never
+    exposes the system itself."""
+
+    PUBLIC = ("/api/v1/intake/", "/api/v1/health")
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        if request.headers.get("tailscale-funnel-request") and not request.url.path.startswith(self.PUBLIC):
+            logging.getLogger("app.security").warning("Blocked public (Funnel) request to %s", request.url.path)
+            from starlette.responses import JSONResponse
+
+            return JSONResponse(status_code=403, content={"detail": {"code": "public_access_blocked",
+                                                                     "message": "Only the website form is public"}})
         return await call_next(request)
