@@ -19,7 +19,9 @@ import ssl
 import uuid
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage as MimeMessage
-from email.utils import formataddr, make_msgid
+from email.utils import formataddr, formatdate, make_msgid
+from ipaddress import ip_address
+from urllib.parse import urlparse
 from typing import Any
 
 from sqlalchemy import select
@@ -43,15 +45,34 @@ def now_utc() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def send(settings: Settings, to: str, subject: str, text: str, html_body: str | None = None) -> None:
-    """Send one email now. Raises EmailError with a code the screens can explain."""
+def public_url(url: str) -> str | None:
+    """The address only if people outside this PC can open it. Links to localhost or a private network look
+    suspicious to spam filters and don't open on the phone, so emails leave them out."""
+    host = (urlparse(url).hostname or "").lower()
+    if not host or host == "localhost" or host.endswith(".local") or "." not in host:
+        return None
+    try:
+        ip = ip_address(host)
+    except ValueError:
+        return url
+    return None if ip.is_private or ip.is_loopback or ip.is_link_local else url
+
+
+def send(settings: Settings, to: str, subject: str, text: str, html_body: str | None = None, *, automated: bool = True) -> None:
+    """Send one email now. Raises EmailError with a code the screens can explain.
+
+    Headers that mail providers expect from a well-behaved sender are always set: Date, Message-ID, From with a
+    name, and, for automatic emails, Auto-Submitted (so auto-replies don't answer them)."""
     if not settings.email_configured:
         raise EmailError("smtp_not_configured", "Email isn't set up: add SMTP_HOST, SMTP_USERNAME and SMTP_PASSWORD to .env")
     msg = MimeMessage()
     msg["From"] = formataddr((settings.smtp_from_name, settings.smtp_sender))
     msg["To"] = to
     msg["Subject"] = subject
+    msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=settings.smtp_sender.split("@", 1)[1])
+    if automated:
+        msg["Auto-Submitted"] = "auto-generated"
     msg.set_content(text)
     if html_body:
         msg.add_alternative(html_body, subtype="html")
@@ -121,7 +142,8 @@ CATEGORY_AR = {"approvals": "الموافقات", "tasks": "المهام", "lead
 def notification_email(lang: str, type_: str, category: str, title: str, params: dict[str, Any], link: str | None,
                        app_url: str) -> tuple[str, str, str]:
     """(subject, text, html) for one notification, in the reader's language."""
-    url = f"{app_url.rstrip('/')}{link}" if link else app_url
+    base = public_url(app_url)
+    url = (f"{base.rstrip('/')}{link}" if link else base) if base else None
     if type_ == "workflow.notice":
         heading = str((params.get("workflow_ar") if lang == "ar" else None) or params.get("workflow") or "PrimeBitWeb")
         body = str(params.get(f"message_{lang}") or params.get("message_en") or title)
@@ -135,19 +157,26 @@ def notification_email(lang: str, type_: str, category: str, title: str, params:
         label, footer = "افتح في المنظومة", f"بيوصلك الإيميل ده عشان شغّلت إيميلات «{CATEGORY_AR.get(category, category)}» من الإعدادات."
     else:
         label, footer = "Open in the system", f"You get this email because you turned on email for “{category}” in Settings."
-    subject = f"PrimeBitWeb · {heading}"[:240]
-    text = f"{heading}\n\n{body}\n\n{label}: {url}\n\n— {footer}".replace("\n\n\n\n", "\n\n")
+    subject = f"PrimeBitWeb: {heading}"[:240]
+    where = f"{label}: {url}" if url else ("افتحه من المنظومة على جهازك." if lang == "ar" else "Open it in the system on your computer.")
+    text = f"{heading}\n\n{body}\n\n{where}\n\n{footer}".replace("\n\n\n\n", "\n\n")
     return subject, text, layout(lang, heading, body, url, label, footer)
 
 
 def test_email(lang: str, app_url: str) -> tuple[str, str, str]:
+    url = public_url(app_url)
     if lang == "ar":
-        heading, body = "الإيميل شغال ✓", "ده إيميل تجربة من نظام تشغيل PrimeBitWeb. لو وصلك، يبقى إعدادات SMTP مظبوطة."
-        label, footer = "افتح المنظومة", "إيميل تجربة اتبعت من الإعدادات أو من scripts\\email-test.ps1."
+        heading = "إعدادات الإيميل مظبوطة"
+        body = ("أهلًا،\nالرسالة دي من نظام تشغيل PrimeBitWeb عشان نتأكد إن الإيميلات بتوصلك.\n"
+                "من دلوقتي هتوصلك على العنوان ده التنبيهات اللي اخترتها من الإعدادات.")
+        label, footer = "افتح المنظومة", "اتبعتت لما دوست «ابعت إيميل تجربة» أو شغّلت email-test.ps1."
     else:
-        heading, body = "Email works ✓", "This is a test email from the PrimeBitWeb AI Company OS. If you got it, the SMTP settings are right."
-        label, footer = "Open the system", "A test email sent from the settings or scripts\\email-test.ps1."
-    return f"PrimeBitWeb · {heading}", f"{heading}\n\n{body}\n\n{app_url}", layout(lang, heading, body, app_url, label, footer)
+        heading = "Your email settings work"
+        body = ("Hello,\nThis message from the PrimeBitWeb company system confirms that emails reach you.\n"
+                "From now on, the notifications you chose in Settings come to this address.")
+        label, footer = "Open the system", "Sent when you pressed “Send test email” or ran email-test.ps1."
+    text = f"{heading}\n\n{body}\n\n{f'{label}: {url}' if url else ''}\n\n{footer}".replace("\n\n\n\n", "\n\n")
+    return f"PrimeBitWeb: {heading}", text, layout(lang, heading, body, url, label, footer)
 
 
 # ---------- queue and delivery ----------

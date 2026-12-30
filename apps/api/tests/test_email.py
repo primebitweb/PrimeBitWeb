@@ -138,6 +138,7 @@ def test_send_and_clear_errors(url, smtp_port, env):
     m = FakeSMTP.received[-1]
     assert m["Subject"] == "Hello" and m["To"] == "ahmed@example.com" and SMTP_USER in m["From"] and "PrimeBitWeb" in m["From"]
     assert {p.get_content_type() for p in m.walk()} >= {"text/plain", "text/html"}
+    assert m["Date"] and m["Message-ID"].endswith("@primebitweb.test>") and m["Auto-Submitted"] == "auto-generated"   # what providers expect
 
     def code(**kw):
         with pytest.raises(EmailError) as e:
@@ -166,7 +167,8 @@ def test_notifications_by_email_queue_and_retries(url, smtp_port, env):
         assert len(rows) == 1                                  # only the CEO, only the chosen category
         m = rows[0]
         assert (m.to_address, m.status, m.kind) == ("ahmed@gmail.example", "queued", "notification")
-        assert "Daily money watch" in m.subject and "فاتورة متأخرة" in m.body_text and "http://localhost:3000/workflows/runs/x" in m.body_text
+        assert "Daily money watch" in m.subject and "فاتورة متأخرة" in m.body_text
+        assert "localhost" not in m.body_text + m.body_html and "افتحه من المنظومة على جهازك" in m.body_text  # no private links
         assert 'dir="rtl"' in m.body_html                       # the CEO reads Arabic
         # delivered by the worker pass
         assert deliver_due(db, get_settings())["sent"] == 1
@@ -216,7 +218,7 @@ def test_status_test_email_and_profile(url, smtp_port, env):
     assert SMTP_PASS not in str(st) and "password" not in {k for k in st if k != "password_set"}
     r = c.post("/api/v1/email/test", json={"to": "Ahmed@Example.com"}, headers=ORIGIN).json()
     assert r == {"ok": True, "to": "ahmed@example.com", "code": None, "message": None}
-    assert FakeSMTP.received[-1]["Subject"].startswith("PrimeBitWeb")
+    assert FakeSMTP.received[-1]["Subject"].startswith("PrimeBitWeb: ") and "✓" not in FakeSMTP.received[-1]["Subject"]
     bad = client(url, smtp_port, smtp_password="nope").post("/api/v1/email/test", json={}, headers=ORIGIN).json()
     assert bad["ok"] is False and bad["code"] == "auth_failed" and bad["to"] == CEO[0]
     st = c.get("/api/v1/email/status").json()
@@ -247,3 +249,14 @@ def test_cli_email_test(url, smtp_port, env, monkeypatch, capsys):
             email_test(db, "me@example.com")
         out = capsys.readouterr().out
         assert "password set" in out and "wrong" not in out          # the password itself is never printed
+
+
+def test_public_links_only():
+    from app.core.email import notification_email, public_url
+
+    for private in ("http://localhost:3000", "http://127.0.0.1:3000", "http://192.168.1.20:3000", "http://10.0.0.5", "http://mypc:3000"):
+        assert public_url(private) is None
+    assert public_url("https://os.primebitweb.com") == "https://os.primebitweb.com"
+    _, text, body = notification_email("en", "task.assigned", "tasks", "New task", {}, "/tasks/1", "https://os.primebitweb.com")
+    assert "https://os.primebitweb.com/tasks/1" in text and 'href="https://os.primebitweb.com/tasks/1"' in body
+
