@@ -66,7 +66,7 @@ The system can send email from the company's account, for example Gmail with an 
 | 6 | `email-test` command: sends, or fails with the reason and an App-password hint; never prints the password | PASS |
 | 7 | ESLint, `tsc`, `next build` | PASS |
 | 8 | Browser, 9 checks with a fake mail server: account card (password never shown); test email arrives; choices saved; a workflow notice arrives by email with the Arabic workflow name; outbox row sent; latest emails list; viewer doesn't see the account card; mobile; no page errors | PASS 9/9 |
-| 9 | Upgrade from `main` with data → 0022 | see the PR |
+| 9 | Upgrade of a database at 11.1 (0021) with data → 0022: existing users get email off (`[]`); `email-test.ps1` without settings answers `smtp_not_configured` with the fix; `test.ps1` "All checks passed" | PASS |
 
 ## Known issues
 
