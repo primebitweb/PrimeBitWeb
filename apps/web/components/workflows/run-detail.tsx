@@ -36,6 +36,24 @@ function StepOutput({ s, onOpenTask }: { s: WorkflowStepView; onOpenTask: () => 
     const msg = text(lang === "ar" ? o.message_ar : o.message_en) ?? text(o.message_en);
     if (msg) rows.push(<p key="msg" className="whitespace-pre-line text-sm" dir="auto">{msg}</p>);
     if (typeof o.recipients === "number") rows.push(<p key="n" className="text-xs text-muted">{t("wfSentTo", { n: o.recipients })}</p>);
+  } else if (s.type === "finance_check") {
+    const report = text(lang === "ar" ? o.report_ar : o.report_en);
+    rows.push(<p key="r" className="whitespace-pre-line text-sm" dir="auto" data-testid="step-finance-report">{report || t("wfFinanceNothing")}</p>);
+  } else if (s.type === "monthly_invoices") {
+    const made = Array.isArray(o.created) ? (o.created as string[]) : [];
+    rows.push(
+      <p key="m" className="text-sm" data-testid="step-monthly-invoices">
+        {made.length ? t("wfMonthlyMade", { n: made.length }) : t("wfMonthlyNone")}
+        {typeof o.skipped_count === "number" && o.skipped_count > 0 && ` ${t("wfMonthlySkipped", { n: o.skipped_count })}`}
+      </p>,
+    );
+    if (made.length)
+      rows.push(
+        <ul key="l" className="grid gap-1 text-sm">
+          {made.map((x) => <li key={x}><bdi>{x}</bdi></li>)}
+        </ul>,
+        <Link key="go" href="/invoices" className="justify-self-start text-sm font-semibold text-primary hover:underline">{t("wfMonthlyOpen")}</Link>,
+      );
   } else if (s.type === "approval" || s.type === "announce") {
     const content = text(o.content);
     if (content)

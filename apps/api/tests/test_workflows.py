@@ -452,7 +452,8 @@ def test_finance_watch_run(url, model, db):
     assert (out["overdue_count"], out["due_soon_count"], out["expiring_count"], out["expired_count"]) == (1, 1, 1, 1)
     assert out["overdue_total"] == "6,500 EGP" and out["attention"] is True
     assert "SEO plan" not in out["report_en"] and "Nile Shop · 6,500 EGP · " in out["report_en"] and "day(s) late" in out["report_en"]
-    assert "فواتير متأخرة (1، الباقي 6,500 EGP)" in out["report_ar"] and "عروض انتهت امبارح (1" in out["report_ar"]
+    assert "فواتير متأخرة (1، الباقي \u20666,500 EGP\u2069)" in out["report_ar"] and "عروض انتهت امبارح (1" in out["report_ar"]
+    assert "\u2068Nile Shop\u2069 · \u20666,500 EGP\u2069 · متأخرة" in out["report_ar"]
     assert st["tell_ceo"].status == "succeeded"
     ceo = db.scalar(select(User).where(User.email == CEO[0]))
     note = db.scalar(select(Notification).where(Notification.user_id == ceo.id, Notification.type == "workflow.notice"))

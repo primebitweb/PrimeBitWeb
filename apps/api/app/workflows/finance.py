@@ -21,6 +21,12 @@ from app.core.config import Settings
 from app.models import Invoice, InvoiceItem, Quotation, User
 
 MAX_LINES = 8  # per section, so a notice stays short
+LTR, FSI, POP = "\u2066", "\u2068", "\u2069"  # Unicode isolates: amounts and codes keep their order inside Arabic text
+
+
+def iso(text: str, lang: str, ltr: bool = True) -> str:
+    """Wrap a code, name or amount so it stays in order inside an Arabic line (no change in English)."""
+    return f"{LTR if ltr else FSI}{text}{POP}" if lang == "ar" else text
 
 
 def _fail(code: str, message: str) -> Exception:
@@ -69,17 +75,17 @@ def check(db: Session, settings: Settings, step: Any, owner: User | None) -> dic
     expired = db.scalars(sent.where(Quotation.valid_until == today - timedelta(days=1)).order_by(Quotation.number)).all()
 
     def inv_line(i: Invoice, lang: str) -> str:
-        left = amount(i.total - i.amount_paid, i.currency)
+        left = iso(amount(i.total - i.amount_paid, i.currency), lang)
         if i.due_date < today:
             late = (today - i.due_date).days
             when = f"{late} day(s) late" if lang == "en" else f"متأخرة {late} يوم"
         else:
-            when = f"due {i.due_date.isoformat()}" if lang == "en" else f"تستحق {i.due_date.isoformat()}"
-        return f"{i.code} · {i.customer_name} · {left} · {when}"
+            when = f"due {i.due_date.isoformat()}" if lang == "en" else f"تستحق {iso(i.due_date.isoformat(), lang)}"
+        return f"{iso(i.code, lang)} · {iso(i.customer_name, lang, False)} · {left} · {when}"
 
     def q_line(q: Quotation, lang: str) -> str:
-        until = ("valid until " if lang == "en" else "صالح حتى ") + q.valid_until.isoformat()
-        return f"{q.code} · {q.customer_name} · {amount(q.total, q.currency)} · {until}"
+        until = ("valid until " if lang == "en" else "صالح حتى ") + iso(q.valid_until.isoformat(), lang)
+        return f"{iso(q.code, lang)} · {iso(q.customer_name, lang, False)} · {iso(amount(q.total, q.currency), lang)} · {until}"
 
     titles = {
         "en": ("Overdue invoices ({n}, {total} left):", "Due in the next {d} day(s) ({n}):", "Quotations expiring in {d} day(s) ({n}) — follow up:",
@@ -92,7 +98,7 @@ def check(db: Session, settings: Settings, step: Any, owner: User | None) -> dic
         t = titles[lang]
         parts = []
         if overdue:
-            parts.append(_section(t[0].format(n=len(overdue), total=_sums([(i.currency, i.total - i.amount_paid) for i in overdue])),
+            parts.append(_section(t[0].format(n=len(overdue), total=iso(_sums([(i.currency, i.total - i.amount_paid) for i in overdue]), lang)),
                                   [inv_line(i, lang) for i in overdue]))
         if due_soon:
             parts.append(_section(t[1].format(d=step.due_days, n=len(due_soon)), [inv_line(i, lang) for i in due_soon]))

@@ -49,8 +49,10 @@ export function weekdayNames(lang: Lang): string[] {
 export function useScheduleText() {
   const { t, lang } = usePrefs();
   const days = weekdayNames(lang);
-  return (w: Pick<WorkflowItem, "trigger" | "trigger_time" | "trigger_weekday">) =>
-    w.trigger === "daily"
+  return (w: Pick<WorkflowItem, "trigger" | "trigger_time" | "trigger_weekday" | "trigger_monthday">) =>
+    w.trigger === "monthly"
+      ? t("wfMonthly", { day: w.trigger_monthday ?? 1, time: w.trigger_time ?? "—" })
+      : w.trigger === "daily"
       ? t("wfDaily", { time: w.trigger_time ?? "—" })
       : w.trigger === "weekly"
         ? // Arabic reads "كل أحد" (every Sunday), not "كل الأحد": drop the article from the weekday name.

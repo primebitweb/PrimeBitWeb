@@ -16,7 +16,7 @@ import { useSession } from "@/lib/session";
 function ScheduleForm({ w, onSaved }: { w: Detail; onSaved: (w: Detail) => void }) {
   const { t, td, lang } = usePrefs();
   const errorText = useApiErrorText();
-  const [form, setForm] = useState({ trigger: w.trigger, time: w.trigger_time ?? "08:30", day: String(w.trigger_weekday ?? 6) });
+  const [form, setForm] = useState({ trigger: w.trigger, time: w.trigger_time ?? "08:30", day: String(w.trigger_weekday ?? 6), monthday: String(w.trigger_monthday ?? 1) });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const days = weekdayNames(lang);
@@ -30,6 +30,7 @@ function ScheduleForm({ w, onSaved }: { w: Detail; onSaved: (w: Detail) => void 
         trigger: form.trigger,
         trigger_time: form.trigger === "manual" ? null : form.time,
         trigger_weekday: form.trigger === "weekly" ? Number(form.day) : null,
+        ...(form.trigger === "monthly" ? { trigger_monthday: Number(form.monthday) } : {}),
       });
       onSaved(saved);
       setMsg({ ok: true, text: t("wfSaved") });
@@ -45,7 +46,7 @@ function ScheduleForm({ w, onSaved }: { w: Detail; onSaved: (w: Detail) => void 
       <div className="grid gap-3">
         <Field label={t("wfTrigger")}>
           <select value={form.trigger} onChange={(e) => setForm((f) => ({ ...f, trigger: e.target.value as WorkflowTrigger }))} className={inputClass} name="trigger">
-            {(["manual", "daily", "weekly"] as const).map((x) => (
+            {(["manual", "daily", "weekly", "monthly"] as const).map((x) => (
               <option key={x} value={x}>
                 {td(`wfTrigger_${x}`, x)}
               </option>
@@ -55,6 +56,17 @@ function ScheduleForm({ w, onSaved }: { w: Detail; onSaved: (w: Detail) => void 
         {form.trigger !== "manual" && (
           <Field label={t("wfTime")}>
             <input type="time" value={form.time} onChange={(e) => setForm((f) => ({ ...f, time: e.target.value }))} className={`${inputClass} text-start`} name="time" dir="ltr" required />
+          </Field>
+        )}
+        {form.trigger === "monthly" && (
+          <Field label={t("wfMonthDay")} hint={t("wfMonthDayHint")}>
+            <select value={form.monthday} onChange={(e) => setForm((f) => ({ ...f, monthday: e.target.value }))} className={inputClass} name="monthday">
+              {Array.from({ length: 28 }, (_, i) => (
+                <option key={i + 1} value={i + 1}>
+                  {i + 1}
+                </option>
+              ))}
+            </select>
           </Field>
         )}
         {form.trigger === "weekly" && (
@@ -97,6 +109,10 @@ function StepLine({ s, index }: { s: WorkflowStepDef; index: number }) {
     bits.push(t("wfStepApproval", { action: td(`perm_${String(s.action)}`, String(s.action)) }));
   } else if (s.type === "announce") {
     bits.push(t("wfStepAnnounce"));
+  } else if (s.type === "finance_check") {
+    bits.push(t("wfStepFinanceCheck", { n: Number(s.due_days ?? 3) }));
+  } else if (s.type === "monthly_invoices") {
+    bits.push(t("wfStepMonthlyInvoices"));
   }
   if (s.when) bits.push(t("wfStepWhen"));
   return (

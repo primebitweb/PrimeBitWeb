@@ -946,7 +946,7 @@ export const deleteAgentMemory = (key: string, id: string) => apiFetch<void>(`${
 
 // ---------- workflows (8) ----------
 
-export type WorkflowTrigger = "manual" | "daily" | "weekly";
+export type WorkflowTrigger = "manual" | "daily" | "weekly" | "monthly";
 export type WorkflowRunStatus = "queued" | "running" | "waiting_approval" | "waiting_retry" | "succeeded" | "failed" | "rejected" | "cancelled";
 export const ACTIVE_RUN_STATUSES: WorkflowRunStatus[] = ["queued", "running", "waiting_approval", "waiting_retry"];
 export type WorkflowStepStatus = "pending" | "running" | "waiting" | "succeeded" | "failed" | "skipped";
@@ -968,6 +968,7 @@ export type WorkflowItem = {
   trigger: WorkflowTrigger;
   trigger_time: string | null;
   trigger_weekday: number | null; // 0 = Monday … 6 = Sunday
+  trigger_monthday: number | null; // 1 … 28 (Phase 11.1)
   enabled: boolean;
   built_in: boolean;
   owner: UserRef | null;
@@ -976,7 +977,7 @@ export type WorkflowItem = {
   last_run: WorkflowRunRef | null;
   active_run: WorkflowRunRef | null;
 };
-export type WorkflowStepDef = { key: string; type: "agent_task" | "notify" | "approval" | "announce"; title: { en: string; ar?: string | null } } & Record<string, unknown>;
+export type WorkflowStepDef = { key: string; type: "agent_task" | "notify" | "approval" | "announce" | "finance_check" | "monthly_invoices"; title: { en: string; ar?: string | null } } & Record<string, unknown>;
 export type WorkflowDetail = WorkflowItem & { steps: WorkflowStepDef[]; runs: WorkflowRunRef[] };
 export type WorkflowStepView = {
   key: string;
@@ -1010,7 +1011,7 @@ export type WorkflowRunDetail = WorkflowRunRef & {
 };
 export type WorkflowRunPage = { items: WorkflowRunDetail[]; total: number; limit: number; offset: number };
 export type WorkflowEngine = { worker_running: boolean; last_tick_at: string | null; last_error: string | null; poll_seconds: number; emergency_stop: boolean };
-export type WorkflowUpdate = { enabled?: boolean; trigger?: WorkflowTrigger; trigger_time?: string | null; trigger_weekday?: number | null };
+export type WorkflowUpdate = { enabled?: boolean; trigger?: WorkflowTrigger; trigger_time?: string | null; trigger_weekday?: number | null; trigger_monthday?: number | null };
 
 const workflowPath = (key: string) => `/workflows/${encodeURIComponent(key)}`;
 const runPath = (id: string) => `/workflows/runs/${encodeURIComponent(id)}`;
