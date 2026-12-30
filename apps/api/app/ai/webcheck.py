@@ -67,6 +67,7 @@ class Page:
     robots_meta: str = ""
     h1_count: int = 0
     open_graph: bool = False
+    copyright_year: int | None = None   # the latest year in a "© 2019" / "Copyright 2019" line (Phase 11b.2)
 
 
 def _public_ip(ip: str, allow_private: bool) -> bool:
@@ -247,6 +248,7 @@ SIGNALS = {
     "google_analytics": ("googletagmanager.com", "google-analytics.com"),
     "meta_pixel": ("connect.facebook.net",),
 }
+COPYRIGHT_RE = re.compile(r"(?:©|&copy;|&#169;|copyright)\s*(?:20\d{2}\s*[-–—]\s*)?(20\d{2})", re.I)
 SOCIAL = ("facebook.com", "instagram.com", "tiktok.com", "x.com", "twitter.com", "linkedin.com", "youtube.com", "snapchat.com")
 
 
@@ -260,6 +262,8 @@ def parse(url: str, body: bytes) -> Page:
         pass
     p = x.p
     p.size = len(body)
+    years = [int(y) for y in COPYRIGHT_RE.findall(html)]
+    p.copyright_year = max(years) if years else None
     p.text = " ".join(x._text)[:TEXT_PER_PAGE]
     if p.generator:
         g = p.generator.lower()

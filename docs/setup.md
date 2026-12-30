@@ -266,6 +266,7 @@ Messages arrive only while the PC and the system are on; when they are off, the 
 - **No duplicates:** a lead with the same website (domain), email or phone as another is refused with a link to the existing one. Older duplicates show a banner on the lead page with **Merge into this one** (activities and findings move, empty details are filled, the other is deleted).
 - **What we know:** each finding has an area (design, WordPress / WooCommerce, speed, mobile, technical, e-commerce, conversion, maintenance, business, contact) and a basis: *verified* (needs the address where it can be checked), *AI assessment*, *estimate* or *missing*.
 - **Score:** the sum of its reasons (each with points and its basis), between 0 and 100; the list sorts by score.
+- **Website analysis** (from 11b.2, on the lead page): reads the lead's public website and saves what it measures (HTTPS, WordPress / WooCommerce and versions, speed, phones, SEO basics, footer year, public contact, analytics) as *verified* findings with the page, plus a suggested score ([rules](lead-scoring.md)). No AI and no tokens. **Save Omar's opinions** copies Omar's latest research (opportunities and summary) into the findings as *AI assessment*, without calling the AI again.
 - **Do-not-contact list** (Leads → Do-not-contact list): emails, phones and websites never to contact or add again. Deleting a lead can add its email, phone and website there (when the person asked to be removed). A lead that matches shows a red banner.
 
 ## 3j. AI employees' default settings

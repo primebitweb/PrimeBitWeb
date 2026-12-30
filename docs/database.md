@@ -97,6 +97,10 @@ deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge
 - `email_messages`: the email outbox — `to_address`, `subject`, `body_text`, `body_html`, `kind` (test / notification), `status` (queued / sent / failed), `attempts`, `next_attempt_at`, `error_code`, `error_message`, `sent_at`, `user_id` and `notification_id` (SET NULL).
 - `users.email_categories` (JSONB list, default `[]`: which notification categories are also emailed) and `users.notification_email` (empty = the sign-in email).
 
+### Phase 11b.2 (migration 0026)
+
+- `leads.analysis` (JSONB: the last analysis summary and suggested score) and `leads.analyzed_at`; `lead_findings.check_key` (findings made by a check — `site.*` from the website analysis, `omar.<task>.*` from Omar's report), unique per lead when set, so re-running replaces instead of duplicating.
+
 ### Phase 11b (migrations 0024, 0025)
 
 - 0024 `push_subscriptions` (one per device: endpoint, p256dh, auth, device name, last success, failures; cascade with the user) and `users.push_categories`.

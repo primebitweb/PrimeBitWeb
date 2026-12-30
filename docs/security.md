@@ -269,3 +269,9 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - Findings must state their basis; *verified* ones need a source address (enforced in the database too). The score is the sum of stated reasons, so it can always be explained.
 - Duplicates are refused across website domain, email and phone; merging is explicit, audited (`lead.merged`, with a snapshot of the removed lead) and keeps the history.
 - The do-not-contact list (email, E.164 phone, domain) is kept when a lead is deleted on request, so the person is not rediscovered; leads that match are flagged. Adding/removing entries needs `leads.manage` and is audited. Nothing in this part contacts anyone.
+
+## Website analysis (Phase 11b.2)
+
+- Uses the same safe reader as the Sales Researcher (public addresses only, connection pinned to the checked IP, robots.txt, 3 pages, 10 s / 1.5 MB per page, GET only, no hidden paths). One extra GET checks whether `http://` redirects to `https://`.
+- Needs `leads.manage`; at most once per lead every 10 minutes; refused for a website on the do-not-contact list. Audited as `lead.analyzed` (findings count, suggested score).
+- Only measured facts are written, as *verified* findings with the page they came from; re-running replaces the previous automatic findings and keeps people's. Omar's opinions are saved only as *AI assessment* (`lead.findings_from_research`), from the stored report: no AI call.

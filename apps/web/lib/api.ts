@@ -426,6 +426,32 @@ export type LeadDetail = LeadItem & {
   findings_count: number;
   do_not_contact: { id: string; kind: DncKind; value: string; reason: string | null }[];
   duplicates: DuplicateLead[];
+  analysis: LeadAnalysis | null;
+  analyzed_at: string | null;
+};
+export type LeadAnalysis = {
+  summary: {
+    reachable: boolean;
+    analyzed_at: string;
+    errors?: { url: string; error: string }[];
+    final_url?: string;
+    pages_read?: string[];
+    https?: boolean;
+    http_redirects_to_https?: boolean | null;
+    wordpress?: boolean;
+    wordpress_version?: string | null;
+    woocommerce?: boolean;
+    platforms?: string[];
+    home_ms?: number | null;
+    home_kb?: number;
+    viewport?: boolean;
+    seo_missing?: string[];
+    copyright_year?: number | null;
+    contact?: string[];
+    analytics?: string[];
+    blocked_by_robots?: string[];
+  };
+  suggested: { reasons: ScoreReason[]; score: number | null };
 };
 export type DuplicateLead = { id: string; name: string; stage: LeadStage; matched: ("email" | "phone" | "domain")[] };
 export type ScoreReason = { factor: string; points: number; basis: FindingBasis; note: string | null };
@@ -439,6 +465,7 @@ export type LeadFinding = {
   created_at: string;
   created_by: UserRef | null;
   agent: { id: string; name: string; name_ar: string | null } | null;
+  check_key: string | null;
 };
 export type DncKind = "email" | "phone" | "domain";
 export type DncEntry = { id: string; kind: DncKind; value: string; reason: string | null; created_at: string; created_by: UserRef | null };
@@ -505,6 +532,9 @@ export const setLeadScore = (id: string, body: { reasons: ScoreReason[]; priorit
   apiFetch<{ score: number | null; priority: LeadPriority; score_reasons: ScoreReason[]; scored_at: string | null; scored_by: string | null }>(
     `${leadPath(id)}/score`, { method: "PUT", body: JSON.stringify(body) });
 export const mergeLead = (id: string, otherId: string) => apiPost<LeadDetail>(`${leadPath(id)}/merge`, { other_id: otherId });
+// Reading a website takes up to about a minute (a few pages, 10 s each at most).
+export const analyzeLead = (id: string) => apiFetch<LeadDetail>(`${leadPath(id)}/analyze`, { method: "POST" }, 120_000);
+export const findingsFromResearch = (id: string) => apiPost<{ task: string; added: number; already: number }>(`${leadPath(id)}/findings/from-research`);
 export const listDoNotContact = (q?: string) => apiGet<DncEntry[]>(`/do-not-contact${q ? `?q=${encodeURIComponent(q)}` : ""}`);
 export const addDoNotContact = (body: { kind: DncKind; value: string; reason?: string | null }) => apiPost<DncEntry>("/do-not-contact", body);
 export const removeDoNotContact = (id: string) => apiFetch<void>(`/do-not-contact/${encodeURIComponent(id)}`, { method: "DELETE" });
