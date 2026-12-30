@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { QuotationDocument } from "@/components/quotations/quotation-document";
 import { QuotationForm } from "@/components/quotations/quotation-form";
+import { EmailHistory, SendEmailButton, SentNotice } from "@/components/quotations/send-email";
 import { cleanAmount } from "@/components/leads/lead-form";
 import { Badge, Button, Card, ConfirmDialog, ErrorBox, inputClass, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
-import { deleteQuotation, duplicateQuotation, getQuotation, invoiceFromQuotation, type QuotationDetail, type QuotationItem, type QuotationStatus, setQuotationStatus } from "@/lib/api";
+import { deleteQuotation, duplicateQuotation, getQuotation, invoiceFromQuotation, type SentInfo, type QuotationDetail, type QuotationItem, type QuotationStatus, setQuotationStatus } from "@/lib/api";
 import { formatDateTime } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
@@ -88,6 +89,7 @@ export function QuotationView({ quotationId }: { quotationId: string }) {
   const load = useCallback(() => getQuotation(quotationId), [quotationId]);
   const { state, reload } = useApi(load);
   const [editing, setEditing] = useState(false);
+  const [sentInfo, setSentInfo] = useState<SentInfo | null>(null);
   const [confirm, setConfirm] = useState<Act | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -176,6 +178,9 @@ export function QuotationView({ quotationId }: { quotationId: string }) {
           <Button variant="primary" onClick={() => window.print()} data-testid="q-print">
             {t("qPrint")}
           </Button>
+          {canManage && (q.status === "draft" || q.status === "sent") && !editing && q.items.length > 0 && (
+            <SendEmailButton kind="quotation" id={q.id} onSent={(s) => { setSentInfo(s); void reload(); }} />
+          )}
           {canManage && q.status === "draft" && !editing && (
             <>
               <Button onClick={() => setEditing(true)} data-testid="q-edit">{t("qEdit")}</Button>
@@ -212,6 +217,7 @@ export function QuotationView({ quotationId }: { quotationId: string }) {
           </ul>
         </div>
       )}
+      {sentInfo && <SentNotice s={sentInfo} />}
       {q.status !== "draft" && <p className="text-xs text-muted print:hidden">{t("qLockedNote")}</p>}
       {q.status === "accepted" && session.can("invoices.manage") && <InvoiceQuotation q={q} />}
       {error && <p role="alert" className="text-sm text-danger print:hidden">{error}</p>}
@@ -225,6 +231,7 @@ export function QuotationView({ quotationId }: { quotationId: string }) {
           <QuotationDocument q={q} />
         </div>
       )}
+      <EmailHistory emails={q.emails} />
       <p className="text-xs text-muted print:hidden">{t("qPrintHint")}</p>
 
       <ConfirmDialog

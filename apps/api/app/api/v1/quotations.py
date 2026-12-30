@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 from app.core import audit
 from app.core.config import get_settings
 from app.core.deps import AuthContext, get_db, require_permission
+from app.core.documents_email import history
 from app.models import Agent, AgentTask, Client, Invoice, Lead, Quotation, QuotationItem, Service
 
 router = APIRouter(prefix="/quotations", tags=["quotations"])
@@ -189,6 +190,7 @@ class QuotationDetail(QuotationItemOut):
     company: Company
     created_at: datetime
     invoiced_percent: Decimal = Decimal("0")  # share already invoiced (Phase 10.3)
+    emails: list[dict[str, Any]] = []          # sent to the client by email (Phase 11.3)
     warnings: list[str] = []
 
 
@@ -232,6 +234,7 @@ def detail(db: Session, q: Quotation, warnings: list[str] | None = None) -> dict
         "company": {"name": s.company_name, "website": s.company_website or None, "email": s.company_email or None,
                     "phone": s.company_phone or None, "address": s.company_address or None},
         "created_at": q.created_at, "warnings": warnings or [],
+        "emails": history(db, "quotation", q.id),
         "invoiced_percent": db.scalar(select(func.coalesce(func.sum(Invoice.quotation_percent), 0)).where(
             Invoice.quotation_id == q.id, Invoice.status != "cancelled")) or Decimal("0"),
     }

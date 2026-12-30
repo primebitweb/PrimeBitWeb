@@ -58,7 +58,8 @@ def public_url(url: str) -> str | None:
     return None if ip.is_private or ip.is_loopback or ip.is_link_local else url
 
 
-def send(settings: Settings, to: str, subject: str, text: str, html_body: str | None = None, *, automated: bool = True) -> None:
+def send(settings: Settings, to: str, subject: str, text: str, html_body: str | None = None, *, automated: bool = True,
+         cc: list[str] | None = None, bcc: list[str] | None = None, reply_to: str | None = None) -> None:
     """Send one email now. Raises EmailError with a code the screens can explain.
 
     Headers that mail providers expect from a well-behaved sender are always set: Date, Message-ID, From with a
@@ -68,6 +69,12 @@ def send(settings: Settings, to: str, subject: str, text: str, html_body: str | 
     msg = MimeMessage()
     msg["From"] = formataddr((settings.smtp_from_name, settings.smtp_sender))
     msg["To"] = to
+    if cc:
+        msg["Cc"] = ", ".join(cc)
+    if bcc:
+        msg["Bcc"] = ", ".join(bcc)   # smtplib sends to it and leaves the header out
+    if reply_to:
+        msg["Reply-To"] = reply_to
     msg["Subject"] = subject
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=settings.smtp_sender.split("@", 1)[1])
@@ -131,7 +138,7 @@ AR_LABEL = {
     "approval.requested": "طلب موافقة جديد", "approval.approved": "اتوافق على طلب", "approval.rejected": "اترفض طلب",
     "approval.cancelled": "اتلغى طلب موافقة", "approval.expiring": "طلب موافقة قرّب ينتهي", "approval.expired": "طلب موافقة انتهى",
     "task.assigned": "مهمة جديدة ليك", "task.completed": "مهمة خلصت", "task.due_today": "مهمة مستحقة النهارده", "task.overdue": "مهمة متأخرة",
-    "lead.follow_up_due": "ميعاد متابعة عميل محتمل", "system.emergency_stop_on": "الإيقاف الطارئ اشتغل",
+    "lead.follow_up_due": "ميعاد متابعة عميل محتمل", "lead.received": "رسالة جديدة من الموقع", "system.emergency_stop_on": "الإيقاف الطارئ اشتغل",
     "system.emergency_stop_off": "الإيقاف الطارئ اتشال", "system.ai_paused": "الذكاء الاصطناعي اتوقف مؤقتًا",
     "system.ai_resumed": "الذكاء الاصطناعي رجع يشتغل", "workflow.notice": "تنبيه من سير العمل", "workflow.failed": "سير عمل ما كملش",
     "team.announcement": "إعلان للفريق",
@@ -147,6 +154,10 @@ def notification_email(lang: str, type_: str, category: str, title: str, params:
     if type_ == "workflow.notice":
         heading = str((params.get("workflow_ar") if lang == "ar" else None) or params.get("workflow") or "PrimeBitWeb")
         body = str(params.get(f"message_{lang}") or params.get("message_en") or title)
+    elif type_ == "lead.received":
+        heading = AR_LABEL[type_] if lang == "ar" else "New message from the website"
+        who = " — ".join(str(params[k]) for k in ("name", "company", "service") if params.get(k))
+        body = f"{who}\n\n{params['message']}" if params.get("message") else who or title
     elif lang == "ar":
         heading = AR_LABEL.get(type_, "تنبيه جديد")
         detail = " ".join(str(params[k]) for k in ("code", "title", "name") if params.get(k))

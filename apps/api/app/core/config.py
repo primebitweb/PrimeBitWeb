@@ -4,6 +4,7 @@ from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pathlib import Path
 from typing import Annotated, Literal
+from urllib.parse import urlparse
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -70,7 +71,16 @@ class Settings(BaseSettings):
     smtp_from_email: str = ""   # empty = smtp_username
     smtp_from_name: str = "PrimeBitWeb"
     smtp_timeout_seconds: int = 20
-    app_url: str = "http://localhost:3000"   # links in emails open this address
+    app_url: str = "http://localhost:3000"   # links in emails open this address; also allowed as a browser origin
+
+    # Website contact form (Phase 11.4): POST /api/v1/intake/website turns a message into a new lead.
+    # Off while INTAKE_KEY is empty. The key sits in the website's HTML, so it is a site key, not a
+    # password: the per-address and hourly limits, the hidden spam field and INTAKE_ORIGINS do the rest.
+    intake_key: str = ""
+    intake_origins: Annotated[list[str], NoDecode] = []   # websites whose browsers may send the form
+    intake_per_address_per_hour: int = Field(5, ge=1, le=100)
+    intake_per_hour: int = Field(30, ge=1, le=1000)       # all addresses together
+    intake_public_url: str = ""   # empty = https://<APP_URL host>:8443/intake (the Tailscale Funnel default)
 
     # AI provider (Phase 6). The backend talks to it; the key never leaves the server.
     # freellmapi: FreeLLMAPI (OpenAI-compatible /v1, Bearer unified key). The Windows desktop app
@@ -97,7 +107,7 @@ class Settings(BaseSettings):
     ai_daily_request_limit: int = Field(500, ge=0)
     ai_daily_token_limit: int = Field(500_000, ge=0)
 
-    @field_validator("cors_origins", mode="before")
+    @field_validator("cors_origins", "intake_origins", mode="before")
     @classmethod
     def _split_origins(cls, value: object) -> object:
         if isinstance(value, str):
@@ -130,7 +140,7 @@ class Settings(BaseSettings):
     def _empty_is_auto(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
 
-    @field_validator("ai_base_url", "ai_model", mode="before")
+    @field_validator("ai_base_url", "ai_model", "intake_key", "intake_public_url", "app_url", mode="before")
     @classmethod
     def _strip(cls, value: object) -> object:
         return value.strip() if isinstance(value, str) else value
@@ -154,7 +164,38 @@ class Settings(BaseSettings):
 
     @property
     def cookie_secure(self) -> bool:
-        return self.app_env == "production" if self.session_cookie_secure is None else self.session_cookie_secure
+        """Secure cookies in production or when the system is opened over HTTPS (Tailscale); browsers
+        still keep them on http://localhost."""
+        if self.session_cookie_secure is not None:
+            return self.session_cookie_secure
+        return self.app_env == "production" or self.app_url.lower().startswith("https://")
+
+    @property
+    def app_origin(self) -> str | None:
+        parsed = urlparse(self.app_url)
+        return f"{parsed.scheme}://{parsed.netloc}".lower() if parsed.scheme in ("http", "https") and parsed.netloc else None
+
+    @property
+    def allowed_origins(self) -> list[str]:
+        """CORS_ORIGINS plus the origin of APP_URL, so the address in APP_URL works without listing it twice."""
+        origins = list(self.cors_origins)
+        if self.app_origin and self.app_origin not in origins:
+            origins.append(self.app_origin)
+        return origins
+
+    @property
+    def intake_enabled(self) -> bool:
+        return len(self.intake_key) >= 16
+
+    @property
+    def intake_url(self) -> str | None:
+        """Where the website form sends to: INTAKE_PUBLIC_URL, or the Funnel address next to an https APP_URL."""
+        if self.intake_public_url:
+            return self.intake_public_url.rstrip("/") + "/website"
+        parsed = urlparse(self.app_url)
+        if parsed.scheme == "https" and parsed.hostname:
+            return f"https://{parsed.hostname}:8443/intake/website"
+        return None
 
     @property
     def database_url_safe(self) -> str:

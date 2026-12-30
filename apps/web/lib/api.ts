@@ -1,4 +1,4 @@
-import { API_PREFIX, API_URL } from "./config";
+import { API_PREFIX, apiBase } from "./config";
 
 export type HealthResponse = {
   status: "ok" | "degraded";
@@ -170,7 +170,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`${API_URL}${API_PREFIX}${path}`, {
+    const res = await fetch(`${apiBase()}${API_PREFIX}${path}`, {
       ...init,
       signal: controller.signal,
       credentials: "include",
@@ -198,7 +198,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, timeoutM
     if (err instanceof DOMException && err.name === "AbortError") {
       throw new ApiError(`No response from the API within ${timeoutMs / 1000}s`);
     }
-    throw new ApiError(`Cannot reach the API at ${API_URL}. Is the backend running?`);
+    throw new ApiError(`Cannot reach the API at ${apiBase() || "/api"}. Is the backend running?`);
   } finally {
     clearTimeout(timer);
   }
@@ -676,6 +676,7 @@ export type NotificationType =
   | "task.due_today"
   | "task.overdue"
   | "lead.follow_up_due"
+  | "lead.received"
   | "system.emergency_stop_on"
   | "system.emergency_stop_off"
   | "workflow.notice"
@@ -1153,6 +1154,7 @@ export type QuotationDetail = QuotationItem & {
   company: { name: string; website: string | null; email: string | null; phone: string | null; address: string | null };
   created_at: string;
   invoiced_percent: string;
+  emails: DocumentEmail[];
   warnings: string[];
 };
 export type QuotationLineInput = {
@@ -1239,6 +1241,7 @@ export type InvoiceDetail = InvoiceItem & {
   cancelled_at: string | null;
   company: QuotationDetail["company"];
   created_at: string;
+  emails: DocumentEmail[];
 };
 export type InvoiceInput = Omit<QuotationInput, "valid_until"> & { due_date?: string };
 export type InvoiceFilter = InvoiceStatus | "open" | "unpaid" | "partial" | "paid" | "overdue";
@@ -1302,5 +1305,32 @@ export type EmailStatus = {
 };
 export type EmailTestResult = { ok: boolean; to: string; code: string | null; message: string | null };
 export const getEmailStatus = () => apiGet<EmailStatus>("/email/status");
+
+export type OnlineStatus = {
+  app_url: string;
+  https: boolean;
+  reachable_outside: boolean;
+  secure_cookies: boolean;
+  intake_enabled: boolean;
+  intake_key_too_short: boolean;
+  intake_url: string | null;
+  intake_origins: string[];
+  intake_key: string | null;
+  per_address_per_hour: number;
+  per_hour: number;
+  received_30_days: number;
+  last_received_at: string | null;
+};
+export const getOnlineStatus = () => apiGet<OnlineStatus>("/online/status");
 export const sendTestEmail = (to?: string) => apiPost<EmailTestResult>("/email/test", to ? { to } : {});
 
+
+// ---------- documents by email (Phase 11.3) ----------
+export type DocumentEmail = { to: string; cc: string | null; status: "queued" | "sent" | "failed"; error_code: string | null; sent_at: string | null; created_at: string };
+export type EmailDraft = { to: string | null; subject: string; message: string; html: string; copy_to: string; reply_to: string | null; configured: boolean };
+export type SendDocumentInput = { to: string; cc: string[]; copy_me: boolean; subject: string; message: string; confirm: true };
+export type SentInfo = { to: string; cc: string[]; copy_to: string | null };
+const docBase = (kind: "quotation" | "invoice", id: string) => `/${kind}s/${encodeURIComponent(id)}`;
+export const getEmailDraft = (kind: "quotation" | "invoice", id: string) => apiGet<EmailDraft>(`${docBase(kind, id)}/email-draft`);
+export const sendDocumentEmail = (kind: "quotation" | "invoice", id: string, body: SendDocumentInput) =>
+  apiPost<{ sent: SentInfo }>(`${docBase(kind, id)}/email`, body);

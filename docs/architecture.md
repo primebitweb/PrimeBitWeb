@@ -40,6 +40,7 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/workflows/engine.py` | Runs one workflow run as a LangGraph graph (one node per step) with checkpoints in PostgreSQL; every step records status, output, attempts and errors in `workflow_run_steps`; an approval step pauses the run (`interrupt`) until the decision |
 | `app/workflows/finance.py` | Phase 11.1 workflow steps done by the platform, no AI and no tokens: `finance_check` (overdue, due soon, quotations expiring or expired yesterday, with a report in English and Arabic) and `monthly_invoices` (drafts this month's invoice for each monthly plan billed last month, once per plan per month); they act for the workflow's owner and need `invoices.read` / `invoices.manage` |
 | `app/core/email.py` | Email (Phase 11.2): SMTP sending (STARTTLS / SSL, timeout) with clear error codes, the look of an email (RTL for Arabic), notification emails in the reader's language, the outbox delivered by the worker with retries after 1, 5 and 30 minutes (4 attempts); nothing is sent during the emergency stop |
+| `app/core/documents_email.py` · `app/api/v1/document_email.py` | Quotations and invoices to clients by email (Phase 11.3): the document written into the email (HTML with inline styles, RTL for Arabic, plus text) under an editable message in the document's language; sent only after `confirm: true` from the send dialog, right away (the answer says whether it went), with CC, a hidden copy to the sender and Reply-To = `COMPANY_EMAIL`; a draft quotation becomes sent; never during the emergency stop; history on the document; audited |
 | `app/api/v1/email.py` | Email status (no password) and a test email; `settings.manage` |
 | `app/workflows/worker.py` | Background thread in the API process: makes the scheduled runs (one per time slot, no catch-up), starts queued runs, retries later, resumes runs whose approval was decided, recovers runs left running; does nothing during the emergency stop |
 | `app/api/v1/workflows.py` | Workflows (on/off, schedule, run now), runs (list, detail, cancel, retry), engine state |
@@ -168,6 +169,8 @@ Decisions:
 | POST · DELETE | `/api/v1/invoices/{id}/payments` · `/{id}/payments/{payment_id}` | record a payment (`amount ≤ balance`, not in the future, method, reference), remove one recorded by mistake; `invoices.manage` |
 | GET | `/api/v1/email/status` | how email is set up (host, port, security, sender, password set or not — never the password), counts and the latest 10 emails; `settings.manage` |
 | POST | `/api/v1/email/test` | `{to?}` (empty = your notification address): sends now, answers `{ok, to, code, message}`; `settings.manage` |
+| GET | `/api/v1/quotations/{id}/email-draft` · `/api/v1/invoices/{id}/email-draft` | the send dialog's start: client address, subject, message, the email's HTML, copy address, reply-to; `quotations.manage` / `invoices.manage` |
+| POST | `/api/v1/quotations/{id}/email` · `/api/v1/invoices/{id}/email` | `{to, cc[≤5], copy_me, subject, message, confirm: true}` — quotation: draft or sent (a draft becomes sent); invoice: issued; 502 with the mail error code if it didn't go (nothing changes) |
 | GET | `/api/v1/reports/finance` | `?from=&to=` (default: the last 12 whole months to today; at most 3 years); `finance.reports` |
 | POST · PATCH · DELETE | `/api/v1/services` · `/api/v1/services/{id}` | add, change (`prices: [{currency, amount}]` replaces all), hide/show (`active`), delete; `services.manage` |
 | GET | `/api/v1/notifications/unread` | unread count + latest few (`?latest=8`) for the bell |
@@ -189,7 +192,7 @@ See [frontend.md](frontend.md) for identity, i18n, themes and page structure.
 | `hooks/` | Client hooks (`use-health.ts`) |
 | `lib/` | API client with timeout and typed errors (`api.ts`), public config (`config.ts`) |
 
-The API address comes from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`), inlined at build time.
+The browser calls the API at the same address as the pages: `next.config.ts` forwards `/api/*` to `API_INTERNAL_URL` (default `http://127.0.0.1:8000`, read at build/start), with a 200 s timeout for slow AI calls. `NEXT_PUBLIC_API_URL` can still point the browser elsewhere; a localhost value is ignored on pages opened from another device (Phase 11.4). One address is what lets Tailscale serve the whole system from port 443.
 
 ## Database (`database/`)
 

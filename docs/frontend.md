@@ -182,3 +182,14 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - The group of the page you are on opens by itself; your clicks open or close the others. A group you can't see any page of is hidden.
 - The list scrolls inside the sidebar, and **Profile** and **Settings** stay pinned at the bottom, so they are reachable on any screen height (also in the phone menu).
 
+## Quotations and invoices by email (Phase 11.3)
+
+- **Send by email** on a quotation (draft or sent, with lines) and on an issued invoice. The dialog has: To (the customer's email), CC, subject and message in the document's language (editable), "send me a copy" (hidden), where replies go, a preview of the email as the client gets it, and a sentence saying nothing is sent until **Send now**.
+- After sending: a notice with who got it, the quotation becomes "sent", and a "Sent by email" list on the document (status, CC, time, error). A warning in the dialog when email isn't set up.
+
+
+## Outside access and the website form (Phase 11.4)
+
+- API calls go to `/api` on the same address (forwarded by the web app), so the phone uses one address through Tailscale. The status card shows "Same address (/api…)" when `NEXT_PUBLIC_API_URL` is empty.
+- **Settings → Access from outside and the website form** (`settings.manage`): the system address and whether it opens from outside, whether the form is on, its public address, allowed websites, limits, messages in the last 30 days, and the ready HTML + script to paste into the website (with **Copy the code**). The snippet posts as a plain form (no preflight), clears the form on success and shows a message in Arabic or English.
+- A new notification type `lead.received` ("New message from the website: {name}", with the service and the start of the message).

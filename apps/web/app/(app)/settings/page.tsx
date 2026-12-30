@@ -1,6 +1,7 @@
 "use client";
 
 import { EmailNotificationsCard, EmailServerCard } from "@/components/settings/email-cards";
+import { OnlineAccessCard } from "@/components/settings/online-card";
 import { Guard } from "@/components/shell/app-shell";
 import { IconGlobe, IconMoon, IconSettings, IconSun } from "@/components/icons";
 import { Card, PageHeader } from "@/components/ui";
@@ -63,6 +64,7 @@ function SettingsPage() {
         </Card>
         <EmailNotificationsCard />
         <EmailServerCard />
+        <OnlineAccessCard />
       </div>
     </>
   );

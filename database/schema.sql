@@ -1223,5 +1223,21 @@ CREATE TRIGGER trg_email_messages_updated_at BEFORE UPDATE ON email_messages FOR
 
 UPDATE alembic_version SET version_num='0022' WHERE alembic_version.version_num = '0021';
 
+-- Running upgrade 0022 -> 0023
+
+ALTER TABLE email_messages ADD COLUMN cc VARCHAR(1000);
+
+ALTER TABLE email_messages ADD COLUMN entity_type VARCHAR(20);
+
+ALTER TABLE email_messages ADD COLUMN entity_id UUID;
+
+CREATE INDEX ix_email_messages_entity ON email_messages (entity_type, entity_id);
+
+ALTER TABLE email_messages DROP CONSTRAINT ck_email_messages_kind_valid;
+
+ALTER TABLE email_messages ADD CONSTRAINT ck_email_messages_kind_valid CHECK (kind IN ('test', 'notification', 'quotation', 'invoice'));
+
+UPDATE alembic_version SET version_num='0023' WHERE alembic_version.version_num = '0022';
+
 COMMIT;
 

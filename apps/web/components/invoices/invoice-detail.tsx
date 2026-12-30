@@ -6,6 +6,7 @@ import { useCallback, useState } from "react";
 import { cleanAmount } from "@/components/leads/lead-form";
 import { CommercialDocument, formatDay } from "@/components/quotations/quotation-document";
 import { QuotationForm } from "@/components/quotations/quotation-form";
+import { EmailHistory, SendEmailButton, SentNotice } from "@/components/quotations/send-email";
 import { Badge, Button, Card, ConfirmDialog, ErrorBox, Field, inputClass, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
 import {
@@ -20,6 +21,7 @@ import {
   issueInvoice,
   PAYMENT_METHODS,
   type PaymentMethod,
+  type SentInfo,
 } from "@/lib/api";
 import { formatDateTime, formatMoney } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
@@ -103,6 +105,7 @@ export function InvoiceView({ invoiceId }: { invoiceId: string }) {
   const { state, reload } = useApi(load);
   const [editing, setEditing] = useState(false);
   const [paying, setPaying] = useState(false);
+  const [sentInfo, setSentInfo] = useState<SentInfo | null>(null);
   const [confirm, setConfirm] = useState<Act | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -180,6 +183,9 @@ export function InvoiceView({ invoiceId }: { invoiceId: string }) {
               <Button onClick={() => setConfirm("issue")} data-testid="i-issue">{t("iIssue")}</Button>
             </>
           )}
+          {canManage && inv.status === "issued" && (
+            <SendEmailButton kind="invoice" id={inv.id} onSent={(s) => { setSentInfo(s); void reload(); }} />
+          )}
           {canManage && inv.status === "issued" && Number(inv.balance) > 0 && !paying && (
             <Button onClick={() => setPaying(true)} data-testid="i-pay">{t("iRecordPayment")}</Button>
           )}
@@ -204,6 +210,7 @@ export function InvoiceView({ invoiceId }: { invoiceId: string }) {
         </div>
       )}
       {error && <p role="alert" className="text-sm text-danger print:hidden">{error}</p>}
+      {sentInfo && <SentNotice s={sentInfo} />}
       {inv.status !== "draft" && <p className="text-xs text-muted print:hidden">{t("iLockedNote")}</p>}
 
       {paying && (
@@ -243,6 +250,7 @@ export function InvoiceView({ invoiceId }: { invoiceId: string }) {
           <CommercialDocument d={inv} />
         </div>
       )}
+      <EmailHistory emails={inv.emails} />
       <p className="text-xs text-muted print:hidden">{t("iPrintHint")}</p>
 
       <ConfirmDialog

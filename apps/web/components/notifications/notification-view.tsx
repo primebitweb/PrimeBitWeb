@@ -68,6 +68,10 @@ export function useNotificationText() {
       case "lead.follow_up_due":
         if (p.note) parts.push(<bdi key="note">{String(p.note)}</bdi>);
         break;
+      case "lead.received":
+        if (p.service) parts.push(<bdi key="service">{String(p.service)}</bdi>);
+        if (p.message) parts.push(<bdi key="message">{String(p.message).length > 120 ? `${String(p.message).slice(0, 120)}…` : String(p.message)}</bdi>);
+        break;
       case "workflow.failed":
         if (p.error) parts.push(td(`err_${p.error}`, String(p.error)));
         break;

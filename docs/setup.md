@@ -36,12 +36,12 @@ Root `.env` (backend):
 |---|---|---|
 | `APP_ENV` | `development` | `development`, `test` or `production` |
 | `LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` |
-| `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | browser origins allowed to call the API |
+| `CORS_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | browser origins allowed to call the API (the origin of `APP_URL` is added by itself) |
 | `DATABASE_URL` | `postgresql+psycopg://postgres:CHANGE_ME@localhost:5432/primebitweb` | replace `CHANGE_ME` with your PostgreSQL password |
 | `DB_CONNECT_TIMEOUT` | `3` | seconds |
 | `COMPANY_TIMEZONE` | `Africa/Cairo` | decides what "today" means for lead follow-ups (IANA name). Optional: missing means Cairo |
 
-`apps\web\.env.local` (frontend): `NEXT_PUBLIC_API_URL=http://localhost:8000`. Restart `npm run dev` after changing it.
+`apps\web\.env.local` (frontend, optional): leave `NEXT_PUBLIC_API_URL` empty. The web app forwards `/api` to the backend (`API_INTERNAL_URL`, default `http://127.0.0.1:8000`), so one address works on this PC and from the phone. An old value of `http://localhost:8000` still works on this PC and is ignored on other devices. Restart the web app after changing it.
 
 ## 3b. Database (from Phase 2)
 
@@ -193,6 +193,63 @@ If Gmail says the password is wrong: use the App password, not your normal one; 
 3. In Gmail search, use the filter options → `from:` the sender address → **Create filter** → tick **Never send it to Spam**.
 
 The system already sends what providers expect: a Date, a Message-ID, the sender's name, text + HTML, `Auto-Submitted`, and no links to `localhost`. Before emailing **clients** (11.3), send from an address on your own domain with SPF, DKIM and DMARC records, so their inboxes trust it.
+
+## 3q. Quotations and invoices by email (from Phase 11.3)
+
+1. Set `COMPANY_EMAIL` in `.env` to where client replies should go (and restart).
+2. Make sure the lead or client has an email.
+3. Open the quotation (or an issued invoice) → **Send by email** → check the address, message and preview → **Send now**.
+
+For clients' inboxes to trust your emails, send from an address on your own domain with SPF, DKIM and DMARC records (see 3p).
+
+## 3r. Open the system from your phone, and receive your website's contact form (from Phase 11.4)
+
+No domain or server is needed: the system keeps running on this PC and Tailscale (free for personal use) gives it an HTTPS address.
+
+**A. Run the system for daily use**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\run.ps1
+```
+
+It builds the web app when the code changed (the first time takes a minute or two), then starts the API and the web app on this PC only (`127.0.0.1`). `dev.ps1` still works for development.
+
+**B. Tailscale on the PC and the phone (once)**
+
+1. PC: install Tailscale from https://tailscale.com/download/windows and sign in (Google account is fine).
+2. Phone: install the Tailscale app (App Store / Google Play) and sign in **with the same account**.
+3. In the Tailscale admin page (https://login.tailscale.com/admin/dns): make sure **MagicDNS** is on and turn on **HTTPS Certificates**.
+
+**C. Turn on outside access**
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\online.ps1
+```
+
+- It opens the whole system **privately** at `https://<pc-name>.<tailnet>.ts.net`: only devices signed in to your Tailscale account can open it.
+- It prints the line to put in `.env`, e.g. `APP_URL=https://my-pc.tail1234.ts.net`. Put it, then close the system windows and run `run.ps1` again. Sign-in cookies become Secure and email links open on the phone.
+- On the phone, with Tailscale connected, open that address and sign in.
+- If Tailscale prints a link (to allow HTTPS or Funnel for your account), open it, allow, and run the script again.
+- `-Action status` shows what is open; `-Action stop` closes outside access (the system keeps working on this PC). Both stay on after a restart of the PC; the system itself must be running.
+
+**D. The website contact form (optional)**
+
+1. Make a key: `powershell -ExecutionPolicy Bypass -File .\scripts\online.ps1 -Action key`, and put the printed `INTAKE_KEY=...` in `.env`.
+2. `INTAKE_ORIGINS=https://primebitweb.github.io` (your website; already the default in `.env.example`).
+3. Restart the system (`run.ps1`) and run `online.ps1` again: it also opens **only the form** to the internet at `https://<pc-name>.<tailnet>.ts.net:8443/intake/website` (Tailscale Funnel). Nothing else of the system is public: the API refuses every other Funnel request (403 `public_access_blocked`).
+4. Check it from the phone with Wi-Fi off (mobile data, Tailscale off): `https://<pc-name>.<tailnet>.ts.net:8443/intake/ping` should show `{"ok":true,"enabled":true}`.
+5. **Settings → Access from outside and the website form → Copy the code**, and paste it into your website where the form should appear (on GitHub Pages: into the page's HTML, then commit).
+6. Every message becomes a new lead (source "Website", stage "New") and a notification (also by email if you turned on "Leads" emails). A second message from the same email or phone within 30 days is added to the same open lead.
+
+Messages arrive only while the PC and the system are on; when they are off, the visitor sees "not sent, try again later". For 24/7, move the system to a server later and change `APP_URL` (and `INTAKE_PUBLIC_URL` if the form address changes).
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `INTAKE_KEY` | empty (off) | 16+ random characters; placed in the website's HTML, so it identifies your site but is not a password |
+| `INTAKE_ORIGINS` | empty | websites whose visitors may send the form |
+| `INTAKE_PER_ADDRESS_PER_HOUR` | `5` | messages per hour from one internet address |
+| `INTAKE_PER_HOUR` | `30` | messages per hour from everyone together |
+| `INTAKE_PUBLIC_URL` | empty | the form's public base address; empty = `https://<APP_URL host>:8443/intake` |
 
 ## 3j. AI employees' default settings
 

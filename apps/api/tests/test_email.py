@@ -31,6 +31,7 @@ SMTP_USER, SMTP_PASS = "office@primebitweb.test", "abcdefghijklmnop"
 class FakeSMTP(socketserver.StreamRequestHandler):
     """Just enough SMTP: EHLO, AUTH PLAIN, MAIL, RCPT, DATA, QUIT. Keeps what it receives."""
     received: list = []
+    rcpts: list = []      # the envelope recipients of each email (To + Cc + Bcc)
     refuse_rcpt = False
 
     def w(self, line: str) -> None:
@@ -69,6 +70,8 @@ class FakeSMTP(socketserver.StreamRequestHandler):
                         break
                     data += chunk
                 FakeSMTP.received.append(message_from_bytes(data))
+                FakeSMTP.rcpts.append([r.split(":", 1)[1].strip(" <>").lower() for r in rcpt])
+                rcpt = []
                 self.w("250 queued")
             elif cmd == "QUIT":
                 self.w("221 bye")

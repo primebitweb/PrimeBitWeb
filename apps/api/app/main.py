@@ -12,7 +12,7 @@ from sqlalchemy.exc import DBAPIError, OperationalError
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.database import dispose_engines
-from app.core.logging import OriginCheckMiddleware, RequestLogMiddleware, configure_logging
+from app.core.logging import OriginCheckMiddleware, PublicAccessGuard, RequestLogMiddleware, configure_logging
 
 logger = logging.getLogger("app")
 
@@ -55,13 +55,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=settings.cors_origins,  # explicit list: "*" is invalid with credentials
+        allow_origins=settings.allowed_origins,  # explicit list: "*" is invalid with credentials
         allow_credentials=True,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
         expose_headers=["X-Request-ID"],
     )
-    app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.cors_origins)
+    app.add_middleware(OriginCheckMiddleware, allowed_origins=settings.allowed_origins)
+    app.add_middleware(PublicAccessGuard)
     app.add_middleware(RequestLogMiddleware)
 
     @app.exception_handler(OperationalError)
@@ -97,7 +98,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         settings.app_version,
         settings.app_env,
         settings.database_url_safe,
-        ",".join(settings.cors_origins),
+        ",".join(settings.allowed_origins),
     )
     return app
 
