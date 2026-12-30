@@ -61,7 +61,7 @@ All of this is done **by the platform, without AI, so it uses no tokens**. It ru
 | 5 | Monthly schedule: the day is required and must be 1–28; turned on with a next run; someone with workflow rights but no invoice rights can't turn the money watch on (403) | PASS |
 | 6 | ESLint, `tsc`, `next build` | PASS |
 | 7 | Browser, 13 checks: new workflows listed with the monthly text; schedule saved (day 5, 10:00); steps say "drafts only"; money watch run → overdue invoice in the report with amounts in order, one notice, no AI task; monthly run → 1 draft, shown on the invoices page; second run → nothing new, no notice; switch on; no page errors | PASS 13/13 |
-| 8 | Upgrade from `main` with data → 0021 | see the PR |
+| 8 | Upgrade from `main` (0020) with an enabled daily brief → 0021: the 2 new workflows are added switched off (monthly on day 1), the enabled workflow is kept, `test.ps1` "All checks passed" | PASS |
 
 ## Known issues
 
