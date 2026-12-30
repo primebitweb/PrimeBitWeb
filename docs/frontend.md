@@ -193,3 +193,15 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - API calls go to `/api` on the same address (forwarded by the web app), so the phone uses one address through Tailscale. The status card shows "Same address (/api…)" when `NEXT_PUBLIC_API_URL` is empty.
 - **Settings → Access from outside and the website form** (`settings.manage`): the system address and whether it opens from outside, whether the form is on, its public address, allowed websites, limits, messages in the last 30 days, and the ready HTML + script to paste into the website (with **Copy the code**). The snippet posts as a plain form (no preflight), clears the form on success and shows a message in Arabic or English.
 - A new notification type `lead.received` ("New message from the website: {name}", with the service and the start of the message).
+
+## Notifications with sound (Phase 11b)
+
+- `app/manifest.ts` + icons (`public/icons`, `app/apple-icon.png`): the system can be added to the Home Screen as an app. `public/sw.js` shows push notifications and opens their page; it caches nothing.
+- `lib/push.ts` (turn on/off for this device, which needs a tap; iPhone outside the Home Screen app gets the steps instead), `lib/sound.ts` (a short Web Audio chime after the first tap). **Settings → Notifications with sound**: turn on/off here, categories, test, devices, in-app sound.
+- The bell checks every 30 s and chimes on new notifications unless this device already gets push; a push refreshes an open bell right away.
+
+## Lead Generation Center foundation (Phase 11b.1)
+
+- Board: eight open stages; closed row has won, lost and not relevant. Cards and list show priority and score; list filters by priority and sorts by score. **Do-not-contact list** page at `/leads/do-not-contact`.
+- Lead form: industry, priority, where found, next step; a duplicate answer shows the existing lead(s) with links.
+- Lead page: priority/score badges, red do-not-contact and amber duplicate banners (with merge), "Not relevant", **Score and priority** (reasons with points and basis; the total adds up as you type), **What we know** (findings by area with basis badge and source), and delete with "add to the do-not-contact list".

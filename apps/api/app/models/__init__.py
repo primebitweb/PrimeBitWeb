@@ -5,7 +5,7 @@ from app.models.workflows import ACTIVE_RUN_STATUSES, RUN_STATUSES, STEP_STATUSE
 from app.models.ai import AGENT_TASK_KINDS, AGENT_TASK_STATUSES, PROJECT_TASK_KINDS, AI_RUN_STATUSES, MEMORY_KINDS, AgentMemory, AgentTask, AIRun
 from app.models.base import Base
 from app.models.clients import CLIENT_LANGUAGES, CLIENT_SOURCES, CLIENT_STATUSES, Client
-from app.models.leads import ACTIVITY_KINDS, LEAD_CURRENCIES, LEAD_STAGES, OPEN_STAGES, Lead, LeadActivity
+from app.models.leads import ACTIVITY_KINDS, CLOSED_STAGES, LEAD_CURRENCIES, LEAD_STAGES, OPEN_STAGES, DoNotContact, Lead, LeadActivity, LeadFinding
 from app.models.projects import ACTIVE_PROJECT_STATUSES, PROJECT_PRIORITIES, PROJECT_STATUSES, PROJECT_TYPES, Project, ProjectMilestone
 from app.models.services import PRICING_TYPES, SERVICE_CATEGORIES, SERVICE_CURRENCIES, Service, ServicePrice
 from app.models.quotations import DISCOUNT_TYPES, QUOTATION_STATUSES, Quotation, QuotationItem
@@ -61,6 +61,9 @@ __all__ = [
     "ACTIVITY_KINDS",
     "LEAD_CURRENCIES",
     "LEAD_STAGES",
+    "CLOSED_STAGES",
+    "DoNotContact",
+    "LeadFinding",
     "OPEN_STAGES",
     "Lead",
     "LeadActivity",

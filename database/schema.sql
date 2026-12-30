@@ -1267,5 +1267,103 @@ CREATE TRIGGER trg_push_subscriptions_updated_at BEFORE UPDATE ON push_subscript
 
 UPDATE alembic_version SET version_num='0024' WHERE alembic_version.version_num = '0023';
 
+-- Running upgrade 0024 -> 0025
+
+CREATE TABLE do_not_contact (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    kind VARCHAR(10) NOT NULL, 
+    value VARCHAR(255) NOT NULL, 
+    reason VARCHAR(300), 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_do_not_contact PRIMARY KEY (id), 
+    CONSTRAINT ck_do_not_contact_kind_valid CHECK (kind IN ('email', 'phone', 'domain')), 
+    CONSTRAINT ck_do_not_contact_value_not_blank CHECK (length(trim(value)) > 0), 
+    CONSTRAINT fk_do_not_contact_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_do_not_contact_kind_value UNIQUE (kind, value)
+);
+
+CREATE TABLE lead_findings (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    lead_id UUID NOT NULL, 
+    area VARCHAR(20) NOT NULL, 
+    basis VARCHAR(20) NOT NULL, 
+    statement TEXT NOT NULL, 
+    source_url VARCHAR(500), 
+    collected_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    agent_id UUID, 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_lead_findings PRIMARY KEY (id), 
+    CONSTRAINT ck_lead_findings_area_valid CHECK (area IN ('design', 'wordpress', 'speed', 'mobile', 'technical', 'ecommerce', 'conversion', 'maintenance', 'business', 'contact', 'other')), 
+    CONSTRAINT ck_lead_findings_verified_has_source CHECK (basis <> 'verified' OR source_url IS NOT NULL), 
+    CONSTRAINT ck_lead_findings_basis_valid CHECK (basis IN ('verified', 'ai_assessment', 'estimate', 'missing')), 
+    CONSTRAINT ck_lead_findings_statement_not_blank CHECK (length(trim(statement)) > 0), 
+    CONSTRAINT fk_lead_findings_agent_id_agents FOREIGN KEY(agent_id) REFERENCES agents (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_lead_findings_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_lead_findings_lead_id_leads FOREIGN KEY(lead_id) REFERENCES leads (id) ON DELETE CASCADE
+);
+
+CREATE INDEX ix_lead_findings_lead_id ON lead_findings (lead_id);
+
+ALTER TABLE leads ADD COLUMN industry VARCHAR(120);
+
+ALTER TABLE leads ADD COLUMN domain VARCHAR(255);
+
+ALTER TABLE leads ADD COLUMN priority VARCHAR(10) DEFAULT 'normal' NOT NULL;
+
+ALTER TABLE leads ADD COLUMN score INTEGER;
+
+ALTER TABLE leads ADD COLUMN score_reasons JSONB DEFAULT '[]'::jsonb NOT NULL;
+
+ALTER TABLE leads ADD COLUMN scored_at TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE leads ADD COLUMN scored_by VARCHAR(200);
+
+ALTER TABLE leads ADD COLUMN found_url VARCHAR(500);
+
+ALTER TABLE leads ADD COLUMN found_at TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE leads ADD COLUMN assigned_agent_id UUID;
+
+ALTER TABLE leads ADD COLUMN next_action VARCHAR(300);
+
+CREATE INDEX ix_leads_assigned_agent_id ON leads (assigned_agent_id);
+
+CREATE INDEX ix_leads_domain ON leads (domain);
+
+CREATE INDEX ix_leads_industry ON leads (industry);
+
+CREATE INDEX ix_leads_priority ON leads (priority);
+
+CREATE INDEX ix_leads_score ON leads (score);
+
+ALTER TABLE leads ADD CONSTRAINT fk_leads_assigned_agent_id_agents FOREIGN KEY(assigned_agent_id) REFERENCES agents (id) ON DELETE SET NULL;
+
+ALTER TABLE leads DROP CONSTRAINT ck_leads_stage_valid;
+
+ALTER TABLE leads ADD CONSTRAINT ck_leads_stage_valid CHECK (stage IN ('new', 'researching', 'qualified', 'contact_prepared', 'contacted', 'responded', 'proposal', 'negotiation', 'won', 'lost', 'not_relevant'));
+
+ALTER TABLE leads ADD CONSTRAINT ck_leads_priority_valid CHECK (priority IN ('low', 'normal', 'high'));
+
+ALTER TABLE leads ADD CONSTRAINT ck_leads_score_range CHECK (score IS NULL OR (score >= 0 AND score <= 100));
+
+ALTER TABLE leads ADD CONSTRAINT ck_leads_score_has_date CHECK (score IS NULL OR scored_at IS NOT NULL);
+
+UPDATE leads SET domain = NULLIF(regexp_replace(regexp_replace(lower(website), '^[a-z][a-z0-9+.-]*://', ''), '^www\.|[/:?#].*$', '', 'g'), '')
+        WHERE website IS NOT NULL;
+
+UPDATE leads SET domain = NULL WHERE domain IN ('facebook.com', 'instagram.com', 'linkedin.com', 'twitter.com', 'x.com',
+            'tiktok.com', 'youtube.com', 'wa.me', 'whatsapp.com', 'linktr.ee', 'google.com', 'maps.google.com', 'goo.gl', 'bit.ly',
+            't.me', 'salla.sa', 'zid.store', 'myshopify.com', 'wixsite.com', 'wordpress.com', 'blogspot.com', 'github.io');
+
+CREATE TRIGGER trg_lead_findings_updated_at BEFORE UPDATE ON lead_findings FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+CREATE TRIGGER trg_do_not_contact_updated_at BEFORE UPDATE ON do_not_contact FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0025' WHERE alembic_version.version_num = '0024';
+
 COMMIT;
 

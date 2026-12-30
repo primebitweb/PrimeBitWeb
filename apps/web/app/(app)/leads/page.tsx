@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { FollowUpChip, LeadForm, stageTone } from "@/components/leads/lead-form";
+import { FollowUpChip, LeadForm, PriorityBadge, stageTone } from "@/components/leads/lead-form";
 import { Guard } from "@/components/shell/app-shell";
 import { Badge, Button, Card, Dialog, ErrorBox, PageHeader, Skeleton, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
@@ -17,6 +17,7 @@ import {
   type LeadStage,
   type LeadSummary,
   listLeads,
+  LEAD_PRIORITIES,
   OPEN_STAGES,
 } from "@/lib/api";
 import { formatMoney, formatNumber } from "@/lib/i18n";
@@ -49,8 +50,10 @@ function LeadCard({ lead }: { lead: LeadItem }) {
       className="block border border-border bg-surface p-3 transition-colors hover:border-primary"
       data-testid="lead-card"
     >
-      <p className="font-semibold" dir="auto">
-        {lead.name}
+      <p className="flex flex-wrap items-center gap-1.5 font-semibold">
+        <span dir="auto">{lead.name}</span>
+        <PriorityBadge priority={lead.priority} />
+        {lead.score !== null && <Badge tone="primary">{lead.score}</Badge>}
       </p>
       {lead.service && (
         <p className="mt-0.5 text-xs text-muted" dir="auto">
@@ -123,7 +126,7 @@ function Board({ summary, onNew }: { summary: LeadSummary; onNew: () => void }) 
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
         <span className="label">{t("ldClosed")}</span>
-        {(["won", "lost"] as const).map((s) => (
+        {(["won", "lost", "not_relevant"] as const).map((s) => (
           <span key={s} className="inline-flex items-center gap-2" data-testid={`lead-closed-${s}`}>
             <Badge tone={stageTone(s)}>{td(`lstage_${s}`, s)}</Badge>
             <span className="tabular-nums">{formatNumber(lang, summary.stages[s].count)}</span>
@@ -151,7 +154,7 @@ function List({ initialStage }: { initialStage?: string }) {
   const data = state.kind === "ready" ? state.data : state.kind === "loading" ? last : null;
   const set = (k: keyof LeadQuery) => (e: { target: { value: string } }) => setQuery((q) => ({ ...q, [k]: e.target.value, offset: 0 }));
   const n = (v: number) => formatNumber(lang, v);
-  const filtered = Boolean(query.q || query.stage || query.source || query.follow_up);
+  const filtered = Boolean(query.q || query.stage || query.source || query.follow_up || query.priority);
 
   return (
     <>
@@ -189,11 +192,20 @@ function List({ initialStage }: { initialStage?: string }) {
             </option>
           ))}
         </select>
+        <select value={query.priority ?? ""} onChange={set("priority")} aria-label={t("ldPriority")} className={selectClass} data-testid="lead-filter-priority">
+          <option value="">{t("ldAllPriorities")}</option>
+          {LEAD_PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {td(`lprio_${p}`, p)}
+            </option>
+          ))}
+        </select>
         <select value={query.sort} onChange={set("sort")} aria-label="sort" className={selectClass} data-testid="lead-sort">
           <option value="recent">{t("ldSortRecent")}</option>
           <option value="follow_up">{t("ldSortFollowUp")}</option>
           <option value="value">{t("ldSortValue")}</option>
           <option value="name">{t("ldSortName")}</option>
+          <option value="score">{t("ldSortScore")}</option>
         </select>
       </div>
       {state.kind === "loading" && !data && <Skeleton className="h-80 w-full" />}
@@ -212,6 +224,7 @@ function List({ initialStage }: { initialStage?: string }) {
                     <tr className="label border-b border-border bg-surface-2">
                       <th className="px-4 py-2.5 text-start font-semibold">{t("ldName")}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t("ldStage")}</th>
+                      <th className="px-4 py-2.5 text-start font-semibold">{t("ldScore")}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t("ldValue")}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t("ldFollowUp")}</th>
                       <th className="px-4 py-2.5 text-start font-semibold">{t("clColOwner")}</th>
@@ -229,8 +242,12 @@ function List({ initialStage }: { initialStage?: string }) {
                           </p>
                         </td>
                         <td className="px-4 py-3">
-                          <Badge tone={stageTone(l.stage)}>{td(`lstage_${l.stage}`, l.stage)}</Badge>
+                          <span className="flex flex-wrap gap-1">
+                            <Badge tone={stageTone(l.stage)}>{td(`lstage_${l.stage}`, l.stage)}</Badge>
+                            <PriorityBadge priority={l.priority} />
+                          </span>
                         </td>
+                        <td className="px-4 py-3 tabular-nums" data-testid="lead-score-cell">{l.score ?? <span className="text-muted">—</span>}</td>
                         <td className="px-4 py-3 tabular-nums">{l.estimated_value ? <bdi dir="ltr">{formatMoney(lang, l.estimated_value, l.currency)}</bdi> : <span className="text-muted">—</span>}</td>
                         <td className="px-4 py-3">{l.next_follow_up_at ? <FollowUpChip iso={l.next_follow_up_at} /> : <span className="text-muted">—</span>}</td>
                         <td className="px-4 py-3">{l.owner?.full_name ?? <span className="text-muted">—</span>}</td>
@@ -277,9 +294,14 @@ function LeadsPage() {
         subtitle={t("ldSubtitle")}
         action={
           canManage ? (
-            <Button variant="primary" onClick={() => setCreating(true)} data-testid="lead-new">
-              + {t("ldNew")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Link href="/leads/do-not-contact" className="inline-flex h-10 items-center border border-border px-4 text-sm font-semibold hover:bg-surface-2" data-testid="dnc-link">
+                {t("dncLink")}
+              </Link>
+              <Button variant="primary" onClick={() => setCreating(true)} data-testid="lead-new">
+                + {t("ldNew")}
+              </Button>
+            </div>
           ) : (
             <Badge>{t("readOnly")}</Badge>
           )

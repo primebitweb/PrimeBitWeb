@@ -1,15 +1,22 @@
 """CRM leads (Phase 5.4): people or companies who may become clients, and what was done with them.
 
-A lead moves through stages new → contacted → qualified → proposal → won / lost. A won lead
-can be converted into a client (one click) and keeps a link to it. Activities are the human
-record of calls, messages, meetings and notes — nothing here contacts anyone automatically.
+A lead moves through stages new → researching → qualified → contact prepared → contacted → responded →
+proposal → negotiation → won / lost / not relevant (Phase 11b added researching, contact prepared, responded,
+negotiation and not relevant). A won lead can be converted into a client (one click) and keeps a link to it.
+Activities are the human record of calls, messages, meetings and notes — nothing here contacts anyone
+automatically.
+
+Phase 11b (Lead Generation Center, foundation): priority, a score that keeps its reasons, where and when the
+lead was found, findings that each say whether they are verified / an AI assessment / an estimate / missing and
+where they came from, a domain key against duplicates, and the do-not-contact list.
 """
 
 import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Numeric, String, Text, Uuid, text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint, Uuid, text
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.phone import E164_PATTERN
@@ -17,8 +24,15 @@ from app.models.base import Base, Timestamps, UUIDPrimaryKey
 from app.models.clients import CLIENT_SOURCES, Client, _in
 from app.models.identity import User
 
-LEAD_STAGES = ("new", "contacted", "qualified", "proposal", "won", "lost")
-OPEN_STAGES = ("new", "contacted", "qualified", "proposal")
+LEAD_STAGES = ("new", "researching", "qualified", "contact_prepared", "contacted", "responded", "proposal", "negotiation",
+               "won", "lost", "not_relevant")
+OPEN_STAGES = ("new", "researching", "qualified", "contact_prepared", "contacted", "responded", "proposal", "negotiation")
+CLOSED_STAGES = ("won", "lost", "not_relevant")
+PRIORITIES = ("low", "normal", "high")
+FINDING_AREAS = ("design", "wordpress", "speed", "mobile", "technical", "ecommerce", "conversion", "maintenance",
+                 "business", "contact", "other")
+FINDING_BASES = ("verified", "ai_assessment", "estimate", "missing")
+DNC_KINDS = ("email", "phone", "domain")
 LEAD_CURRENCIES = ("EGP", "USD", "EUR", "SAR", "AED", "KWD", "QAR", "GBP")
 ACTIVITY_KINDS = ("note", "call", "whatsapp", "email", "meeting")
 
@@ -34,6 +48,9 @@ class Lead(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint(f"phone ~ '{E164_PATTERN}'", name="phone_e164"),
         CheckConstraint("stage <> 'lost' OR length(trim(coalesce(lost_reason, ''))) > 0", name="lost_needs_reason"),
         CheckConstraint("converted_client_id IS NULL OR converted_at IS NOT NULL", name="converted_has_date"),
+        CheckConstraint(_in("priority", PRIORITIES), name="priority_valid"),
+        CheckConstraint("score IS NULL OR (score >= 0 AND score <= 100)", name="score_range"),
+        CheckConstraint("score IS NULL OR scored_at IS NOT NULL", name="score_has_date"),
     )
 
     name: Mapped[str] = mapped_column(String(200), nullable=False)  # company or person
@@ -57,6 +74,18 @@ class Lead(UUIDPrimaryKey, Timestamps, Base):
     # Set together when a won lead becomes (or is linked to) a client. Deleting the client keeps the lead.
     converted_client_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("clients.id", ondelete="SET NULL"), index=True)
     converted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Phase 11b
+    industry: Mapped[str | None] = mapped_column(String(120), index=True)
+    domain: Mapped[str | None] = mapped_column(String(255), index=True)   # from website, e.g. "shop.example.com": finds duplicates
+    priority: Mapped[str] = mapped_column(String(10), nullable=False, server_default="normal", index=True)
+    score: Mapped[int | None] = mapped_column(Integer, index=True)            # 0-100, the sum of its reasons
+    score_reasons: Mapped[list[dict]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    scored_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    scored_by: Mapped[str | None] = mapped_column(String(200))               # who set it: a person or an AI employee
+    found_url: Mapped[str | None] = mapped_column(String(500))              # where the lead was found
+    found_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    assigned_agent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="SET NULL"), index=True)
+    next_action: Mapped[str | None] = mapped_column(String(300))            # recommended next step
 
     owner: Mapped[User | None] = relationship(foreign_keys=[owner_user_id])
     converted_client: Mapped[Client | None] = relationship(foreign_keys=[converted_client_id])
@@ -77,3 +106,40 @@ class LeadActivity(UUIDPrimaryKey, Timestamps, Base):
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
 
     lead: Mapped[Lead] = relationship(back_populates="activities")
+
+
+class LeadFinding(UUIDPrimaryKey, Timestamps, Base):
+    """One fact or opinion about a lead, with what it rests on (Phase 11b). Never written without a basis."""
+
+    __tablename__ = "lead_findings"
+    __table_args__ = (
+        CheckConstraint(_in("area", FINDING_AREAS), name="area_valid"),
+        CheckConstraint(_in("basis", FINDING_BASES), name="basis_valid"),
+        CheckConstraint("length(trim(statement)) > 0", name="statement_not_blank"),
+        CheckConstraint("basis <> 'verified' OR source_url IS NOT NULL", name="verified_has_source"),
+    )
+
+    lead_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("leads.id", ondelete="CASCADE"), nullable=False, index=True)
+    area: Mapped[str] = mapped_column(String(20), nullable=False)
+    basis: Mapped[str] = mapped_column(String(20), nullable=False)
+    statement: Mapped[str] = mapped_column(Text, nullable=False)
+    source_url: Mapped[str | None] = mapped_column(String(500))
+    collected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=text("now()"))
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="SET NULL"))
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+
+
+class DoNotContact(UUIDPrimaryKey, Timestamps, Base):
+    """Emails, phones and website domains that must not be contacted or rediscovered (Phase 11b)."""
+
+    __tablename__ = "do_not_contact"
+    __table_args__ = (
+        CheckConstraint(_in("kind", DNC_KINDS), name="kind_valid"),
+        CheckConstraint("length(trim(value)) > 0", name="value_not_blank"),
+        UniqueConstraint("kind", "value", name="uq_do_not_contact_kind_value"),
+    )
+
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)
+    value: Mapped[str] = mapped_column(String(255), nullable=False)   # lower-case email, E.164 phone, or domain
+    reason: Mapped[str | None] = mapped_column(String(300))
+    created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
