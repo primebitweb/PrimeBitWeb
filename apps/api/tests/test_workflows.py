@@ -170,7 +170,8 @@ def test_templates_and_conditions():
 
 def test_built_ins_are_seeded_off(db):
     rows = {w.key: w for w in db.scalars(select(Workflow))}
-    assert set(rows) == {"daily-brief", "weekly-review", "projects-review", "sales-review"}
+    assert set(rows) == {"daily-brief", "weekly-review", "projects-review", "sales-review", "finance-watch", "monthly-invoices"}
+    assert rows["monthly-invoices"].trigger == "monthly" and rows["monthly-invoices"].trigger_monthday == 1
     assert all(w.built_in and not w.enabled for w in rows.values())
     assert rows["weekly-review"].steps[1]["use_tools"] is False      # the drafting step does not re-read company data
 
@@ -185,6 +186,16 @@ def test_schedule_slots():
     wk = Workflow(trigger="weekly", trigger_time="09:00", trigger_weekday=6)  # Sunday
     assert latest_slot(wk, s, at(10)) == datetime(2026, 12, 27, 9, 0, tzinfo=s.company_tz)
     assert latest_slot(Workflow(trigger="manual"), s, at(10)) is None
+    # Phase 11.1: monthly, on a day 1-28
+    mo = Workflow(trigger="monthly", trigger_time="09:30", trigger_monthday=1)
+    assert latest_slot(mo, s, at(10)) == datetime(2026, 12, 1, 9, 30, tzinfo=s.company_tz)
+    assert next_slot(mo, s, at(10)) == datetime(2027, 1, 1, 9, 30, tzinfo=s.company_tz)
+    jan1 = datetime(2027, 1, 1, 9, 0, tzinfo=s.company_tz)
+    assert latest_slot(mo, s, jan1) == datetime(2026, 12, 1, 9, 30, tzinfo=s.company_tz)      # 30 minutes before: still December's
+    assert latest_slot(mo, s, jan1 + timedelta(minutes=31)) == datetime(2027, 1, 1, 9, 30, tzinfo=s.company_tz)
+    mo28 = Workflow(trigger="monthly", trigger_time="08:00", trigger_monthday=28)
+    assert latest_slot(mo28, s, datetime(2027, 3, 1, 7, 0, tzinfo=s.company_tz)) == datetime(2027, 2, 28, 8, 0, tzinfo=s.company_tz)
+    assert next_slot(mo28, s, datetime(2027, 3, 1, 7, 0, tzinfo=s.company_tz)) == datetime(2027, 3, 28, 8, 0, tzinfo=s.company_tz)
 
 
 # ---------- runs ----------
@@ -387,3 +398,124 @@ def test_api_permissions_and_views(url, model):
                   headers=ORIGIN).json()["detail"]["code"] == "workflow_only"
     cat = {a["key"]: a for a in c.get("/api/v1/approvals/catalog").json()["actions"]}
     assert cat["team.announce"] == {"key": "team.announce", "risk": "low", "money": False, "workflow_only": True}
+
+
+# ---------- Phase 11.1: finance automations (no AI) ----------
+
+def _money_data(db):
+    from decimal import Decimal
+
+    from app.models import Client, Invoice, InvoiceItem, Payment, Quotation
+
+    for m in (Payment, Invoice, Quotation, Client):
+        db.execute(delete(m))
+    cl = Client(name="Nile Shop", preferred_language="ar")
+    db.add(cl)
+    db.flush()
+    today = datetime.now(Settings(app_env="test").company_tz).date()
+    last_month = (today.replace(day=1) - timedelta(days=1)).replace(day=5)
+
+    def inv(title, issue, due, lines, status="issued", paid="0"):
+        total = sum((Decimal(p) for _, p, _ in lines), Decimal("0"))
+        i = Invoice(title=title, status=status, client_id=cl.id, customer_name=cl.name, currency="EGP", language="ar", issue_date=issue,
+                    due_date=due, discount_type="none", discount_value=0, tax_rate=0, subtotal=total, discount_amount=0, tax_amount=0,
+                    total=total, amount_paid=Decimal(paid))
+        for n, (name, price, pricing) in enumerate(lines, 1):
+            i.items.append(InvoiceItem(position=n, name=name, pricing=pricing, quantity=1, unit_price=Decimal(price), line_total=Decimal(price)))
+        db.add(i)
+        return i
+
+    care = inv("Care plan", last_month, last_month + timedelta(days=7), [("Care", "2000", "monthly")], paid="2000")   # paid, monthly plan
+    inv("SEO plan", last_month, last_month + timedelta(days=7), [("SEO", "6000", "monthly"), ("SEO extra", "500", "monthly")])  # overdue plan
+    inv("Website", last_month, last_month + timedelta(days=7), [("Site", "25000", "fixed"), ("Care", "2000", "monthly")], paid="27000")  # not a plan
+    inv("Fix", today, today + timedelta(days=2), [("Fix", "1500", "fixed")])                                                   # due soon
+    inv("Old draft", last_month, last_month, [("Draft", "100", "monthly")], status="draft")                                    # not issued
+    q = Quotation(title="Booking", status="sent", client_id=cl.id, customer_name=cl.name, currency="SAR", language="ar", issue_date=today,
+                  valid_until=today + timedelta(days=1), discount_type="none", discount_value=0, tax_rate=0, subtotal=5500, discount_amount=0,
+                  tax_amount=0, total=5500, recurring_monthly=0, recurring_yearly=0)
+    q2 = Quotation(title="Old offer", status="sent", client_id=cl.id, customer_name=cl.name, currency="EGP", language="ar",
+                   issue_date=today - timedelta(days=15), valid_until=today - timedelta(days=1), discount_type="none", discount_value=0,
+                   tax_rate=0, subtotal=9000, discount_amount=0, tax_amount=0, total=9000, recurring_monthly=0, recurring_yearly=0)
+    db.add_all([q, q2])
+    db.commit()
+    return care
+
+
+def test_finance_watch_run(url, model, db):
+    _money_data(db)
+    c = client(url, model)
+    r = start(c, "finance-watch")
+    go(url, model)
+    assert run_of(db, r["id"]).status == "succeeded"
+    st = steps_of(db, r["id"])
+    out = st["check"].output
+    assert (out["overdue_count"], out["due_soon_count"], out["expiring_count"], out["expired_count"]) == (1, 1, 1, 1)
+    assert out["overdue_total"] == "6,500 EGP" and out["attention"] is True
+    assert "SEO plan" not in out["report_en"] and "Nile Shop · 6,500 EGP · " in out["report_en"] and "day(s) late" in out["report_en"]
+    assert "فواتير متأخرة (1، الباقي 6,500 EGP)" in out["report_ar"] and "عروض انتهت امبارح (1" in out["report_ar"]
+    assert st["tell_ceo"].status == "succeeded"
+    ceo = db.scalar(select(User).where(User.email == CEO[0]))
+    note = db.scalar(select(Notification).where(Notification.user_id == ceo.id, Notification.type == "workflow.notice"))
+    assert note.params["message_ar"].startswith("فلوس محتاجة متابعة النهارده") and "INV-" in note.params["message_ar"]
+    assert db.scalar(select(func.count()).select_from(AgentTask)) == 0          # no AI, no tokens
+    # nothing to follow up: no notice
+    from app.models import Invoice, Quotation
+    db.execute(delete(Invoice))
+    db.execute(delete(Quotation))
+    db.execute(delete(Notification))
+    db.commit()
+    r2 = start(c, "finance-watch")
+    go(url, model)
+    st = steps_of(db, r2["id"])
+    assert st["check"].output["attention"] is False and st["tell_ceo"].status == "skipped"
+    assert db.scalar(select(func.count()).select_from(Notification)) == 0
+
+
+def test_monthly_invoices_run_is_drafts_once(url, model, db):
+    from app.models import Invoice
+
+    care = _money_data(db)
+    c = client(url, model)
+    r = start(c, "monthly-invoices")
+    go(url, model)
+    assert run_of(db, r["id"]).status == "succeeded"
+    out = steps_of(db, r["id"])["drafts"].output
+    assert out["plans_count"] == 2 and out["created_count"] == 2 and out["skipped_count"] == 0 and out["total"] == "8,500 EGP"
+    db.expire_all()
+    drafts = db.scalars(select(Invoice).where(Invoice.repeats_invoice_id.is_not(None))).all()
+    assert {d.title for d in drafts} == {"Care plan", "SEO plan"} and all(d.status == "draft" and d.amount_paid == 0 for d in drafts)
+    copy = next(d for d in drafts if d.repeats_invoice_id == care.id)
+    assert copy.total == 2000 and copy.items[0].pricing == "monthly" and copy.due_date - copy.issue_date == timedelta(days=7)
+    assert db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == "invoice.created",
+                                                                       AuditLog.actor_label == "workflow: monthly invoices")) == 2
+    # running it again the same month makes nothing new
+    r2 = start(c, "monthly-invoices")
+    go(url, model)
+    out2 = steps_of(db, r2["id"])["drafts"].output
+    assert out2["created_count"] == 0 and out2["skipped_count"] == 2 and steps_of(db, r2["id"])["tell_ceo"].status == "skipped"
+
+
+def test_monthly_schedule_and_finance_permissions(url, model, db):
+    c = client(url, model)
+    r = c.patch(f"{W}/monthly-invoices", json={"trigger": "monthly", "trigger_monthday": None}, headers=ORIGIN)
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "monthday_required"
+    assert c.patch(f"{W}/monthly-invoices", json={"trigger_monthday": 29}, headers=ORIGIN).status_code == 422
+    r = c.patch(f"{W}/monthly-invoices", json={"trigger": "monthly", "trigger_monthday": 5, "trigger_time": "10:00", "enabled": True}, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["trigger_monthday"] == 5 and d["enabled"] and d["next_run_at"]
+    # a manager without invoice permissions can't turn the finance workflows on
+    from app.models import Permission, Role
+    eng = create_engine(url)
+    with Session(eng) as s2:
+        role = Role(key="wf-only", name="Workflows only")
+        role.permissions = list(s2.scalars(select(Permission).where(Permission.key.in_(("workflows.read", "workflows.manage")))))
+        s2.add(role)
+        s2.flush()
+        create_user(s2, "ops@primebitweb.com", "Ops", "Purple-Train-Window-7", ["wf-only"])
+        s2.commit()
+    eng.dispose()
+    ops = client(url, model, ("ops@primebitweb.com", "Purple-Train-Window-7"))
+    r = ops.patch(f"{W}/finance-watch", json={"enabled": True}, headers=ORIGIN)
+    assert r.status_code == 403 and "invoices.read" in r.json()["detail"]["message"]
+

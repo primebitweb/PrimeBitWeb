@@ -8,15 +8,48 @@
     "trigger": "daily",
     "trigger_time": "08:30",
     "steps": [
-      {"key": "brief", "type": "agent_task", "title": {"en": "Today's brief", "ar": "ملخص النهارده"},
-       "agent": "executive-assistant", "kind": "daily_brief", "retries": 2},
-      {"key": "tell_ceo", "type": "notify", "title": {"en": "Tell the CEO", "ar": "بلّغ المدير التنفيذي"}, "to": "owner",
-       "message": {"en": "Today's brief is ready ({{steps.brief.task_code}}): {{steps.brief.summary}}",
-                   "ar": "ملخص النهارده جاهز ({{steps.brief.task_code}}): {{steps.brief.summary}}"}},
-      {"key": "decisions", "type": "notify", "title": {"en": "Decisions that need you", "ar": "قرارات محتاجاك"}, "to": "owner",
-       "when": {"step": "brief", "field": "escalations", "op": "not_empty"},
-       "message": {"en": "{{steps.brief.escalations_count}} decision(s) need you today:\n{{steps.brief.escalations}}",
-                   "ar": "فيه {{steps.brief.escalations_count}} قرار محتاجك النهارده:\n{{steps.brief.escalations}}"}}
+      {
+        "key": "brief",
+        "type": "agent_task",
+        "title": {
+          "en": "Today's brief",
+          "ar": "ملخص النهارده"
+        },
+        "agent": "executive-assistant",
+        "kind": "daily_brief",
+        "retries": 2
+      },
+      {
+        "key": "tell_ceo",
+        "type": "notify",
+        "title": {
+          "en": "Tell the CEO",
+          "ar": "بلّغ المدير التنفيذي"
+        },
+        "to": "owner",
+        "message": {
+          "en": "Today's brief is ready ({{steps.brief.task_code}}): {{steps.brief.summary}}",
+          "ar": "ملخص النهارده جاهز ({{steps.brief.task_code}}): {{steps.brief.summary}}"
+        }
+      },
+      {
+        "key": "decisions",
+        "type": "notify",
+        "title": {
+          "en": "Decisions that need you",
+          "ar": "قرارات محتاجاك"
+        },
+        "to": "owner",
+        "when": {
+          "step": "brief",
+          "field": "escalations",
+          "op": "not_empty"
+        },
+        "message": {
+          "en": "{{steps.brief.escalations_count}} decision(s) need you today:\n{{steps.brief.escalations}}",
+          "ar": "فيه {{steps.brief.escalations_count}} قرار محتاجك النهارده:\n{{steps.brief.escalations}}"
+        }
+      }
     ]
   },
   {
@@ -29,16 +62,54 @@
     "trigger_time": "09:00",
     "trigger_weekday": 6,
     "steps": [
-      {"key": "report", "type": "agent_task", "title": {"en": "Weekly report", "ar": "تقرير الأسبوع"},
-       "agent": "executive-assistant", "kind": "weekly_report", "retries": 2},
-      {"key": "plan", "type": "agent_task", "title": {"en": "Draft the team's priorities", "ar": "كتابة أولويات الفريق"},
-       "agent": "executive-assistant", "kind": "question", "retries": 2, "use_tools": false,
-       "question": "From this week's report below, write a short message to the PrimeBitWeb team (at most 6 lines) with next week's top priorities and who should act. Put only the message in `answer`.\n\nReport summary: {{steps.report.summary}}\nPriorities:\n{{steps.report.priorities}}\nDeadlines:\n{{steps.report.deadlines}}"},
-      {"key": "approve", "type": "approval", "title": {"en": "Your approval", "ar": "موافقتك"},
-       "action": "team.announce",
-       "request_title": {"en": "Share next week's priorities with the team", "ar": "نشر أولويات الأسبوع الجاي للفريق"},
-       "content": "{{steps.plan.answer}}", "expires_in_hours": 48},
-      {"key": "share", "type": "announce", "title": {"en": "Share with the team", "ar": "النشر للفريق"}, "approval_step": "approve"}
+      {
+        "key": "report",
+        "type": "agent_task",
+        "title": {
+          "en": "Weekly report",
+          "ar": "تقرير الأسبوع"
+        },
+        "agent": "executive-assistant",
+        "kind": "weekly_report",
+        "retries": 2
+      },
+      {
+        "key": "plan",
+        "type": "agent_task",
+        "title": {
+          "en": "Draft the team's priorities",
+          "ar": "كتابة أولويات الفريق"
+        },
+        "agent": "executive-assistant",
+        "kind": "question",
+        "retries": 2,
+        "use_tools": false,
+        "question": "From this week's report below, write a short message to the PrimeBitWeb team (at most 6 lines) with next week's top priorities and who should act. Put only the message in `answer`.\n\nReport summary: {{steps.report.summary}}\nPriorities:\n{{steps.report.priorities}}\nDeadlines:\n{{steps.report.deadlines}}"
+      },
+      {
+        "key": "approve",
+        "type": "approval",
+        "title": {
+          "en": "Your approval",
+          "ar": "موافقتك"
+        },
+        "action": "team.announce",
+        "request_title": {
+          "en": "Share next week's priorities with the team",
+          "ar": "نشر أولويات الأسبوع الجاي للفريق"
+        },
+        "content": "{{steps.plan.answer}}",
+        "expires_in_hours": 48
+      },
+      {
+        "key": "share",
+        "type": "announce",
+        "title": {
+          "en": "Share with the team",
+          "ar": "النشر للفريق"
+        },
+        "approval_step": "approve"
+      }
     ]
   },
   {
@@ -51,15 +122,48 @@
     "trigger_time": "10:00",
     "trigger_weekday": 6,
     "steps": [
-      {"key": "review", "type": "agent_task", "title": {"en": "Projects review", "ar": "مراجعة المشاريع"},
-       "agent": "project-manager", "kind": "project_review", "retries": 2},
-      {"key": "tell_ceo", "type": "notify", "title": {"en": "Tell the CEO", "ar": "بلّغ المدير التنفيذي"}, "to": "owner",
-       "message": {"en": "Projects review is ready ({{steps.review.task_code}}): {{steps.review.summary}}",
-                   "ar": "مراجعة المشاريع جاهزة ({{steps.review.task_code}}): {{steps.review.summary}}"}},
-      {"key": "at_risk", "type": "notify", "title": {"en": "Projects that need attention", "ar": "مشاريع محتاجة متابعة"}, "to": "owner",
-       "when": {"step": "review", "field": "projects_at_risk", "op": "not_empty"},
-       "message": {"en": "{{steps.review.projects_at_risk_count}} project(s) are not on track:\n{{steps.review.projects_at_risk}}",
-                   "ar": "فيه {{steps.review.projects_at_risk_count}} مشروع مش ماشي كويس:\n{{steps.review.projects_at_risk}}"}}
+      {
+        "key": "review",
+        "type": "agent_task",
+        "title": {
+          "en": "Projects review",
+          "ar": "مراجعة المشاريع"
+        },
+        "agent": "project-manager",
+        "kind": "project_review",
+        "retries": 2
+      },
+      {
+        "key": "tell_ceo",
+        "type": "notify",
+        "title": {
+          "en": "Tell the CEO",
+          "ar": "بلّغ المدير التنفيذي"
+        },
+        "to": "owner",
+        "message": {
+          "en": "Projects review is ready ({{steps.review.task_code}}): {{steps.review.summary}}",
+          "ar": "مراجعة المشاريع جاهزة ({{steps.review.task_code}}): {{steps.review.summary}}"
+        }
+      },
+      {
+        "key": "at_risk",
+        "type": "notify",
+        "title": {
+          "en": "Projects that need attention",
+          "ar": "مشاريع محتاجة متابعة"
+        },
+        "to": "owner",
+        "when": {
+          "step": "review",
+          "field": "projects_at_risk",
+          "op": "not_empty"
+        },
+        "message": {
+          "en": "{{steps.review.projects_at_risk_count}} project(s) are not on track:\n{{steps.review.projects_at_risk}}",
+          "ar": "فيه {{steps.review.projects_at_risk_count}} مشروع مش ماشي كويس:\n{{steps.review.projects_at_risk}}"
+        }
+      }
     ]
   },
   {
@@ -72,15 +176,126 @@
     "trigger_time": "11:00",
     "trigger_weekday": 6,
     "steps": [
-      {"key": "review", "type": "agent_task", "title": {"en": "Pipeline review", "ar": "مراجعة المبيعات"},
-       "agent": "sales-manager", "kind": "pipeline_review", "retries": 2},
-      {"key": "tell_ceo", "type": "notify", "title": {"en": "Tell the CEO", "ar": "بلّغ المدير التنفيذي"}, "to": "owner",
-       "message": {"en": "Sales review is ready ({{steps.review.task_code}}): {{steps.review.summary}}",
-                   "ar": "مراجعة المبيعات جاهزة ({{steps.review.task_code}}): {{steps.review.summary}}"}},
-      {"key": "follow_ups", "type": "notify", "title": {"en": "Follow-ups due", "ar": "متابعات مستحقة"}, "to": "owner",
-       "when": {"step": "review", "field": "follow_ups", "op": "not_empty"},
-       "message": {"en": "{{steps.review.follow_ups_count}} follow-up(s) are due:\n{{steps.review.follow_ups}}",
-                   "ar": "فيه {{steps.review.follow_ups_count}} متابعة مستحقة:\n{{steps.review.follow_ups}}"}}
+      {
+        "key": "review",
+        "type": "agent_task",
+        "title": {
+          "en": "Pipeline review",
+          "ar": "مراجعة المبيعات"
+        },
+        "agent": "sales-manager",
+        "kind": "pipeline_review",
+        "retries": 2
+      },
+      {
+        "key": "tell_ceo",
+        "type": "notify",
+        "title": {
+          "en": "Tell the CEO",
+          "ar": "بلّغ المدير التنفيذي"
+        },
+        "to": "owner",
+        "message": {
+          "en": "Sales review is ready ({{steps.review.task_code}}): {{steps.review.summary}}",
+          "ar": "مراجعة المبيعات جاهزة ({{steps.review.task_code}}): {{steps.review.summary}}"
+        }
+      },
+      {
+        "key": "follow_ups",
+        "type": "notify",
+        "title": {
+          "en": "Follow-ups due",
+          "ar": "متابعات مستحقة"
+        },
+        "to": "owner",
+        "when": {
+          "step": "review",
+          "field": "follow_ups",
+          "op": "not_empty"
+        },
+        "message": {
+          "en": "{{steps.review.follow_ups_count}} follow-up(s) are due:\n{{steps.review.follow_ups}}",
+          "ar": "فيه {{steps.review.follow_ups_count}} متابعة مستحقة:\n{{steps.review.follow_ups}}"
+        }
+      }
+    ]
+  },
+  {
+    "key": "finance-watch",
+    "name": "Daily money watch",
+    "name_ar": "متابعة الفلوس اليومية",
+    "description": "Every morning the system checks, without AI and without tokens: invoices that are overdue or due in the next 3 days, and sent quotations that expire in the next 3 days or expired yesterday. You get one notice only when something needs you.",
+    "description_ar": "كل صباح المنظومة بتفحص من غير ذكاء اصطناعي ومن غير توكنز: الفواتير المتأخرة أو اللي مستحقة خلال 3 أيام، وعروض الأسعار اللي اتبعتت وهتنتهي خلال 3 أيام أو انتهت امبارح. بيوصلك تنبيه واحد بس لو فيه حاجة محتاجاك.",
+    "trigger": "daily",
+    "trigger_time": "09:00",
+    "steps": [
+      {
+        "key": "check",
+        "type": "finance_check",
+        "title": {
+          "en": "Check invoices and quotations",
+          "ar": "افحص الفواتير والعروض"
+        },
+        "due_days": 3
+      },
+      {
+        "key": "tell_ceo",
+        "type": "notify",
+        "title": {
+          "en": "Tell the CEO",
+          "ar": "بلّغ المدير التنفيذي"
+        },
+        "to": "owner",
+        "when": {
+          "step": "check",
+          "field": "attention",
+          "op": "eq",
+          "value": true
+        },
+        "message": {
+          "en": "Money to follow up today:\n\n{{steps.check.report_en}}",
+          "ar": "فلوس محتاجة متابعة النهارده:\n\n{{steps.check.report_ar}}"
+        }
+      }
+    ]
+  },
+  {
+    "key": "monthly-invoices",
+    "name": "Monthly plan invoices",
+    "name_ar": "فواتير الخطط الشهرية",
+    "description": "On the 1st of every month the system drafts this month's invoice for every monthly plan billed last month (care, SEO…: an issued invoice whose lines are all monthly). Drafts only, without AI: nothing is issued or sent — review them, then issue. You get a notice with the list.",
+    "description_ar": "في أول كل شهر المنظومة بتعمل مسودة فاتورة الشهر ده لكل خطة شهرية اتفوترت الشهر اللي فات (العناية، السيو…: فاتورة صدرت وكل بنودها شهرية). مسودات بس ومن غير ذكاء اصطناعي: مفيش حاجة بتصدر أو بتتبعت — راجعها وبعدين اصدرها. بيوصلك تنبيه بالقايمة.",
+    "trigger": "monthly",
+    "trigger_time": "09:30",
+    "trigger_monthday": 1,
+    "steps": [
+      {
+        "key": "drafts",
+        "type": "monthly_invoices",
+        "title": {
+          "en": "Draft this month's plan invoices",
+          "ar": "اعمل مسودات فواتير الخطط للشهر ده"
+        }
+      },
+      {
+        "key": "tell_ceo",
+        "type": "notify",
+        "title": {
+          "en": "Tell the CEO",
+          "ar": "بلّغ المدير التنفيذي"
+        },
+        "to": "owner",
+        "when": {
+          "step": "drafts",
+          "field": "created_count",
+          "op": "gt",
+          "value": 0
+        },
+        "message": {
+          "en": "{{steps.drafts.created_count}} draft invoice(s) for {{steps.drafts.month}} are ready ({{steps.drafts.total}}). Review and issue them on the Invoices page:\n{{steps.drafts.created}}",
+          "ar": "فيه {{steps.drafts.created_count}} مسودة فاتورة لشهر {{steps.drafts.month}} جاهزة ({{steps.drafts.total}}). راجعها واصدرها من صفحة الفواتير:\n{{steps.drafts.created}}"
+        }
+      }
     ]
   }
 ]

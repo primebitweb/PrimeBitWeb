@@ -117,7 +117,18 @@ class AnnounceStep(_Step):
     approval_step: str
 
 
-Step = Annotated[AgentTaskStep | NotifyStep | ApprovalStep | AnnounceStep, Field(discriminator="type")]
+class FinanceCheckStep(_Step):
+    """Phase 11.1, no AI: overdue invoices, invoices due soon, quotations about to expire or expired."""
+    type: Literal["finance_check"]
+    due_days: int = Field(3, ge=1, le=30)   # "due soon" / "expires soon" = within this many days
+
+
+class MonthlyInvoicesStep(_Step):
+    """Phase 11.1, no AI: draft this month's invoice for every plan billed last month (all lines monthly)."""
+    type: Literal["monthly_invoices"]
+
+
+Step = Annotated[AgentTaskStep | NotifyStep | ApprovalStep | AnnounceStep | FinanceCheckStep | MonthlyInvoicesStep, Field(discriminator="type")]
 _steps = TypeAdapter(list[Step])
 
 

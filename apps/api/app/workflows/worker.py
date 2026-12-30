@@ -52,6 +52,11 @@ def latest_slot(wf: Workflow, settings: Settings, now: datetime) -> datetime | N
     if wf.trigger == "daily":
         if slot > local:
             slot -= timedelta(days=1)
+    elif wf.trigger == "monthly":
+        slot = slot.replace(day=wf.trigger_monthday or 1)
+        if slot > local:  # this month's slot is still ahead: last month's
+            prev = slot.replace(day=1) - timedelta(days=1)
+            slot = slot.replace(year=prev.year, month=prev.month)
     else:
         slot -= timedelta(days=(local.weekday() - (wf.trigger_weekday or 0)) % 7)
         if slot > local:
@@ -63,6 +68,10 @@ def next_slot(wf: Workflow, settings: Settings, now: datetime) -> datetime | Non
     last = latest_slot(wf, settings, now)
     if last is None:
         return None
+    if wf.trigger == "monthly":
+        nxt = last.astimezone(settings.company_tz)
+        y, m = (nxt.year + 1, 1) if nxt.month == 12 else (nxt.year, nxt.month + 1)
+        return nxt.replace(year=y, month=m).astimezone(timezone.utc)
     return last + (timedelta(days=1) if wf.trigger == "daily" else timedelta(days=7))
 
 

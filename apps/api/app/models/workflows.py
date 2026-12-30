@@ -16,7 +16,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, Timestamps, UUIDPrimaryKey
 
-TRIGGERS = ("manual", "daily", "weekly")
+TRIGGERS = ("manual", "daily", "weekly", "monthly")
 RUN_STATUSES = ("queued", "running", "waiting_approval", "waiting_retry", "succeeded", "failed", "rejected", "cancelled")
 ACTIVE_RUN_STATUSES = ("queued", "running", "waiting_approval", "waiting_retry")
 STEP_STATUSES = ("running", "waiting", "succeeded", "failed", "skipped")
@@ -35,6 +35,7 @@ class Workflow(UUIDPrimaryKey, Timestamps, Base):
         CheckConstraint(_in("trigger", TRIGGERS), name="trigger_valid"),
         CheckConstraint("trigger = 'manual' OR trigger_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'", name="scheduled_has_time"),
         CheckConstraint("trigger <> 'weekly' OR (trigger_weekday BETWEEN 0 AND 6)", name="weekly_has_day"),
+        CheckConstraint("trigger <> 'monthly' OR (trigger_monthday BETWEEN 1 AND 28)", name="monthly_has_day"),
         CheckConstraint("jsonb_typeof(steps) = 'array' AND jsonb_array_length(steps) > 0", name="has_steps"),
         CheckConstraint("NOT enabled OR owner_user_id IS NOT NULL", name="enabled_has_owner"),
     )
@@ -48,6 +49,7 @@ class Workflow(UUIDPrimaryKey, Timestamps, Base):
     trigger: Mapped[str] = mapped_column(String(10), nullable=False, server_default="manual")
     trigger_time: Mapped[str | None] = mapped_column(String(5))          # "HH:MM", company time zone
     trigger_weekday: Mapped[int | None] = mapped_column(Integer)          # 0 = Monday … 6 = Sunday
+    trigger_monthday: Mapped[int | None] = mapped_column(Integer)         # 1 … 28 (Phase 11.1: every month has it)
     enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
     enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # Scheduled runs act on behalf of this person (whose permissions and language they use).
