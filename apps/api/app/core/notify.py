@@ -10,7 +10,8 @@ Reminders (task overdue / due today, lead follow-up due, approval about to expir
 background worker yet (Phase 8): `run_reminders()` is called when someone opens the bell, the
 notifications page or the dashboard. It is idempotent thanks to the dedupe keys.
 
-Nothing here sends anything outside the system: no email, no WhatsApp, no push.
+Phase 11.2: a person who turned on email for a category also gets that category's notifications by email
+(queued here, in the same transaction, and sent by the worker). Nothing else leaves the system.
 """
 
 from __future__ import annotations
@@ -134,8 +135,12 @@ def notify(
         stmt = stmt.on_conflict_do_nothing(
             index_elements=["user_id", "dedupe_key"], index_where=Notification.dedupe_key.is_not(None)
         )
-    result = db.execute(stmt.returning(Notification.id))
-    return len(result.all())
+    created = [r[0] for r in db.execute(stmt.returning(Notification.id)).all()]
+    if created:  # Phase 11.2: also by email, for people who turned it on for this category
+        from app.core.email import queue_notification_emails
+
+        queue_notification_emails(db, get_settings(), created, type, TYPES[type][0], title, params or {}, link)
+    return len(created)
 
 
 # --- reminders -------------------------------------------------------------------------------

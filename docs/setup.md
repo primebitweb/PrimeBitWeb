@@ -165,6 +165,28 @@ http://localhost:3000/reports — pick a period; each currency is shown on its o
 
 On http://localhost:3000/workflows, turn on **Daily money watch** (a notice each morning only when invoices are overdue or due, or quotations expire) and **Monthly plan invoices** (drafts on the 1st for last month's monthly plans — review and issue them). Both run without AI, so they use no tokens. Change the time or day on their page.
 
+## 3p. Email (from Phase 11.2)
+
+The system sends email from one account of yours. With Gmail:
+
+1. https://myaccount.google.com → **Security** → **2-Step Verification**: turn it on if it's off.
+2. At the bottom of the 2-Step Verification page → **App passwords** (or https://myaccount.google.com/apppasswords) → name it `PrimeBitWeb OS` → **Create** → copy the 16 letters (shown once).
+3. In `.env` (the password without spaces):
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_SECURITY=starttls
+   SMTP_USERNAME=you@gmail.com
+   SMTP_PASSWORD=abcdefghijklmnop
+   SMTP_FROM_NAME=PrimeBitWeb
+   APP_URL=http://localhost:3000
+   ```
+   Another provider: its host and port (465 → `SMTP_SECURITY=ssl`).
+4. Test: `powershell -ExecutionPolicy Bypass -File .\scripts\email-test.ps1 -To you@gmail.com` — "Sent", or the exact problem.
+5. Restart `dev.ps1`, then Settings → **Email notifications**: tick what you want by email. Settings → **Email account** shows the latest emails.
+
+If Gmail says the password is wrong: use the App password, not your normal one; changing your Google password cancels App passwords (make a new one).
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

@@ -234,3 +234,10 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - Amounts are computed on the server: totals from the lines, the amount paid from the payments (row lock on the invoice while a payment is added or removed). A payment can't exceed the balance or be dated in the future; an invoice with payments can't be cancelled or deleted (payments table: `ON DELETE RESTRICT`).
 - An issued invoice can't be edited. Every invoice and payment change is audited (`invoice.*`, `payment.recorded`, `payment.deleted` with amount, method and reference).
 
+## Email (Phase 11.2)
+
+- The SMTP account (e.g. Gmail with an **App password**, never the normal password) is set only in `.env`. The password is never stored in the database, returned by the API (only "set / not set"), printed by `email-test.ps1`, or written to logs or the audit log.
+- Connections use STARTTLS or SSL with certificate checks (`ssl.create_default_context()`), and a timeout.
+- Only people's **own notifications** are emailed, and only for the categories each person turned on (`users.email_categories`, empty by default), to their sign-in email or the address they chose. Nothing is emailed to clients in this phase.
+- Emails go through the `email_messages` outbox and are sent by the worker; **nothing is sent during the emergency stop**. Test emails are audited (`email.test_sent` / `email.test_failed`).
+

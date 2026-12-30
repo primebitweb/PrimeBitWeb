@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 from app.core.approvals import expire_due, get_controls
 from app.core.config import Settings
 from app.models import ApprovalRequest, User, Workflow, WorkflowRun, WorkflowRunStep
+from app.core.email import deliver_due
 from app.workflows.engine import RunContext, execute
 
 logger = logging.getLogger("app.workflows")
@@ -135,8 +136,11 @@ def tick(engine: Engine, settings: Settings) -> dict[str, int]:
         decided = wake_up(db, now)
         if get_controls(db).emergency_stop:
             db.commit()
-            return stats  # nothing starts or continues during the emergency stop
+            return stats  # nothing starts or continues during the emergency stop (no email is sent either)
         db.commit()
+    with Session(engine) as db:  # Phase 11.2: queued emails
+        sent = deliver_due(db, settings, now)
+        stats["emails_sent"] = sent["sent"]
     for run_id, decision in decided:
         with Session(engine) as db:
             run = claim(db, run_id=run_id, statuses=("waiting_approval",))

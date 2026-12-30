@@ -32,7 +32,7 @@ from app.ai.runtime import AgentRunError, run_task
 from app.core.approvals import ApprovalError, consume_approval, create_request
 from app.core.config import Settings
 from app.core.notify import _allowed, notify, users_with_permission
-from app.models import Agent, ApprovalRequest, User, WorkflowRun, WorkflowRunStep
+from app.models import Agent, ApprovalRequest, User, Workflow, WorkflowRun, WorkflowRunStep
 from app.workflows import finance
 from app.workflows.definitions import (
     RETRY_DELAYS_SECONDS,
@@ -152,7 +152,8 @@ def _notify(db: Session, ctx: RunContext, run: WorkflowRun, step: NotifyStep, ou
     today = now_utc().astimezone(ctx.settings.company_tz).date()
     msg = {lang: render(step.message.pick(lang), outputs, today=today, workflow=run.workflow_name)[:1000] for lang in ("en", "ar")}
     users = _recipients(db, step.to, owner)
-    sent = notify(db, users, "workflow.notice", title=msg["en"][:200], params={"workflow": run.workflow_name, "code": run.code,
+    name_ar = db.scalar(select(Workflow.name_ar).where(Workflow.id == run.workflow_id)) if run.workflow_id else None
+    sent = notify(db, users, "workflow.notice", title=msg["en"][:200], params={"workflow": run.workflow_name, "workflow_ar": name_ar, "code": run.code,
                   "message_en": msg["en"], "message_ar": msg["ar"]}, link=f"/workflows/runs/{run.id}", entity=("workflow_run", run.id))
     return {"recipients": sent, "message_en": msg["en"], "message_ar": msg["ar"]}
 

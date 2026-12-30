@@ -224,6 +224,24 @@ def services_import(db: Session) -> int:
     return 0
 
 
+def email_test(db: Session, to: str) -> int:
+    """scripts/email-test.ps1: send a test email now with the SMTP settings in .env and say what happened."""
+    from app.api.v1.email import record_test
+    from app.core.config import get_settings
+
+    s = get_settings()
+    print(f"SMTP: {s.smtp_host or '(SMTP_HOST empty)'}:{s.smtp_port} ({s.smtp_security}) as {s.smtp_username or '(no username)'}, "
+          f"from {s.smtp_sender or '(no sender)'}, password {'set' if s.smtp_password else 'NOT set'}")
+    result = record_test(db, s, to.strip().lower(), None, "ar")
+    audit.record(db, "email.test_sent" if result["ok"] else "email.test_failed", actor_type="system", actor_label="cli email-test",
+                 details={"to": result["to"], "code": result["code"]})
+    db.commit()
+    if result["ok"]:
+        print(f"Sent to {result['to']}. Check the inbox (and the spam folder).")
+        return 0
+    raise CliError(f"Not sent [{result['code']}]: {result['message']}")
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="PrimeBitWeb account administration")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -241,6 +259,8 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--model", default=None, help="model to try (default: AI_MODEL)")
     d = sub.add_parser("agents-defaults", help="compare AI employees' tools, permissions and memory with their defaults")
     d.add_argument("--apply", action="store_true", help="restore the defaults (status, model and instructions are kept)")
+    et = sub.add_parser("email-test", help="send a test email with the SMTP settings in .env")
+    et.add_argument("--to", required=True)
     sub.add_parser("services-import", help="add the starting services and packages (database/seeds/services.json) that are missing")
     args = parser.parse_args(argv)
 
@@ -252,6 +272,8 @@ def main(argv: list[str] | None = None) -> int:
                 return ai_test(db, settings, args.model)
             if args.cmd == "agents-defaults":
                 return agents_defaults(db, args.apply)
+            if args.cmd == "email-test":
+                return email_test(db, args.to)
             if args.cmd == "services-import":
                 return services_import(db)
             if args.cmd == "list-users":

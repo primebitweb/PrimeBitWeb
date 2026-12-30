@@ -9,6 +9,7 @@ from app.models.leads import ACTIVITY_KINDS, LEAD_CURRENCIES, LEAD_STAGES, OPEN_
 from app.models.projects import ACTIVE_PROJECT_STATUSES, PROJECT_PRIORITIES, PROJECT_STATUSES, PROJECT_TYPES, Project, ProjectMilestone
 from app.models.services import PRICING_TYPES, SERVICE_CATEGORIES, SERVICE_CURRENCIES, Service, ServicePrice
 from app.models.quotations import DISCOUNT_TYPES, QUOTATION_STATUSES, Quotation, QuotationItem
+from app.models.email import EMAIL_STATUSES, EmailMessage
 from app.models.invoices import INVOICE_STATUSES, PAYMENT_METHODS, Invoice, InvoiceItem, Payment
 from app.models.tasks import OPEN_TASK_STATUSES, TASK_STATUSES, Task
 from app.models.approvals import APPROVAL_STATUSES, RELATED_TYPES, ApprovalRequest, SystemControl
@@ -16,6 +17,8 @@ from app.models.identity import Permission, Role, User, UserSession, role_permis
 from app.models.organization import AGENT_STATUSES, Agent, Department
 
 __all__ = [
+    "EmailMessage",
+    "EMAIL_STATUSES",
     "Invoice",
     "InvoiceItem",
     "Payment",

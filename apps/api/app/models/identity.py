@@ -8,7 +8,7 @@ from datetime import datetime
 import uuid
 
 from sqlalchemy import Boolean, CheckConstraint, Column, DateTime, ForeignKey, Index, Integer, String, Table, Text, Uuid, func, text
-from sqlalchemy.dialects.postgresql import INET
+from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import KEY_PATTERN, Base, Timestamps, UUIDPrimaryKey
@@ -49,6 +49,10 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     # Brute-force protection: consecutive failures; the account is locked until locked_until.
     failed_login_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Phase 11.2: notifications of these categories are also emailed (empty = none), to this address
+    # (empty = the sign-in email).
+    email_categories: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    notification_email: Mapped[str | None] = mapped_column(String(254))
 
     roles: Mapped[list["Role"]] = relationship(secondary=user_roles, back_populates="users")
 
