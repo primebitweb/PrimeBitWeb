@@ -235,7 +235,7 @@ export function QuotationForm({ quotation, kind: docKind = "quotation", initialL
                 <input value={l.name} onChange={(e) => setLine(l.key, { name: e.target.value })} maxLength={200} placeholder={t("qLineName")} aria-label={t("qLineName")} className={inputClass} dir="auto" data-testid="q-line-name" />
               </div>
               <textarea value={l.description} onChange={(e) => setLine(l.key, { description: e.target.value })} maxLength={2000} rows={2}
-                placeholder={l.service_id ? t("qLineDescCatalog") : t("qLineDesc")} aria-label={t("qLineDesc")} className={inputClass} dir="auto" />
+                placeholder={l.service_id ? t("qLineDescCatalog") : t("qLineDesc")} aria-label={t("qLineDesc")} className={`${inputClass} !h-auto py-2`} dir="auto" />
               <div className="flex flex-wrap items-end gap-2">
                 <label className="grid gap-1 text-xs text-muted">
                   {t("qPricing")}
@@ -305,11 +305,11 @@ export function QuotationForm({ quotation, kind: docKind = "quotation", initialL
       </div>
 
       <Field label={t("qNotes")} hint={t("qNotesHint")}>
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} rows={3} className={inputClass} dir="auto" />
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={4000} rows={3} className={`${inputClass} !h-auto py-2`} dir="auto" />
       </Field>
       {quotation ? (
         <Field label={t("qTerms")}>
-          <textarea value={terms} onChange={(e) => setTerms(e.target.value)} maxLength={4000} rows={4} className={inputClass} dir="auto" data-testid="q-terms" />
+          <textarea value={terms} onChange={(e) => setTerms(e.target.value)} maxLength={4000} rows={4} className={`${inputClass} !h-auto py-2`} dir="auto" data-testid="q-terms" />
         </Field>
       ) : (
         <p className="text-xs text-muted">{t(docKind === "invoice" ? "iTermsDefault" : "qTermsDefault")}</p>

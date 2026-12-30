@@ -8,6 +8,7 @@ import {
   IconActivity, IconBot, IconFileText,
   IconReceipt,
   IconChart,
+  IconChevron,
   IconPackage, IconWorkflow, IconBriefcase, IconBuilding, IconChecklist, IconShieldCheck, IconSparkle, IconFolder, IconTarget, IconClose, IconDashboard, IconLogout, IconMenu, IconMoon, IconSettings, IconStatus, IconSun, IconUser,
 } from "@/components/icons";
 import { Skeleton } from "@/components/ui";
@@ -19,23 +20,56 @@ import { NotificationBell } from "@/components/notifications/bell";
 
 type NavItem = { href: string; label: MessageKey; icon: (p: { className?: string }) => React.ReactNode; permission?: string };
 
-const NAV: NavItem[] = [
-  { href: "/", label: "navDashboard", icon: IconDashboard },
-  { href: "/departments", label: "navDepartments", icon: IconBuilding, permission: "departments.read" },
-  { href: "/agents", label: "navAgents", icon: IconBot, permission: "agents.read" },
-  { href: "/leads", label: "navLeads", icon: IconTarget, permission: "leads.read" },
-  { href: "/clients", label: "navClients", icon: IconBriefcase, permission: "clients.read" },
-  { href: "/projects", label: "navProjects", icon: IconFolder, permission: "projects.read" },
-  { href: "/services", label: "navServices", icon: IconPackage, permission: "services.read" },
-  { href: "/quotations", label: "navQuotations", icon: IconFileText, permission: "quotations.read" },
-  { href: "/invoices", label: "navInvoices", icon: IconReceipt, permission: "invoices.read" },
-  { href: "/reports", label: "navReports", icon: IconChart, permission: "finance.reports" },
-  { href: "/tasks", label: "navTasks", icon: IconChecklist, permission: "tasks.read" },
-  { href: "/workflows", label: "navWorkflows", icon: IconWorkflow, permission: "workflows.read" },
-  { href: "/approvals", label: "navApprovals", icon: IconShieldCheck, permission: "approvals.read" },
-  { href: "/ai", label: "navAI", icon: IconSparkle, permission: "ai.read" },
-  { href: "/activity", label: "navActivity", icon: IconActivity, permission: "audit.read" },
-  { href: "/status", label: "navStatus", icon: IconStatus },
+const DASHBOARD: NavItem = { href: "/", label: "navDashboard", icon: IconDashboard };
+
+/** The sidebar in groups that open and close, so every page stays reachable on any screen height. */
+type NavGroup = { key: string; label: MessageKey; items: NavItem[] };
+const NAV_GROUPS: NavGroup[] = [
+  {
+    key: "sales",
+    label: "navGroupSales",
+    items: [
+      { href: "/leads", label: "navLeads", icon: IconTarget, permission: "leads.read" },
+      { href: "/clients", label: "navClients", icon: IconBriefcase, permission: "clients.read" },
+    ],
+  },
+  {
+    key: "finance",
+    label: "navGroupFinance",
+    items: [
+      { href: "/services", label: "navServices", icon: IconPackage, permission: "services.read" },
+      { href: "/quotations", label: "navQuotations", icon: IconFileText, permission: "quotations.read" },
+      { href: "/invoices", label: "navInvoices", icon: IconReceipt, permission: "invoices.read" },
+      { href: "/reports", label: "navReports", icon: IconChart, permission: "finance.reports" },
+    ],
+  },
+  {
+    key: "work",
+    label: "navGroupWork",
+    items: [
+      { href: "/projects", label: "navProjects", icon: IconFolder, permission: "projects.read" },
+      { href: "/tasks", label: "navTasks", icon: IconChecklist, permission: "tasks.read" },
+    ],
+  },
+  {
+    key: "ai",
+    label: "navGroupAI",
+    items: [
+      { href: "/agents", label: "navAgents", icon: IconBot, permission: "agents.read" },
+      { href: "/workflows", label: "navWorkflows", icon: IconWorkflow, permission: "workflows.read" },
+      { href: "/approvals", label: "navApprovals", icon: IconShieldCheck, permission: "approvals.read" },
+      { href: "/ai", label: "navAI", icon: IconSparkle, permission: "ai.read" },
+    ],
+  },
+  {
+    key: "company",
+    label: "navGroupCompany",
+    items: [
+      { href: "/departments", label: "navDepartments", icon: IconBuilding, permission: "departments.read" },
+      { href: "/activity", label: "navActivity", icon: IconActivity, permission: "audit.read" },
+      { href: "/status", label: "navStatus", icon: IconStatus },
+    ],
+  },
 ];
 const NAV_BOTTOM: NavItem[] = [
   { href: "/profile", label: "navProfile", icon: IconUser },
@@ -50,9 +84,12 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { t } = usePrefs();
   const session = useSession();
   const path = usePathname();
-  const link = (item: NavItem) => {
+  // A group is open when you opened it, or (until you choose) when it holds the page you are on.
+  const [chosen, setChosen] = useState<Record<string, boolean>>({});
+  const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  const link = (item: NavItem, nested = false) => {
     if (item.permission && !session.can(item.permission)) return null;
-    const active = item.href === "/" ? path === "/" : path.startsWith(item.href);
+    const active = isActive(item.href);
     const Icon = item.icon;
     return (
       <Link
@@ -60,7 +97,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         href={item.href}
         onClick={onNavigate}
         aria-current={active ? "page" : undefined}
-        className={`relative flex h-10 items-center gap-3 rounded-md px-3 text-sm font-semibold transition ${
+        className={`relative flex h-9 shrink-0 items-center gap-3 rounded-md px-3 text-sm font-semibold transition ${nested ? "ps-5" : ""} ${
           active ? "bg-sidebar-active text-white" : "text-sidebar-fg hover:bg-white/5 hover:text-white"
         }`}
       >
@@ -72,14 +109,43 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   };
   return (
     <div className="flex h-full flex-col bg-sidebar px-3 py-4">
-      <Link href="/" onClick={onNavigate} className="mb-6 flex items-center gap-2 px-2" aria-label="PrimeBitWeb">
+      <Link href="/" onClick={onNavigate} className="mb-5 flex shrink-0 items-center gap-2 px-2" aria-label="PrimeBitWeb">
         <Image src="/logo-on-dark.svg" alt="PrimeBitWeb" width={1527} height={175} unoptimized className="h-5 w-auto" priority />
       </Link>
-      <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-widest text-sidebar-fg/60">{t("appTagline")}</p>
-      <nav aria-label={t("navMain")} className="grid gap-1">
-        {NAV.map(link)}
+      <p className="mb-2 shrink-0 px-3 text-[11px] font-semibold uppercase tracking-widest text-sidebar-fg/60">{t("appTagline")}</p>
+      <nav aria-label={t("navMain")} className="-mx-1 flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-1 pb-2 [scrollbar-width:thin]" data-testid="sidebar-nav">
+        {link(DASHBOARD)}
+        {NAV_GROUPS.map((g) => {
+          const items = g.items.filter((i) => !i.permission || session.can(i.permission));
+          if (items.length === 0) return null;
+          const holdsPage = items.some((i) => isActive(i.href));
+          const open = chosen[g.key] ?? holdsPage;
+          const panel = `nav-group-${g.key}`;
+          return (
+            <div key={g.key} className="grid gap-0.5" data-testid="nav-group" data-group={g.key}>
+              <button
+                type="button"
+                onClick={() => setChosen((c) => ({ ...c, [g.key]: !open }))}
+                aria-expanded={open}
+                aria-controls={panel}
+                className={`mt-1 flex h-8 items-center justify-between rounded-md px-3 text-xs font-bold uppercase tracking-wide transition hover:bg-white/5 ${
+                  holdsPage && !open ? "text-white" : "text-sidebar-fg/80"
+                }`}
+                data-testid={`nav-group-${g.key}`}
+              >
+                <span>{t(g.label)}</span>
+                <IconChevron className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-90" : "rtl:rotate-180"}`} />
+              </button>
+              {open && (
+                <div id={panel} className="grid gap-0.5">
+                  {items.map((i) => link(i, true))}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </nav>
-      <div className="mt-auto grid gap-1 border-t border-white/10 pt-3">{NAV_BOTTOM.map(link)}</div>
+      <div className="grid shrink-0 gap-1 border-t border-white/10 pt-3" data-testid="sidebar-bottom">{NAV_BOTTOM.map((i) => link(i))}</div>
     </div>
   );
 }

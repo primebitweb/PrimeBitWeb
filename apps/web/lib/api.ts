@@ -1153,6 +1153,7 @@ export type QuotationDetail = QuotationItem & {
   company: { name: string; website: string | null; email: string | null; phone: string | null; address: string | null };
   created_at: string;
   invoiced_percent: string;
+  emails: DocumentEmail[];
   warnings: string[];
 };
 export type QuotationLineInput = {
@@ -1239,6 +1240,7 @@ export type InvoiceDetail = InvoiceItem & {
   cancelled_at: string | null;
   company: QuotationDetail["company"];
   created_at: string;
+  emails: DocumentEmail[];
 };
 export type InvoiceInput = Omit<QuotationInput, "valid_until"> & { due_date?: string };
 export type InvoiceFilter = InvoiceStatus | "open" | "unpaid" | "partial" | "paid" | "overdue";
@@ -1304,3 +1306,13 @@ export type EmailTestResult = { ok: boolean; to: string; code: string | null; me
 export const getEmailStatus = () => apiGet<EmailStatus>("/email/status");
 export const sendTestEmail = (to?: string) => apiPost<EmailTestResult>("/email/test", to ? { to } : {});
 
+
+// ---------- documents by email (Phase 11.3) ----------
+export type DocumentEmail = { to: string; cc: string | null; status: "queued" | "sent" | "failed"; error_code: string | null; sent_at: string | null; created_at: string };
+export type EmailDraft = { to: string | null; subject: string; message: string; html: string; copy_to: string; reply_to: string | null; configured: boolean };
+export type SendDocumentInput = { to: string; cc: string[]; copy_me: boolean; subject: string; message: string; confirm: true };
+export type SentInfo = { to: string; cc: string[]; copy_to: string | null };
+const docBase = (kind: "quotation" | "invoice", id: string) => `/${kind}s/${encodeURIComponent(id)}`;
+export const getEmailDraft = (kind: "quotation" | "invoice", id: string) => apiGet<EmailDraft>(`${docBase(kind, id)}/email-draft`);
+export const sendDocumentEmail = (kind: "quotation" | "invoice", id: string, body: SendDocumentInput) =>
+  apiPost<{ sent: SentInfo }>(`${docBase(kind, id)}/email`, body);
