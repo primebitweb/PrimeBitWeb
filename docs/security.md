@@ -167,7 +167,7 @@ One switch (`system_controls`, single row) for the whole company, changed with `
 
 ## CSRF
 
-Cookies are SameSite=Lax, and state-changing requests (POST/PUT/PATCH/DELETE) whose `Origin` header is not in `CORS_ORIGINS` are rejected with 403 `origin_not_allowed`.
+Cookies are SameSite=Lax, and state-changing requests (POST/PUT/PATCH/DELETE) whose `Origin` header is not in `CORS_ORIGINS` or the origin of `APP_URL` are rejected with 403 `origin_not_allowed`. The website form (`/api/v1/intake/`) is the one exception: it has no session and checks its own key and origins (below).
 
 ## Audit log
 
@@ -247,3 +247,12 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - Nothing is sent during the emergency stop (409). A failed send changes nothing (the quotation stays a draft) and is recorded with its error.
 - Every send and failure is audited (`quotation.emailed`, `invoice.emailed`, `*.email_failed`, with to, CC and subject) and kept in the document's email history. The copy to the sender goes as Bcc, so the client doesn't see it.
 
+
+## Outside access and the website form (Phase 11.4)
+
+- **Private by default.** `online.ps1` opens the system with `tailscale serve` (port 443): only devices signed in to the owner's Tailscale account reach it, over HTTPS. Sign-in, roles and everything else work as on the PC. The API and the web app listen on `127.0.0.1` only (`run.ps1`), so the local network can't reach them.
+- **Only the form is public.** `tailscale funnel` opens port 8443, path `/intake`, to `/api/v1/intake` on the API, and nothing else. Tailscale marks Funnel requests with `Tailscale-Funnel-Request` (and removes any copy a visitor sends); the API answers every such request outside `/api/v1/intake/` and `/api/v1/health` with 403 `public_access_blocked`, so pointing Funnel at the wrong port can't expose the system.
+- **Cookies.** With an `https://` `APP_URL` the session cookie is `Secure` (still HttpOnly and SameSite=Lax). The origin of `APP_URL` is trusted for CORS and the CSRF check without listing it twice.
+- **Real visitor address.** Requests arrive from this PC (the web app's `/api` forwarder or Tailscale), so the audit log and the limits use the last non-local address in `X-Forwarded-For`, and only when the peer is `127.0.0.1`; addresses a visitor writes themselves are ignored.
+- **The form** (`POST /api/v1/intake/website`): off until `INTAKE_KEY` (16+ characters) is set; a wrong key is 401. Browsers may post only from `INTAKE_ORIGINS` (403 otherwise, without CORS headers). Bodies over 16 KB are refused, each field has a length limit, the email must be valid. A hidden `url` field catches bots: they get a normal "ok" and nothing is saved (audited as `intake.spam`). At most `INTAKE_PER_ADDRESS_PER_HOUR` posts per address and `INTAKE_PER_HOUR` in total (counted from the audit log; over the limit: 429, not recorded). Accepted messages are audited (`intake.received`).
+- **Nothing automatic toward the visitor.** A message only creates or updates a lead and notifies people who can read leads; nobody is contacted until a person decides. The key sits in the website's HTML, so it identifies the site rather than proving anything; the limits are what stop floods. The form keeps working during the emergency stop (it only stores data).

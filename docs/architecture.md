@@ -192,7 +192,7 @@ See [frontend.md](frontend.md) for identity, i18n, themes and page structure.
 | `hooks/` | Client hooks (`use-health.ts`) |
 | `lib/` | API client with timeout and typed errors (`api.ts`), public config (`config.ts`) |
 
-The API address comes from `NEXT_PUBLIC_API_URL` (default `http://localhost:8000`), inlined at build time.
+The browser calls the API at the same address as the pages: `next.config.ts` forwards `/api/*` to `API_INTERNAL_URL` (default `http://127.0.0.1:8000`, read at build/start), with a 200 s timeout for slow AI calls. `NEXT_PUBLIC_API_URL` can still point the browser elsewhere; a localhost value is ignored on pages opened from another device (Phase 11.4). One address is what lets Tailscale serve the whole system from port 443.
 
 ## Database (`database/`)
 
