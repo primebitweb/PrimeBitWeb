@@ -32,11 +32,15 @@ class MeResponse(BaseModel):
     permissions: list[str]
     session_expires_at: datetime
     last_login_at: datetime | None = None
+    email_categories: list[str] = []          # Phase 11.2: notifications also emailed
+    notification_email: str | None = None     # empty = the sign-in email
 
 
 class ProfileUpdate(BaseModel):
     full_name: str | None = Field(None, min_length=1, max_length=120)
     preferred_language: Literal["ar", "en"] | None = None
+    email_categories: list[Literal["approvals", "tasks", "leads", "workflows", "system"]] | None = Field(None, max_length=5)
+    notification_email: EmailStr | Literal[""] | None = None
 
 
 class PasswordChange(BaseModel):
@@ -54,6 +58,8 @@ def me_payload(user: User, roles: list[str], perms: set[str], session: UserSessi
         permissions=sorted(perms),
         session_expires_at=session.expires_at,
         last_login_at=user.last_login_at,
+        email_categories=list(user.email_categories or []),
+        notification_email=user.notification_email,
     )
 
 
@@ -155,7 +161,7 @@ def me(auth: AuthContext = Depends(get_auth)) -> MeResponse:
     return me_payload(auth.user, auth.roles, auth.permissions, auth.session)
 
 
-@router.patch("/me", response_model=MeResponse, summary="Update your name or preferred language")
+@router.patch("/me", response_model=MeResponse, summary="Update your name, language, or which notifications are also emailed")
 def update_me(
     body: ProfileUpdate, request: Request, auth: AuthContext = Depends(get_auth), db: Session = Depends(get_db)
 ) -> MeResponse:
@@ -167,6 +173,16 @@ def update_me(
     if body.preferred_language is not None and body.preferred_language != user.preferred_language:
         changes["preferred_language"] = [user.preferred_language, body.preferred_language]
         user.preferred_language = body.preferred_language
+    if body.email_categories is not None:
+        cats = sorted(set(body.email_categories))
+        if cats != sorted(user.email_categories or []):
+            changes["email_categories"] = [sorted(user.email_categories or []), cats]
+            user.email_categories = cats
+    if "notification_email" in body.model_fields_set:
+        new = str(body.notification_email).lower() if body.notification_email else None
+        if new != user.notification_email:
+            changes["notification_email"] = [user.notification_email, new]
+            user.notification_email = new
     if changes:
         audit.record(db, "user.profile_updated", request=request, user=user, entity_type="user", entity_id=user.id, details={"changes": changes})
         db.commit()

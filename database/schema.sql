@@ -1181,5 +1181,47 @@ ALTER TABLE workflows ADD CONSTRAINT ck_workflows_monthly_has_day CHECK (trigger
 
 UPDATE alembic_version SET version_num='0021' WHERE alembic_version.version_num = '0020';
 
+-- Running upgrade 0021 -> 0022
+
+CREATE TABLE email_messages (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    to_address VARCHAR(254) NOT NULL, 
+    subject VARCHAR(250) NOT NULL, 
+    body_text TEXT NOT NULL, 
+    body_html TEXT, 
+    kind VARCHAR(20) NOT NULL, 
+    status VARCHAR(10) DEFAULT 'queued' NOT NULL, 
+    attempts INTEGER DEFAULT '0' NOT NULL, 
+    next_attempt_at TIMESTAMP WITH TIME ZONE, 
+    error_code VARCHAR(40), 
+    error_message VARCHAR(500), 
+    sent_at TIMESTAMP WITH TIME ZONE, 
+    user_id UUID, 
+    notification_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_email_messages PRIMARY KEY (id), 
+    CONSTRAINT ck_email_messages_kind_valid CHECK (kind IN ('test', 'notification')), 
+    CONSTRAINT ck_email_messages_to_has_at CHECK (position('@' in to_address) > 1), 
+    CONSTRAINT ck_email_messages_status_valid CHECK (status IN ('queued', 'sent', 'failed')), 
+    CONSTRAINT ck_email_messages_attempts_not_negative CHECK (attempts >= 0), 
+    CONSTRAINT fk_email_messages_notification_id_notifications FOREIGN KEY(notification_id) REFERENCES notifications (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_email_messages_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE SET NULL
+);
+
+CREATE INDEX ix_email_messages_due ON email_messages (status, next_attempt_at);
+
+CREATE INDEX ix_email_messages_status ON email_messages (status);
+
+CREATE INDEX ix_email_messages_user_id ON email_messages (user_id);
+
+ALTER TABLE users ADD COLUMN email_categories JSONB DEFAULT '[]'::jsonb NOT NULL;
+
+ALTER TABLE users ADD COLUMN notification_email VARCHAR(254);
+
+CREATE TRIGGER trg_email_messages_updated_at BEFORE UPDATE ON email_messages FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0022' WHERE alembic_version.version_num = '0021';
+
 COMMIT;
 

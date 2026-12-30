@@ -60,6 +60,18 @@ class Settings(BaseSettings):
     # Printed on invoices under "How to pay" (bank account, InstaPay address…). Empty = not printed.
     company_payment_info: str = ""
 
+    # Email (Phase 11.2): an SMTP account the system sends from (e.g. Gmail with an app password).
+    # The password stays in .env and is never returned by the API or written to logs.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""   # empty = smtp_username
+    smtp_from_name: str = "PrimeBitWeb"
+    smtp_timeout_seconds: int = 20
+    app_url: str = "http://localhost:3000"   # links in emails open this address
+
     # AI provider (Phase 6). The backend talks to it; the key never leaves the server.
     # freellmapi: FreeLLMAPI (OpenAI-compatible /v1, Bearer unified key). The Windows desktop app
     #   (Microsoft Store / .exe) listens on http://127.0.0.1:31415/v1; a server install
@@ -100,6 +112,14 @@ class Settings(BaseSettings):
         except (ZoneInfoNotFoundError, ValueError):
             raise ValueError(f"Unknown time zone {value!r} (use a name like Africa/Cairo)") from None
         return value
+
+    @property
+    def smtp_sender(self) -> str:
+        return (self.smtp_from_email or self.smtp_username).strip()
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.smtp_host.strip() and self.smtp_sender and "@" in self.smtp_sender)
 
     @property
     def company_tz(self) -> ZoneInfo:
