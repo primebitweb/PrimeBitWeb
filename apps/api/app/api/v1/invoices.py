@@ -38,6 +38,7 @@ from app.api.v1.quotations import (
 from app.core import audit
 from app.core.config import get_settings
 from app.core.deps import AuthContext, get_db, require_permission
+from app.core.documents_email import history
 from app.models import Invoice, InvoiceItem, Payment, Quotation
 
 router = APIRouter(prefix="/invoices", tags=["invoices"])
@@ -153,6 +154,7 @@ class InvoiceDetail(InvoiceItemOut):
     cancelled_at: datetime | None
     company: Company
     created_at: datetime
+    emails: list[dict[str, Any]] = []   # sent to the client by email (Phase 11.3)
 
 
 class InvoicePage(BaseModel):
@@ -203,6 +205,7 @@ def detail(db: Session, i: Invoice) -> dict[str, Any]:
         "company": {"name": s.company_name, "website": s.company_website or None, "email": s.company_email or None,
                     "phone": s.company_phone or None, "address": s.company_address or None},
         "created_at": i.created_at,
+        "emails": history(db, "invoice", i.id),
     }
 
 

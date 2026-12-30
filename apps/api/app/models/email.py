@@ -13,7 +13,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base, Timestamps, UUIDPrimaryKey
 
 EMAIL_STATUSES = ("queued", "sent", "failed")
-EMAIL_KINDS = ("test", "notification")
+EMAIL_KINDS = ("test", "notification", "quotation", "invoice")
 MAX_EMAIL_ATTEMPTS = 4
 
 
@@ -21,7 +21,8 @@ class EmailMessage(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "email_messages"
     __table_args__ = (
         CheckConstraint("status IN ('queued', 'sent', 'failed')", name="status_valid"),
-        CheckConstraint("kind IN ('test', 'notification')", name="kind_valid"),
+        CheckConstraint("kind IN ('test', 'notification', 'quotation', 'invoice')", name="kind_valid"),
+        Index("ix_email_messages_entity", "entity_type", "entity_id"),
         CheckConstraint("position('@' in to_address) > 1", name="to_has_at"),
         CheckConstraint("attempts >= 0", name="attempts_not_negative"),
         Index("ix_email_messages_due", "status", "next_attempt_at"),
@@ -40,3 +41,7 @@ class EmailMessage(UUIDPrimaryKey, Timestamps, Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True)
     notification_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("notifications.id", ondelete="SET NULL"))
+    # Phase 11.3: a quotation or invoice sent to a client (who else got it, and which document)
+    cc: Mapped[str | None] = mapped_column(String(1000))
+    entity_type: Mapped[str | None] = mapped_column(String(20))
+    entity_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
