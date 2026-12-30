@@ -1239,5 +1239,33 @@ ALTER TABLE email_messages ADD CONSTRAINT ck_email_messages_kind_valid CHECK (ki
 
 UPDATE alembic_version SET version_num='0023' WHERE alembic_version.version_num = '0022';
 
+-- Running upgrade 0023 -> 0024
+
+CREATE TABLE push_subscriptions (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    user_id UUID NOT NULL, 
+    endpoint TEXT NOT NULL, 
+    p256dh VARCHAR(200) NOT NULL, 
+    auth VARCHAR(100) NOT NULL, 
+    device VARCHAR(120), 
+    last_success_at TIMESTAMP WITH TIME ZONE, 
+    failures INTEGER DEFAULT '0' NOT NULL, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_push_subscriptions PRIMARY KEY (id), 
+    CONSTRAINT ck_push_subscriptions_endpoint_https CHECK (left(endpoint, 8) = 'https://'), 
+    CONSTRAINT ck_push_subscriptions_failures_not_negative CHECK (failures >= 0), 
+    CONSTRAINT fk_push_subscriptions_user_id_users FOREIGN KEY(user_id) REFERENCES users (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_push_subscriptions_endpoint UNIQUE (endpoint)
+);
+
+CREATE INDEX ix_push_subscriptions_user_id ON push_subscriptions (user_id);
+
+ALTER TABLE users ADD COLUMN push_categories JSONB DEFAULT '[]'::jsonb NOT NULL;
+
+CREATE TRIGGER trg_push_subscriptions_updated_at BEFORE UPDATE ON push_subscriptions FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0024' WHERE alembic_version.version_num = '0023';
+
 COMMIT;
 

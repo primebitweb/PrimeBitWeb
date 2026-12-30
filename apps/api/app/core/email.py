@@ -146,11 +146,8 @@ AR_LABEL = {
 CATEGORY_AR = {"approvals": "الموافقات", "tasks": "المهام", "leads": "العملاء المحتملين", "workflows": "سير العمل", "system": "النظام"}
 
 
-def notification_email(lang: str, type_: str, category: str, title: str, params: dict[str, Any], link: str | None,
-                       app_url: str) -> tuple[str, str, str]:
-    """(subject, text, html) for one notification, in the reader's language."""
-    base = public_url(app_url)
-    url = (f"{base.rstrip('/')}{link}" if link else base) if base else None
+def notification_text(lang: str, type_: str, title: str, params: dict[str, Any]) -> tuple[str, str]:
+    """(heading, body) of a notification in the reader's language: used by emails and push notifications."""
     if type_ == "workflow.notice":
         heading = str((params.get("workflow_ar") if lang == "ar" else None) or params.get("workflow") or "PrimeBitWeb")
         body = str(params.get(f"message_{lang}") or params.get("message_en") or title)
@@ -164,6 +161,15 @@ def notification_email(lang: str, type_: str, category: str, title: str, params:
         body = detail or title
     else:
         heading, body = title, ""
+    return heading, body
+
+
+def notification_email(lang: str, type_: str, category: str, title: str, params: dict[str, Any], link: str | None,
+                       app_url: str) -> tuple[str, str, str]:
+    """(subject, text, html) for one notification, in the reader's language."""
+    base = public_url(app_url)
+    url = (f"{base.rstrip('/')}{link}" if link else base) if base else None
+    heading, body = notification_text(lang, type_, title, params)
     if lang == "ar":
         label, footer = "افتح في المنظومة", f"بيوصلك الإيميل ده عشان شغّلت إيميلات «{CATEGORY_AR.get(category, category)}» من الإعدادات."
     else:

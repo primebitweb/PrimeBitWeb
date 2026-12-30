@@ -27,6 +27,7 @@ export type Me = {
   last_login_at: string | null;
   email_categories: EmailCategory[]; // Phase 11.2: notifications also emailed
   notification_email: string | null; // empty = the sign-in email
+  push_categories: EmailCategory[]; // Phase 11b: notifications also pushed to your devices
 };
 export const EMAIL_CATEGORIES = ["approvals", "tasks", "leads", "workflows", "system"] as const;
 export type EmailCategory = (typeof EMAIL_CATEGORIES)[number];
@@ -224,7 +225,7 @@ export const getAuditPage = (cursor?: string | null, action?: string, entity?: {
   return apiGet<AuditPage>(`/audit-logs?${q}`);
 };
 export const getDashboard = () => apiGet<DashboardSummary>("/dashboard/summary");
-export const updateMe = (body: { full_name?: string; preferred_language?: "ar" | "en"; email_categories?: EmailCategory[]; notification_email?: string }) =>
+export const updateMe = (body: { full_name?: string; preferred_language?: "ar" | "en"; email_categories?: EmailCategory[]; notification_email?: string; push_categories?: EmailCategory[] }) =>
   apiFetch<Me>("/auth/me", { method: "PATCH", body: JSON.stringify(body) });
 export const changePassword = (current_password: string, new_password: string) =>
   apiPost<void>("/auth/change-password", { current_password, new_password });
