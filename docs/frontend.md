@@ -166,3 +166,8 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - **Print / PDF** prints the report only, on white even in dark mode.
 - Dashboard "coming": Phase 10 is done; it lists 11 (integrations), 11b (lead generation center) and 12 (more AI employees).
 
+## Finance automations (Phase 11.1)
+
+- Workflows page: two new built-ins, switched off — **Daily money watch** and **Monthly plan invoices**. The schedule editor has **Every month** with the day (1–28) and time.
+- Their steps are labelled "Money check" and "Monthly invoices" and say they run without AI. A run shows the money report (overdue, due soon, quotations expiring / expired yesterday) or the drafts made, with a link to the invoices.
+

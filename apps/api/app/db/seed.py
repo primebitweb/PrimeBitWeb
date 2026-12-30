@@ -63,7 +63,7 @@ def _seed_workflows(session: Session, agent_keys: set[str]) -> int:
         rows.append({
             "key": w["key"], "name": w["name"], "name_ar": w.get("name_ar"), "description": w.get("description"),
             "description_ar": w.get("description_ar"), "steps": w["steps"], "trigger": w.get("trigger", "manual"),
-            "trigger_time": w.get("trigger_time"), "trigger_weekday": w.get("trigger_weekday"), "enabled": False, "built_in": True,
+            "trigger_time": w.get("trigger_time"), "trigger_weekday": w.get("trigger_weekday"), "trigger_monthday": w.get("trigger_monthday"), "enabled": False, "built_in": True,
         })
     return _insert_missing(session, Workflow, rows)
 

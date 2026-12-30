@@ -59,6 +59,7 @@ class WorkflowItem(BaseModel):
     trigger: str
     trigger_time: str | None
     trigger_weekday: int | None
+    trigger_monthday: int | None
     enabled: bool
     built_in: bool
     owner: UserRef | None
@@ -75,9 +76,10 @@ class WorkflowDetail(WorkflowItem):
 
 class WorkflowUpdate(BaseModel):
     enabled: bool | None = None
-    trigger: Literal["manual", "daily", "weekly"] | None = None
+    trigger: Literal["manual", "daily", "weekly", "monthly"] | None = None
     trigger_time: str | None = Field(None, pattern=r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
     trigger_weekday: int | None = Field(None, ge=0, le=6)
+    trigger_monthday: int | None = Field(None, ge=1, le=28)
 
 
 class StepView(BaseModel):
@@ -142,7 +144,7 @@ def wf_item(db: Session, wf: Workflow, s: Settings) -> dict[str, Any]:
     owner = db.get(User, wf.owner_user_id) if wf.owner_user_id else None
     nxt = next_slot(wf, s, datetime.now(timezone.utc)) if wf.enabled else None
     return dict(key=wf.key, name=wf.name, name_ar=wf.name_ar, description=wf.description, description_ar=wf.description_ar,
-                trigger=wf.trigger, trigger_time=wf.trigger_time, trigger_weekday=wf.trigger_weekday, enabled=wf.enabled,
+                trigger=wf.trigger, trigger_time=wf.trigger_time, trigger_weekday=wf.trigger_weekday, trigger_monthday=wf.trigger_monthday, enabled=wf.enabled,
                 built_in=wf.built_in, owner=user_ref(owner), steps_count=len(wf.steps or []), next_run_at=nxt,
                 last_run=run_ref(last), active_run=run_ref(active))
 
@@ -167,6 +169,14 @@ def get_run(db: Session, run_id: str) -> WorkflowRun:
 
 def needs_agents(wf_steps: list[dict]) -> bool:
     return any(isinstance(s, AgentTaskStep) for s in parse_steps(wf_steps))
+
+
+# Phase 11.1: steps the platform does with money data, and the permission the owner needs for them
+STEP_PERMISSIONS = {"finance_check": "invoices.read", "monthly_invoices": "invoices.manage"}
+
+
+def needs_permissions(wf_steps: list[dict]) -> set[str]:
+    return {STEP_PERMISSIONS[s.type] for s in parse_steps(wf_steps) if s.type in STEP_PERMISSIONS}
 
 
 def run_detail(db: Session, run: WorkflowRun) -> dict[str, Any]:
@@ -285,22 +295,31 @@ def update_workflow(key: str, body: WorkflowUpdate, request: Request, auth: Auth
                     s: Settings = Depends(app_settings)) -> dict:
     wf = get_wf(db, key)
     sent = body.model_fields_set
-    before = {"enabled": wf.enabled, "trigger": wf.trigger, "trigger_time": wf.trigger_time, "trigger_weekday": wf.trigger_weekday}
+    before = {"enabled": wf.enabled, "trigger": wf.trigger, "trigger_time": wf.trigger_time, "trigger_weekday": wf.trigger_weekday,
+              "trigger_monthday": wf.trigger_monthday}
     trigger = body.trigger if "trigger" in sent and body.trigger else wf.trigger
     time_ = body.trigger_time if "trigger_time" in sent and body.trigger_time else wf.trigger_time
     weekday = body.trigger_weekday if "trigger_weekday" in sent else wf.trigger_weekday
-    if trigger in ("daily", "weekly") and not time_:
+    monthday = body.trigger_monthday if "trigger_monthday" in sent else wf.trigger_monthday
+    if trigger in ("daily", "weekly", "monthly") and not time_:
         raise problem(422, "time_required", "Choose the time", "trigger_time")
     if trigger == "weekly" and weekday is None:
         raise problem(422, "weekday_required", "Choose the day", "trigger_weekday")
+    if trigger == "monthly" and monthday is None:
+        raise problem(422, "monthday_required", "Choose the day of the month (1–28)", "trigger_monthday")
     if body.enabled and needs_agents(wf.steps) and not auth.can("agents.run"):
         raise problem(403, "permission_denied", "This workflow gives tasks to AI employees: turning it on needs agents.run")
+    missing = sorted(p for p in needs_permissions(wf.steps) if not auth.can(p)) if body.enabled else []
+    if missing:
+        raise problem(403, "permission_denied", f"This workflow works with invoices: turning it on needs {', '.join(missing)}")
     wf.trigger, wf.trigger_time, wf.trigger_weekday = trigger, time_, (weekday if trigger == "weekly" else wf.trigger_weekday)
+    wf.trigger_monthday = monthday if trigger == "monthly" else wf.trigger_monthday
     if "enabled" in sent and body.enabled is not None and body.enabled != wf.enabled:
         wf.enabled = body.enabled
         if body.enabled:  # scheduled runs act for the person who turns it on, from now on (no catching up)
             wf.owner_user_id, wf.enabled_at = auth.user.id, datetime.now(timezone.utc)
-    after = {"enabled": wf.enabled, "trigger": wf.trigger, "trigger_time": wf.trigger_time, "trigger_weekday": wf.trigger_weekday}
+    after = {"enabled": wf.enabled, "trigger": wf.trigger, "trigger_time": wf.trigger_time, "trigger_weekday": wf.trigger_weekday,
+             "trigger_monthday": wf.trigger_monthday}
     changes = {k: [before[k], after[k]] for k in after if before[k] != after[k]}
     if changes:
         action = "workflow.updated"

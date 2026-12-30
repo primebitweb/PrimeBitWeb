@@ -33,12 +33,15 @@ from app.core.approvals import ApprovalError, consume_approval, create_request
 from app.core.config import Settings
 from app.core.notify import _allowed, notify, users_with_permission
 from app.models import Agent, ApprovalRequest, User, WorkflowRun, WorkflowRunStep
+from app.workflows import finance
 from app.workflows.definitions import (
     RETRY_DELAYS_SECONDS,
     RETRYABLE,
     AgentTaskStep,
     AnnounceStep,
     ApprovalStep,
+    FinanceCheckStep,
+    MonthlyInvoicesStep,
     NotifyStep,
     Step,
     condition_met,
@@ -224,6 +227,10 @@ def run_step(ctx: RunContext, step: Step, position: int, state: State) -> dict:
                 out = _notify(db, ctx, run, step, outputs, owner)
             elif isinstance(step, ApprovalStep):
                 out = _approval(db, ctx, run, step, outputs, row, owner)
+            elif isinstance(step, FinanceCheckStep):
+                out = finance.check(db, ctx.settings, step, owner)
+            elif isinstance(step, MonthlyInvoicesStep):
+                out = finance.monthly_invoices(db, ctx.settings, owner)
             else:
                 out = _announce(db, run, step, outputs)
         except StepFailed as e:

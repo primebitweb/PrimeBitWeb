@@ -1163,5 +1163,23 @@ CREATE TRIGGER trg_payments_updated_at BEFORE UPDATE ON payments FOR EACH ROW EX
 
 UPDATE alembic_version SET version_num='0020' WHERE alembic_version.version_num = '0019';
 
+-- Running upgrade 0020 -> 0021
+
+ALTER TABLE invoices ADD COLUMN repeats_invoice_id UUID;
+
+CREATE INDEX ix_invoices_repeats_invoice_id ON invoices (repeats_invoice_id);
+
+ALTER TABLE invoices ADD CONSTRAINT fk_invoices_repeats_invoice_id_invoices FOREIGN KEY(repeats_invoice_id) REFERENCES invoices (id) ON DELETE SET NULL;
+
+ALTER TABLE workflows ADD COLUMN trigger_monthday INTEGER;
+
+ALTER TABLE workflows DROP CONSTRAINT ck_workflows_trigger_valid;
+
+ALTER TABLE workflows ADD CONSTRAINT ck_workflows_trigger_valid CHECK (trigger IN ('manual', 'daily', 'weekly', 'monthly'));
+
+ALTER TABLE workflows ADD CONSTRAINT ck_workflows_monthly_has_day CHECK (trigger <> 'monthly' OR (trigger_monthday BETWEEN 1 AND 28));
+
+UPDATE alembic_version SET version_num='0021' WHERE alembic_version.version_num = '0020';
+
 COMMIT;
 

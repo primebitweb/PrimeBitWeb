@@ -72,6 +72,8 @@ class Invoice(UUIDPrimaryKey, Timestamps, Base):
     issued_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+    # Phase 11.1: the monthly draft was copied from this invoice (last month's) by the monthly-invoices workflow
+    repeats_invoice_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("invoices.id", ondelete="SET NULL"), index=True)
 
     items: Mapped[list["InvoiceItem"]] = relationship(back_populates="invoice", cascade="all, delete-orphan",
                                                       order_by="InvoiceItem.position", lazy="selectin")
