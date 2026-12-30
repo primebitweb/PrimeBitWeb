@@ -16,7 +16,7 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | 8 | Workflow engine | ✅ Approved 2026-12-28 (real weekly review run WFR-0001 on the CEO PC) |
 | 9 | Remaining four AI employees (one at a time) | ✅ Approved 2026-12-29 — 9.1 Project Manager, 9.2 Sales Manager, 9.3 Sales Researcher, 9.4 WordPress Developer, each tested on the CEO PC |
 | 10 | Remaining business modules (one at a time: 10.1 services catalog, 10.2 quotations, 10.3 invoices and payments, 10.4 financial reports) | Done — 10.1 Services & packages catalog, 10.2 Quotations, 10.3 Invoices & payments, 10.4 Financial reports (10.4 waiting for approval) |
-| 11 | Integrations and automation (one at a time: 11.1 finance automations, 11.2 email, 11.3 quotations and invoices by email, 11.4 external connections) | In progress — 11.1 Finance automations done; 11.2 Email done, waiting for approval |
+| 11 | Integrations and automation (one at a time: 11.1 finance automations, 11.2 email, 11.3 quotations and invoices by email, 11.4 external connections) | In progress — 11.1 Finance automations done; 11.2 Email done; 11.3 Quotations and invoices by email done, waiting for approval |
 | 11b | AI Lead Generation & Growth Center — Egypt and KSA first ([vision](vision/lead-generation-center.md)); needs Phases 6–9 and 11 | Planned — not started (CEO: do not start early) |
 | 12 | Expansion to 25 AI employees | Not started |
 | 13 | Final quality assurance | Not started |

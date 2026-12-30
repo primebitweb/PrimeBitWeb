@@ -241,3 +241,9 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - Only people's **own notifications** are emailed, and only for the categories each person turned on (`users.email_categories`, empty by default), to their sign-in email or the address they chose. Nothing is emailed to clients in this phase.
 - Emails go through the `email_messages` outbox and are sent by the worker; **nothing is sent during the emergency stop**. Test emails are audited (`email.test_sent` / `email.test_failed`).
 
+## Quotations and invoices by email (Phase 11.3)
+
+- Sending a document to a client needs the document permission (`quotations.manage` / `invoices.manage`) **and** an explicit confirmation in the send dialog (`confirm: true`, otherwise 422): pressing "Send now" is the CEO's approval to contact the client. AI employees still can't send anything to clients.
+- Nothing is sent during the emergency stop (409). A failed send changes nothing (the quotation stays a draft) and is recorded with its error.
+- Every send and failure is audited (`quotation.emailed`, `invoice.emailed`, `*.email_failed`, with to, CC and subject) and kept in the document's email history. The copy to the sender goes as Bcc, so the client doesn't see it.
+

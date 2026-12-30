@@ -194,6 +194,14 @@ If Gmail says the password is wrong: use the App password, not your normal one; 
 
 The system already sends what providers expect: a Date, a Message-ID, the sender's name, text + HTML, `Auto-Submitted`, and no links to `localhost`. Before emailing **clients** (11.3), send from an address on your own domain with SPF, DKIM and DMARC records, so their inboxes trust it.
 
+## 3q. Quotations and invoices by email (from Phase 11.3)
+
+1. Set `COMPANY_EMAIL` in `.env` to where client replies should go (and restart).
+2. Make sure the lead or client has an email.
+3. Open the quotation (or an issued invoice) → **Send by email** → check the address, message and preview → **Send now**.
+
+For clients' inboxes to trust your emails, send from an address on your own domain with SPF, DKIM and DMARC records (see 3p).
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

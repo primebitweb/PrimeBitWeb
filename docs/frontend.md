@@ -182,3 +182,8 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - The group of the page you are on opens by itself; your clicks open or close the others. A group you can't see any page of is hidden.
 - The list scrolls inside the sidebar, and **Profile** and **Settings** stay pinned at the bottom, so they are reachable on any screen height (also in the phone menu).
 
+## Quotations and invoices by email (Phase 11.3)
+
+- **Send by email** on a quotation (draft or sent, with lines) and on an issued invoice. The dialog has: To (the customer's email), CC, subject and message in the document's language (editable), "send me a copy" (hidden), where replies go, a preview of the email as the client gets it, and a sentence saying nothing is sent until **Send now**.
+- After sending: a notice with who got it, the quotation becomes "sent", and a "Sent by email" list on the document (status, CC, time, error). A warning in the dialog when email isn't set up.
+
