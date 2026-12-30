@@ -176,3 +176,9 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - Settings → **Email notifications** (everyone): tick which notifications also come by email (approvals, tasks, leads, workflows, system) and the address (empty = sign-in email).
 - Settings → **Email account (sending)** (`settings.manage`): sender, server, "password set in .env ✓" (never shown), counts, **Send test email** with a clear answer for each problem (wrong App password, blocked port, TLS…), and the latest emails with their status and error.
 
+## Sidebar groups (CEO request, with Phase 11.2)
+
+- The sidebar is grouped into sections that open and close: **Sales** (leads, clients), **Money** (services, quotations, invoices, financial reports), **Projects & tasks**, **AI & automation** (AI employees, workflows, approvals, AI), **Company & system** (departments, activity log, system status). The dashboard stays on top.
+- The group of the page you are on opens by itself; your clicks open or close the others. A group you can't see any page of is hidden.
+- The list scrolls inside the sidebar, and **Profile** and **Settings** stay pinned at the bottom, so they are reachable on any screen height (also in the phone menu).
+
