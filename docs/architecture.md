@@ -39,6 +39,8 @@ Browser ──► Next.js (apps/web, :3000) ──HTTP/JSON──► FastAPI (ap
 | `app/workflows/definitions.py` | Workflow steps as validated types (`agent_task`, `notify`, `approval`, `announce`), `{{steps.key.field}}` templates, conditions, which errors are worth retrying |
 | `app/workflows/engine.py` | Runs one workflow run as a LangGraph graph (one node per step) with checkpoints in PostgreSQL; every step records status, output, attempts and errors in `workflow_run_steps`; an approval step pauses the run (`interrupt`) until the decision |
 | `app/workflows/finance.py` | Phase 11.1 workflow steps done by the platform, no AI and no tokens: `finance_check` (overdue, due soon, quotations expiring or expired yesterday, with a report in English and Arabic) and `monthly_invoices` (drafts this month's invoice for each monthly plan billed last month, once per plan per month); they act for the workflow's owner and need `invoices.read` / `invoices.manage` |
+| `app/core/email.py` | Email (Phase 11.2): SMTP sending (STARTTLS / SSL, timeout) with clear error codes, the look of an email (RTL for Arabic), notification emails in the reader's language, the outbox delivered by the worker with retries after 1, 5 and 30 minutes (4 attempts); nothing is sent during the emergency stop |
+| `app/api/v1/email.py` | Email status (no password) and a test email; `settings.manage` |
 | `app/workflows/worker.py` | Background thread in the API process: makes the scheduled runs (one per time slot, no catch-up), starts queued runs, retries later, resumes runs whose approval was decided, recovers runs left running; does nothing during the emergency stop |
 | `app/api/v1/workflows.py` | Workflows (on/off, schedule, run now), runs (list, detail, cancel, retry), engine state |
 | `app/db/alembic_filter.py` | Tells Alembic to leave LangGraph's own checkpoint tables alone |
@@ -164,6 +166,8 @@ Decisions:
 | POST · PATCH · DELETE | `/api/v1/invoices` · `/api/v1/invoices/{id}` | write a draft, change a draft, delete a draft; `invoices.manage` |
 | POST | `/api/v1/invoices/from-quotation` · `/{id}/issue` · `/{id}/cancel` · `/{id}/duplicate` | invoice an accepted quotation (`{quotation_id, percent}`), issue, cancel (no payments), copy into a new draft; `invoices.manage` |
 | POST · DELETE | `/api/v1/invoices/{id}/payments` · `/{id}/payments/{payment_id}` | record a payment (`amount ≤ balance`, not in the future, method, reference), remove one recorded by mistake; `invoices.manage` |
+| GET | `/api/v1/email/status` | how email is set up (host, port, security, sender, password set or not — never the password), counts and the latest 10 emails; `settings.manage` |
+| POST | `/api/v1/email/test` | `{to?}` (empty = your notification address): sends now, answers `{ok, to, code, message}`; `settings.manage` |
 | GET | `/api/v1/reports/finance` | `?from=&to=` (default: the last 12 whole months to today; at most 3 years); `finance.reports` |
 | POST · PATCH · DELETE | `/api/v1/services` · `/api/v1/services/{id}` | add, change (`prices: [{currency, amount}]` replaces all), hide/show (`active`), delete; `services.manage` |
 | GET | `/api/v1/notifications/unread` | unread count + latest few (`?latest=8`) for the bell |

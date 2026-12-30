@@ -92,3 +92,8 @@ deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge
 - `invoices.repeats_invoice_id` (SET NULL, indexed): the monthly draft was copied from last month's invoice by the `monthly-invoices` workflow; a plan is copied once per month.
 - Two built-in workflows are seeded switched off: `finance-watch` (daily 09:00) and `monthly-invoices` (monthly, day 1, 09:30).
 
+### Phase 11.2 (migration 0022)
+
+- `email_messages`: the email outbox — `to_address`, `subject`, `body_text`, `body_html`, `kind` (test / notification), `status` (queued / sent / failed), `attempts`, `next_attempt_at`, `error_code`, `error_message`, `sent_at`, `user_id` and `notification_id` (SET NULL).
+- `users.email_categories` (JSONB list, default `[]`: which notification categories are also emailed) and `users.notification_email` (empty = the sign-in email).
+

@@ -171,3 +171,8 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - Workflows page: two new built-ins, switched off — **Daily money watch** and **Monthly plan invoices**. The schedule editor has **Every month** with the day (1–28) and time.
 - Their steps are labelled "Money check" and "Monthly invoices" and say they run without AI. A run shows the money report (overdue, due soon, quotations expiring / expired yesterday) or the drafts made, with a link to the invoices.
 
+## Email (Phase 11.2)
+
+- Settings → **Email notifications** (everyone): tick which notifications also come by email (approvals, tasks, leads, workflows, system) and the address (empty = sign-in email).
+- Settings → **Email account (sending)** (`settings.manage`): sender, server, "password set in .env ✓" (never shown), counts, **Send test email** with a clear answer for each problem (wrong App password, blocked port, TLS…), and the latest emails with their status and error.
+

@@ -25,7 +25,11 @@ export type Me = {
   permissions: string[];
   session_expires_at: string;
   last_login_at: string | null;
+  email_categories: EmailCategory[]; // Phase 11.2: notifications also emailed
+  notification_email: string | null; // empty = the sign-in email
 };
+export const EMAIL_CATEGORIES = ["approvals", "tasks", "leads", "workflows", "system"] as const;
+export type EmailCategory = (typeof EMAIL_CATEGORIES)[number];
 
 export type DashboardSummary = {
   generated_at: string;
@@ -220,7 +224,7 @@ export const getAuditPage = (cursor?: string | null, action?: string, entity?: {
   return apiGet<AuditPage>(`/audit-logs?${q}`);
 };
 export const getDashboard = () => apiGet<DashboardSummary>("/dashboard/summary");
-export const updateMe = (body: { full_name?: string; preferred_language?: "ar" | "en" }) =>
+export const updateMe = (body: { full_name?: string; preferred_language?: "ar" | "en"; email_categories?: EmailCategory[]; notification_email?: string }) =>
   apiFetch<Me>("/auth/me", { method: "PATCH", body: JSON.stringify(body) });
 export const changePassword = (current_password: string, new_password: string) =>
   apiPost<void>("/auth/change-password", { current_password, new_password });
@@ -1281,3 +1285,22 @@ export function getFinanceReport(range: { from?: string; to?: string } = {}) {
   const qs = params.toString();
   return apiGet<FinanceReport>(`/reports/finance${qs ? `?${qs}` : ""}`);
 }
+
+// ---------- email (Phase 11.2) ----------
+export type EmailStatus = {
+  configured: boolean;
+  host: string | null;
+  port: number;
+  security: "starttls" | "ssl" | "none";
+  from_email: string | null;
+  from_name: string;
+  username_set: boolean;
+  password_set: boolean;
+  app_url: string;
+  counts: { queued: number; sent: number; failed: number };
+  recent: { id: string; to: string; subject: string; kind: "test" | "notification"; status: "queued" | "sent" | "failed"; attempts: number; error_code: string | null; error_message: string | null; sent_at: string | null; created_at: string }[];
+};
+export type EmailTestResult = { ok: boolean; to: string; code: string | null; message: string | null };
+export const getEmailStatus = () => apiGet<EmailStatus>("/email/status");
+export const sendTestEmail = (to?: string) => apiPost<EmailTestResult>("/email/test", to ? { to } : {});
+

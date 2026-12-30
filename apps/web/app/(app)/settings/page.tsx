@@ -1,5 +1,6 @@
 "use client";
 
+import { EmailNotificationsCard, EmailServerCard } from "@/components/settings/email-cards";
 import { Guard } from "@/components/shell/app-shell";
 import { IconGlobe, IconMoon, IconSettings, IconSun } from "@/components/icons";
 import { Card, PageHeader } from "@/components/ui";
@@ -60,6 +61,8 @@ function SettingsPage() {
           />
           <p className="mt-3 text-xs text-muted">{t("themeHint")}</p>
         </Card>
+        <EmailNotificationsCard />
+        <EmailServerCard />
       </div>
     </>
   );

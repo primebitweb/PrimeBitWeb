@@ -123,7 +123,7 @@ def notification_email(lang: str, type_: str, category: str, title: str, params:
     """(subject, text, html) for one notification, in the reader's language."""
     url = f"{app_url.rstrip('/')}{link}" if link else app_url
     if type_ == "workflow.notice":
-        heading = str(params.get("workflow") or "PrimeBitWeb")
+        heading = str((params.get("workflow_ar") if lang == "ar" else None) or params.get("workflow") or "PrimeBitWeb")
         body = str(params.get(f"message_{lang}") or params.get("message_en") or title)
     elif lang == "ar":
         heading = AR_LABEL.get(type_, "تنبيه جديد")
