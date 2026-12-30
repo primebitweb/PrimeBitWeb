@@ -85,3 +85,10 @@ All five start with `status = draft`, no AI model, no tools and no permissions. 
 ## Not yet created (added by later phases through new migrations)
 
 deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge_base, documents, support_tickets, invoices, expenses, transactions, agent_metrics.
+
+### Phase 11.1 (migration 0021)
+
+- `workflows.trigger` can be `monthly`, with `trigger_monthday` (1–28, so every month has it; check `monthly_has_day`).
+- `invoices.repeats_invoice_id` (SET NULL, indexed): the monthly draft was copied from last month's invoice by the `monthly-invoices` workflow; a plan is copied once per month.
+- Two built-in workflows are seeded switched off: `finance-watch` (daily 09:00) and `monthly-invoices` (monthly, day 1, 09:30).
+

@@ -161,6 +161,10 @@ Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_c
 
 http://localhost:3000/reports — pick a period; each currency is shown on its own. **Print / PDF** for a copy.
 
+## 3o. Finance automations (from Phase 11.1)
+
+On http://localhost:3000/workflows, turn on **Daily money watch** (a notice each morning only when invoices are overdue or due, or quotations expire) and **Monthly plan invoices** (drafts on the 1st for last month's monthly plans — review and issue them). Both run without AI, so they use no tokens. Change the time or day on their page.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.
