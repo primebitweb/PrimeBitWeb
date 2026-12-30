@@ -1259,3 +1259,24 @@ export const deleteInvoice = (id: string) => apiFetch<void>(invoicePath(id), { m
 export const addPayment = (id: string, body: PaymentInput) => apiPost<InvoiceDetail>(`${invoicePath(id)}/payments`, body);
 export const deletePayment = (id: string, paymentId: string) =>
   apiFetch<InvoiceDetail>(`${invoicePath(id)}/payments/${encodeURIComponent(paymentId)}`, { method: "DELETE" });
+
+// ---------- financial reports (Phase 10.4) ----------
+export type FinanceReport = {
+  period: { from: string; to: string };
+  currencies: string[];
+  totals: Record<string, { collected: string; invoiced: string; owed: string; overdue: string }>;
+  months: string[];
+  collected_by_month: Record<string, Record<string, string>>;
+  invoiced_by_month: Record<string, Record<string, string>>;
+  owed_by_customer: { name: string; kind: "client" | "lead" | null; id: string | null; currency: string; owed: string; overdue: string; invoices: number; oldest_due: string }[];
+  quotations: { written: number; by_status: Record<QuotationStatus, number>; win_rate: number | null; accepted_value: Record<string, string> };
+  top_services: { code: string | null; name: string; currency: string; amount: string; quotations: number }[];
+  payment_methods: { method: PaymentMethod; currency: string; amount: string; payments: number }[];
+};
+export function getFinanceReport(range: { from?: string; to?: string } = {}) {
+  const params = new URLSearchParams();
+  if (range.from) params.set("from", range.from);
+  if (range.to) params.set("to", range.to);
+  const qs = params.toString();
+  return apiGet<FinanceReport>(`/reports/finance${qs ? `?${qs}` : ""}`);
+}

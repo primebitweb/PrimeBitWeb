@@ -172,3 +172,20 @@ html[lang="ar"] h3 {
     background: #fff !important;
   }
 }
+
+/* Financial reports (Phase 10.4): print on white whatever the theme. */
+@media print {
+  .print-light {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f7f8f7;
+    --border: #dde1dd;
+    --fg: #010f2a;
+    --muted: #4f5666;
+    --danger: #c0262d;
+    color: var(--fg);
+  }
+  .print-light details {
+    display: none;
+  }
+}

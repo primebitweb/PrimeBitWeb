@@ -157,6 +157,10 @@ Any other server with the OpenAI-compatible API works with `AI_PROVIDER=openai_c
 2. On an accepted quotation → **Invoice this quotation** (full amount or a 50 / 30 / 20 % stage), or http://localhost:3000/invoices → **New invoice**.
 3. **Issue invoice** → **Print / PDF** → send it yourself. When money arrives: **Record a payment**.
 
+## 3n. Financial reports (from Phase 10.4)
+
+http://localhost:3000/reports — pick a period; each currency is shown on its own. **Print / PDF** for a copy.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

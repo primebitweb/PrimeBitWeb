@@ -160,3 +160,9 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - `/invoices/[id]`: total / paid / left; **Issue** (confirmation: locks it, nothing is sent), **Record a payment** (amount defaults to what is left, date, method, reference, note), payments list with **Remove** (confirmation), **Make a copy** (e.g. next month's care plan), **Cancel** (no payments), **Delete draft**, **Print / PDF**. The printed invoice shows paid and balance, a "Paid" or "Cancelled" stamp, and "How to pay" from `COMPANY_PAYMENT_INFO`.
 - Lead and client pages: an "Invoices" card.
 
+## Financial reports (Phase 10.4)
+
+- `/reports` (sidebar "Financial reports", `finance.reports`): period presets (this month, last 3 months, this year, last 12 months, dates — an end before the start is explained on the page), a currency switch when there is more than one currency, four tiles (collected, invoiced, still owed today, overdue today), collected per month as thin bars with a hover tooltip (collected and invoiced) and a "Show as a table" view, who owes the most (overdue first), quotations written in the period with win rate and accepted value, services sold (accepted quotations), how clients paid.
+- **Print / PDF** prints the report only, on white even in dark mode.
+- Dashboard "coming": Phase 10 is done; it lists 11 (integrations), 11b (lead generation center) and 12 (more AI employees).
+
