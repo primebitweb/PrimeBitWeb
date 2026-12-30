@@ -97,6 +97,10 @@ deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge
 - `email_messages`: the email outbox — `to_address`, `subject`, `body_text`, `body_html`, `kind` (test / notification), `status` (queued / sent / failed), `attempts`, `next_attempt_at`, `error_code`, `error_message`, `sent_at`, `user_id` and `notification_id` (SET NULL).
 - `users.email_categories` (JSONB list, default `[]`: which notification categories are also emailed) and `users.notification_email` (empty = the sign-in email).
 
+### Phase 11.4 (no migration)
+
+- Website messages are stored as `leads` (`source = 'website'`) or, for a repeat within 30 days, as a `lead_activities` note. The form's limits count `audit_logs` rows (`intake.received`, `intake.spam`) by time and `ip_address`, so no new table is needed. Notification type `lead.received` (category `leads`).
+
 ### Phase 11.3 (migration 0023)
 
 - `email_messages.kind` also `quotation` / `invoice`; new `cc`, `entity_type`, `entity_id` (which document was sent; index `ix_email_messages_entity`).

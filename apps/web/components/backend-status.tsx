@@ -56,7 +56,7 @@ export function BackendStatus() {
             <Row label={t("responseTime")} value={`${state.latencyMs} ms`} />
           </>
         )}
-        <Row label={t("apiAddress")} value={API_URL} />
+        <Row label={t("apiAddress")} value={API_URL || t("apiSameAddress")} />
       </dl>
       {state.kind === "error" && (
         <p role="alert" className="mt-3 rounded-md bg-danger-soft p-3 text-sm text-danger">
