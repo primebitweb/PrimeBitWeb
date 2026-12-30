@@ -194,4 +194,3 @@ def online_status(request: Request, db: Session = Depends(get_db),
         "received_30_days": received,
         "last_received_at": last.isoformat() if last else None,
     }
-

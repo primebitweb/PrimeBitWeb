@@ -144,4 +144,3 @@ export function SentNotice({ s }: { s: SentInfo }) {
     </p>
   );
 }
-
