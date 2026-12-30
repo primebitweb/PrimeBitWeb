@@ -68,7 +68,7 @@ This branch also carries two changes that missed PR #33 because it was merged be
 | 4 | Invoice: a draft can't be sent; once issued with a partial payment, the message says 2,000 SAR due, and the HTML shows how to pay and the balance. Sent, audited and kept in history | PASS |
 | 5 | ESLint, `tsc`, `next build` | PASS |
 | 6 | Browser, 14 checks with a fake mail server: To is the lead's email; Arabic message with the code; the confirmation is explained; the preview shows the document; nothing is sent before pressing; sent with CC and the copy notice; the draft becomes sent; the client receives it; history on the quotation; a draft invoice has no send button; issued invoice sent; history on the invoice; activity log; no page errors | PASS 14/14 |
-| 7 | Upgrade from `main` with data → 0023 | see the PR |
+| 7 | Upgrade from `main` (0022) with existing emails → 0023: emails kept, `test.ps1` "All checks passed" | PASS |
 
 ## Known issues
 
