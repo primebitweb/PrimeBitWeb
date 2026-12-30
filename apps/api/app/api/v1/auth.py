@@ -34,6 +34,7 @@ class MeResponse(BaseModel):
     last_login_at: datetime | None = None
     email_categories: list[str] = []          # Phase 11.2: notifications also emailed
     notification_email: str | None = None     # empty = the sign-in email
+    push_categories: list[str] = []           # Phase 11b: notifications also pushed to your devices
 
 
 class ProfileUpdate(BaseModel):
@@ -41,6 +42,7 @@ class ProfileUpdate(BaseModel):
     preferred_language: Literal["ar", "en"] | None = None
     email_categories: list[Literal["approvals", "tasks", "leads", "workflows", "system"]] | None = Field(None, max_length=5)
     notification_email: EmailStr | Literal[""] | None = None
+    push_categories: list[Literal["approvals", "tasks", "leads", "workflows", "system"]] | None = Field(None, max_length=5)
 
 
 class PasswordChange(BaseModel):
@@ -60,6 +62,7 @@ def me_payload(user: User, roles: list[str], perms: set[str], session: UserSessi
         last_login_at=user.last_login_at,
         email_categories=list(user.email_categories or []),
         notification_email=user.notification_email,
+        push_categories=list(user.push_categories or []),
     )
 
 
@@ -178,6 +181,11 @@ def update_me(
         if cats != sorted(user.email_categories or []):
             changes["email_categories"] = [sorted(user.email_categories or []), cats]
             user.email_categories = cats
+    if body.push_categories is not None:
+        cats = sorted(set(body.push_categories))
+        if cats != sorted(user.push_categories or []):
+            changes["push_categories"] = [sorted(user.push_categories or []), cats]
+            user.push_categories = cats
     if "notification_email" in body.model_fields_set:
         new = str(body.notification_email).lower() if body.notification_email else None
         if new != user.notification_email:

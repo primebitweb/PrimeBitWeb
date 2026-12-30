@@ -251,6 +251,23 @@ Messages arrive only while the PC and the system are on; when they are off, the 
 | `INTAKE_PER_HOUR` | `30` | messages per hour from everyone together |
 | `INTAKE_PUBLIC_URL` | empty | the form's public base address; empty = `https://<APP_URL host>:8443/intake` |
 
+## 3s. Notifications with sound on the phone and the computer (from Phase 11b)
+
+1. Make the server's key pair once: `powershell -ExecutionPolicy Bypass -File .\scripts\push-keys.ps1`. Put the two printed lines (`VAPID_PUBLIC_KEY=…`, `VAPID_PRIVATE_KEY=…`) in `.env` and restart the system (`run.ps1`). Keep the private key secret; making new keys later turns notifications off on every device until each one turns them on again.
+2. **Computer:** open the system in Chrome or Edge → **Settings → Notifications with sound → Turn on notifications** → Allow. Then **Send a test notification**. Windows shows it with a sound while the browser is running (even if the system's tab is closed).
+3. **iPhone** (iOS 16.4 or later): open the system in Safari (Tailscale on, ad blocker off) → Share → **Add to Home Screen**. Open it from the new PrimeBitWeb icon, sign in, then **Settings → Turn on notifications** → Allow → **Send a test notification**. Notifications arrive through Apple even when Tailscale is off; opening one needs Tailscale. Sound and banners follow iPhone **Settings → Notifications → PrimeBitWeb** and Focus.
+4. Choose which notifications come with sound (approvals, tasks, leads, workflows, system). Each device can be turned off on its own; a device whose push service says it is gone is removed by itself.
+5. The system also plays a short chime inside the open app when a new notification arrives (on devices that don't get push), which can be turned off in the same card.
+
+## 3t. Lead Generation Center — foundation (from Phase 11b.1)
+
+- Stages now: New → Researching → Qualified → Contact prepared → Contacted → Responded → Proposal → Negotiation → Won / Lost / Not relevant. Existing leads keep their stage.
+- Priority (high / normal / low), industry, where and when the lead was found, the AI employee in charge, and the recommended next step are on the lead form.
+- **No duplicates:** a lead with the same website (domain), email or phone as another is refused with a link to the existing one. Older duplicates show a banner on the lead page with **Merge into this one** (activities and findings move, empty details are filled, the other is deleted).
+- **What we know:** each finding has an area (design, WordPress / WooCommerce, speed, mobile, technical, e-commerce, conversion, maintenance, business, contact) and a basis: *verified* (needs the address where it can be checked), *AI assessment*, *estimate* or *missing*.
+- **Score:** the sum of its reasons (each with points and its basis), between 0 and 100; the list sorts by score.
+- **Do-not-contact list** (Leads → Do-not-contact list): emails, phones and websites never to contact or add again. Deleting a lead can add its email, phone and website there (when the person asked to be removed). A lead that matches shows a red banner.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

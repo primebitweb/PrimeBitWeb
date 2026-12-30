@@ -5,7 +5,8 @@ import { InvoicesCard } from "@/components/invoices/invoices-card";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { FollowUpChip, fromLocalInput, LeadForm, stageTone, toLocalInput } from "@/components/leads/lead-form";
+import { FollowUpChip, fromLocalInput, LeadForm, PriorityBadge, stageTone, toLocalInput } from "@/components/leads/lead-form";
+import { DeleteLeadDialog, FindingsCard, LeadBanners, ScoreCard } from "@/components/leads/lead-research";
 import { IconChevron } from "@/components/icons";
 import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorBox, Field, inputClass, PageHeader, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
@@ -462,10 +463,10 @@ export function LeadDetail({ leadId }: { leadId: string }) {
     }
   }
 
-  async function remove() {
+  async function remove(dnc?: { reason: string }) {
     setBusy(true);
     try {
-      await deleteLead(l.id);
+      await deleteLead(l.id, dnc);
       router.replace("/leads");
     } catch (err) {
       setDialog(null);
@@ -488,6 +489,8 @@ export function LeadDetail({ leadId }: { leadId: string }) {
             <span data-testid="lead-stage">
               <Badge tone={stageTone(l.stage)}>{td(`lstage_${l.stage}`, l.stage)}</Badge>
             </span>
+            <PriorityBadge priority={l.priority} />
+            {l.score !== null && <Badge tone="primary">{t("ldScore")} {l.score}</Badge>}
           </span>
         }
         subtitle={l.service ?? undefined}
@@ -520,6 +523,8 @@ export function LeadDetail({ leadId }: { leadId: string }) {
       {!l.converted_client && l.converted_at && (
         <p className="mb-4 border border-border bg-surface-2 p-3 text-sm text-muted">{t("ldConvertedClientGone", { date: formatDateTime(lang, l.converted_at) })}</p>
       )}
+
+      <LeadBanners lead={l} canManage={canManage} onMerged={saved} />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="grid min-w-0 content-start gap-6">
@@ -555,18 +560,23 @@ export function LeadDetail({ leadId }: { leadId: string }) {
                   {t("ldConvert")}
                 </Button>
                 {!canConvert && <p className="text-xs text-muted">{t("ldConvertNeedsClients")}</p>}
-                {l.stage !== "lost" ? (
-                  <Button
-                    className="text-danger"
-                    disabled={busy}
-                    onClick={() => {
-                      setLostReason("");
-                      setDialog("lost");
-                    }}
-                    data-testid="lead-mark-lost"
-                  >
-                    {t("ldMarkLost")}
-                  </Button>
+                {l.stage !== "lost" && l.stage !== "not_relevant" ? (
+                  <>
+                    <Button
+                      className="text-danger"
+                      disabled={busy}
+                      onClick={() => {
+                        setLostReason("");
+                        setDialog("lost");
+                      }}
+                      data-testid="lead-mark-lost"
+                    >
+                      {t("ldMarkLost")}
+                    </Button>
+                    <Button disabled={busy} onClick={() => void setStage("not_relevant")} data-testid="lead-not-relevant">
+                      {t("ldNotRelevant")}
+                    </Button>
+                  </>
                 ) : (
                   <Button disabled={busy} onClick={() => void setStage("contacted")} data-testid="lead-reopen">
                     {t("ldReopen")}
@@ -633,7 +643,25 @@ export function LeadDetail({ leadId }: { leadId: string }) {
                 <bdi className="tabular-nums">{formatDateTime(lang, l.created_at)}</bdi>
               </Row>
               <Row label={t("clAddedBy")}>{l.created_by?.full_name ?? dash}</Row>
+              <Row label={t("ldIndustry")}>{l.industry ? <span dir="auto">{l.industry}</span> : dash}</Row>
+              <Row label={t("ldAssignedAgent")}>{l.assigned_agent ? (lang === "ar" && l.assigned_agent.name_ar) || l.assigned_agent.name : dash}</Row>
+              <Row label={t("ldFoundUrl")}>
+                {l.found_url ? (
+                  <a href={l.found_url} target="_blank" rel="noopener noreferrer" dir="ltr" className="break-all text-primary hover:underline">
+                    {l.found_url.replace(/^https?:\/\//, "").slice(0, 60)}
+                  </a>
+                ) : (
+                  dash
+                )}
+              </Row>
+              <Row label={t("ldFoundAt")}>{l.found_at ? <bdi className="tabular-nums">{formatDateTime(lang, l.found_at)}</bdi> : dash}</Row>
             </dl>
+            {l.next_action && (
+              <div className="mt-4 border-s-2 border-primary ps-3 text-sm" data-testid="lead-next-action">
+                <p className="label">{t("ldNextAction")}</p>
+                <p className="mt-1" dir="auto">{l.next_action}</p>
+              </div>
+            )}
             {l.notes && (
               <div className="mt-4 border-t border-border pt-4">
                 <p className="label">{t("clNotes")}</p>
@@ -644,6 +672,8 @@ export function LeadDetail({ leadId }: { leadId: string }) {
             )}
           </Card>
 
+          <ScoreCard key={`${l.score}|${l.priority}|${l.scored_at}`} lead={l} canManage={canManage} onSaved={bump} />
+          <FindingsCard lead={l} canManage={canManage} onChanged={bump} />
           <Activities lead={l} canManage={canManage} onChanged={bump} />
         </div>
       </div>
@@ -690,16 +720,7 @@ export function LeadDetail({ leadId }: { leadId: string }) {
           saved(n);
         }}
       />
-      <ConfirmDialog
-        open={dialog === "delete"}
-        title={t("ldDelete")}
-        message={t("ldDeleteConfirm", { name: l.name })}
-        confirmLabel={t("ldDelete")}
-        danger
-        busy={busy}
-        onConfirm={() => void remove()}
-        onClose={() => setDialog(null)}
-      />
+      <DeleteLeadDialog lead={l} open={dialog === "delete"} busy={busy} onClose={() => setDialog(null)} onConfirm={(dnc) => void remove(dnc)} />
     </>
   );
 }

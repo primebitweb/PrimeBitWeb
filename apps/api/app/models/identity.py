@@ -53,6 +53,8 @@ class User(UUIDPrimaryKey, Timestamps, Base):
     # (empty = the sign-in email).
     email_categories: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     notification_email: Mapped[str | None] = mapped_column(String(254))
+    # Notification categories also sent as push notifications with sound to this person's devices.
+    push_categories: Mapped[list[str]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
 
     roles: Mapped[list["Role"]] = relationship(secondary=user_roles, back_populates="users")
 

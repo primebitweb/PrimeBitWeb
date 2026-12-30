@@ -252,9 +252,11 @@ def test_convert_duplicate_offers_existing_then_links(ceo, db):
     assert r.status_code == 409 and r.json()["detail"]["code"] == "name_taken"
     existing = r.json()["detail"]["client"]
     assert existing["name"] == "Delta Clinics"
-    lead2 = new(ceo, name="Delta Branch 2", email="HANY@deltaclinics.com")
+    # (Phase 11b: a second lead with an email that another lead has is refused, so the client here has its own email.)
+    branch = ceo.post("/api/v1/clients", json={"name": "Delta Branch HQ", "email": "branch@deltaclinics.com"}, headers=ORIGIN).json()
+    lead2 = new(ceo, name="Delta Branch 2", email="BRANCH@deltaclinics.com")
     r2 = ceo.post(f"{BASE}/{lead2['id']}/convert", headers=ORIGIN)
-    assert r2.status_code == 409 and r2.json()["detail"]["code"] == "email_taken" and r2.json()["detail"]["client"]["id"] == existing["id"]
+    assert r2.status_code == 409 and r2.json()["detail"]["code"] == "email_taken" and r2.json()["detail"]["client"]["id"] == branch["id"]
     linked = ceo.post(f"{BASE}/{lead['id']}/convert", json={"client_id": existing["id"]}, headers=ORIGIN).json()
     assert linked["converted_client"]["id"] == existing["id"] and linked["stage"] == "won"
     assert last(db, "lead.converted").details["client_created"] is False

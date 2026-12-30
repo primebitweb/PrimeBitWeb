@@ -73,6 +73,13 @@ class Settings(BaseSettings):
     smtp_timeout_seconds: int = 20
     app_url: str = "http://localhost:3000"   # links in emails open this address; also allowed as a browser origin
 
+    # Push notifications with sound (Phase 11b): the server's VAPID key pair. Make them with
+    # scripts\push-keys.ps1; the private key stays in .env. VAPID_SUBJECT: a mailto: or https: address the
+    # push services can reach you at (empty = COMPANY_EMAIL, the SMTP account, or COMPANY_WEBSITE).
+    vapid_public_key: str = ""
+    vapid_private_key: SecretStr = SecretStr("")
+    vapid_subject: str = ""
+
     # Website contact form (Phase 11.4): POST /api/v1/intake/website turns a message into a new lead.
     # Off while INTAKE_KEY is empty. The key sits in the website's HTML, so it is a site key, not a
     # password: the per-address and hourly limits, the hidden spam field and INTAKE_ORIGINS do the rest.
@@ -140,7 +147,7 @@ class Settings(BaseSettings):
     def _empty_is_auto(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
 
-    @field_validator("ai_base_url", "ai_model", "intake_key", "intake_public_url", "app_url", mode="before")
+    @field_validator("ai_base_url", "ai_model", "intake_key", "intake_public_url", "app_url", "vapid_public_key", "vapid_subject", mode="before")
     @classmethod
     def _strip(cls, value: object) -> object:
         return value.strip() if isinstance(value, str) else value
@@ -182,6 +189,17 @@ class Settings(BaseSettings):
         if self.app_origin and self.app_origin not in origins:
             origins.append(self.app_origin)
         return origins
+
+    @property
+    def push_configured(self) -> bool:
+        return bool(self.vapid_public_key and self.vapid_private_key.get_secret_value())
+
+    @property
+    def vapid_contact(self) -> str:
+        if self.vapid_subject:
+            return self.vapid_subject
+        email = self.company_email or self.smtp_from_email or self.smtp_username
+        return f"mailto:{email}" if email else (self.company_website or "https://primebitweb.github.io")
 
     @property
     def intake_enabled(self) -> bool:

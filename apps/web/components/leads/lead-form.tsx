@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { type FormEvent, useEffect, useState } from "react";
 import { PhoneInput, type PhoneValue } from "@/components/phone-input";
 import { Badge, Button, Field, inputClass, useApiErrorText } from "@/components/ui";
@@ -10,7 +11,10 @@ import {
   createLead,
   CURRENCIES,
   type Currency,
+  type DuplicateLead,
+  LEAD_PRIORITIES,
   type LeadDetail,
+  type LeadPriority,
   type LeadInput,
   type LeadStage,
   listUsers,
@@ -22,7 +26,15 @@ import { checkPhone, splitPhone } from "@/lib/phone";
 import { usePrefs } from "@/lib/prefs";
 
 export const stageTone = (s: LeadStage) =>
-  (s === "won" ? "accent" : s === "lost" ? "danger" : s === "proposal" ? "primary" : s === "qualified" ? "warn" : "neutral") as
+  (s === "won"
+    ? "accent"
+    : s === "lost"
+      ? "danger"
+      : s === "proposal" || s === "negotiation"
+        ? "primary"
+        : s === "qualified" || s === "contact_prepared" || s === "responded"
+          ? "warn"
+          : "neutral") as
     | "accent"
     | "danger"
     | "primary"
@@ -78,7 +90,32 @@ export function cleanAmount(text: string): string {
   return rest.length ? `${intPart || "0"}.${rest.join("").slice(0, 2)}` : intPart;
 }
 
-const TEXT_FIELDS = ["name", "contact_name", "email", "website", "country", "city", "service", "notes"] as const;
+const TEXT_FIELDS = ["name", "contact_name", "email", "website", "country", "city", "service", "notes", "industry", "next_action", "found_url"] as const;
+
+/** Priority badge (only "high" and "low" stand out). */
+export function PriorityBadge({ priority }: { priority: LeadPriority }) {
+  const { td } = usePrefs();
+  if (priority === "normal") return null;
+  return <Badge tone={priority === "high" ? "danger" : "neutral"}>{td(`lprio_${priority}`, priority)}</Badge>;
+}
+
+/** The "this company is already here" answer: links to the existing lead(s). */
+export function DuplicateNotice({ leads }: { leads: DuplicateLead[] }) {
+  const { t, td } = usePrefs();
+  return (
+    <div role="alert" className="bg-warn-soft p-3 text-sm" data-testid="duplicate-notice">
+      <p className="font-semibold">{t("ldDuplicateTitle")}</p>
+      <ul className="mt-1 grid gap-1">
+        {leads.map((d) => (
+          <li key={d.id} className="flex flex-wrap items-center gap-2">
+            <Link href={`/leads/${d.id}`} className="font-semibold text-primary hover:underline" dir="auto">{d.name}</Link>
+            <span className="text-xs text-muted">{d.matched.map((m) => td(`ldMatched_${m}`, m)).join("، ")}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 /** Create (no `initial`) or edit a lead's details. Stage, follow-up and conversion are changed on the lead page. */
 export function LeadForm({ initial, onSaved, onCancel }: { initial?: LeadDetail; onSaved: (l: LeadDetail) => void; onCancel: () => void }) {
@@ -99,7 +136,12 @@ export function LeadForm({ initial, onSaved, onCancel }: { initial?: LeadDetail;
     owner_user_id: initial?.owner?.id ?? "",
     next_follow_up_at: "",
     next_follow_up_note: "",
+    industry: initial?.industry ?? "",
+    next_action: initial?.next_action ?? "",
+    found_url: initial?.found_url ?? "",
+    priority: (initial?.priority ?? "normal") as LeadPriority,
   });
+  const [dups, setDups] = useState<DuplicateLead[] | null>(null);
   const [phone, setPhone] = useState<PhoneValue>(() => splitPhone(initial?.phone));
   const phoneOk = checkPhone(phone.national, phone.country).valid;
   const [users, setUsers] = useState<UserItem[] | null>(null);
@@ -115,6 +157,7 @@ export function LeadForm({ initial, onSaved, onCancel }: { initial?: LeadDetail;
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
     setError(null);
+    setDups(null);
   };
   const invalid = (f: string) => (error?.field === f ? " !border-danger" : "");
   const valueOk = form.estimated_value === "" || /^\d{1,10}(\.\d{1,2})?$/.test(form.estimated_value.trim());
@@ -123,7 +166,9 @@ export function LeadForm({ initial, onSaved, onCancel }: { initial?: LeadDetail;
     e.preventDefault();
     setBusy(true);
     setError(null);
+    setDups(null);
     const body: LeadInput = {
+      priority: form.priority,
       source: form.source,
       currency: form.currency,
       owner_user_id: form.owner_user_id || null,
@@ -140,6 +185,10 @@ export function LeadForm({ initial, onSaved, onCancel }: { initial?: LeadDetail;
     try {
       onSaved(initial ? await updateLead(initial.id, body) : await createLead(body));
     } catch (err) {
+      if (err instanceof ApiError && err.code === "duplicate_lead" && Array.isArray(err.detail?.leads)) {
+        setDups(err.detail.leads as DuplicateLead[]);
+        return;
+      }
       let field: string | undefined;
       if (err instanceof ApiError) {
         const raw = err.detail as unknown;
@@ -223,6 +272,21 @@ export function LeadForm({ initial, onSaved, onCancel }: { initial?: LeadDetail;
         <Field label={t("clWebsite")}>
           <input name="website" dir="ltr" maxLength={255} placeholder="example.com" value={form.website} onChange={set("website")} className={inputClass + invalid("website")} />
         </Field>
+        <Field label={t("ldIndustry")}>
+          <input name="industry" dir="auto" maxLength={120} value={form.industry} onChange={set("industry")} className={inputClass + invalid("industry")} />
+        </Field>
+        <Field label={t("ldPriority")}>
+          <select name="priority" value={form.priority} onChange={set("priority")} className={inputClass}>
+            {LEAD_PRIORITIES.map((p) => (
+              <option key={p} value={p}>
+                {td(`lprio_${p}`, p)}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label={t("ldFoundUrl")}>
+          <input name="found_url" dir="ltr" maxLength={500} placeholder="https://" value={form.found_url} onChange={set("found_url")} className={inputClass + invalid("found_url")} />
+        </Field>
         <Field label={t("clOwner")}>
           <select name="owner_user_id" value={form.owner_user_id} onChange={set("owner_user_id")} className={inputClass + invalid("owner_user_id")} disabled={users === null}>
             <option value="">—</option>
@@ -244,9 +308,13 @@ export function LeadForm({ initial, onSaved, onCancel }: { initial?: LeadDetail;
           </Field>
         </div>
       )}
+      <Field label={t("ldNextAction")}>
+        <input name="next_action" dir="auto" maxLength={300} placeholder={t("ldNextActionPlaceholder")} value={form.next_action} onChange={set("next_action")} className={inputClass + invalid("next_action")} />
+      </Field>
       <Field label={t("clNotes")}>
         <textarea name="notes" dir="auto" rows={3} maxLength={5000} value={form.notes} onChange={set("notes")} className={`${inputClass} h-auto py-2`} />
       </Field>
+      {dups && <DuplicateNotice leads={dups} />}
       {error && (
         <p role="alert" className="bg-danger-soft p-3 text-sm text-danger" data-testid="form-error">
           {error.text}

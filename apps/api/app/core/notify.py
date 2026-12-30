@@ -136,11 +136,15 @@ def notify(
         stmt = stmt.on_conflict_do_nothing(
             index_elements=["user_id", "dedupe_key"], index_where=Notification.dedupe_key.is_not(None)
         )
-    created = [r[0] for r in db.execute(stmt.returning(Notification.id)).all()]
+    made = db.execute(stmt.returning(Notification.id, Notification.user_id)).all()
+    created = [r[0] for r in made]
     if created:  # Phase 11.2: also by email, for people who turned it on for this category
         from app.core.email import queue_notification_emails
+        from app.core.push import queue as queue_push
 
         queue_notification_emails(db, get_settings(), created, type, TYPES[type][0], title, params or {}, link)
+        # Phase 11b: and as a push notification with sound to their devices (sent after the commit)
+        queue_push(db, get_settings(), [r[1] for r in made], type, TYPES[type][0], title, params or {}, link)
     return len(created)
 
 

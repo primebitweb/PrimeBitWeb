@@ -256,3 +256,16 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - **Real visitor address.** Requests arrive from this PC (the web app's `/api` forwarder or Tailscale), so the audit log and the limits use the last non-local address in `X-Forwarded-For`, and only when the peer is `127.0.0.1`; addresses a visitor writes themselves are ignored.
 - **The form** (`POST /api/v1/intake/website`): off until `INTAKE_KEY` (16+ characters) is set; a wrong key is 401. Browsers may post only from `INTAKE_ORIGINS` (403 otherwise, without CORS headers). Bodies over 16 KB are refused, each field has a length limit, the email must be valid. A hidden `url` field catches bots: they get a normal "ok" and nothing is saved (audited as `intake.spam`). At most `INTAKE_PER_ADDRESS_PER_HOUR` posts per address and `INTAKE_PER_HOUR` in total (counted from the audit log; over the limit: 429, not recorded). Accepted messages are audited (`intake.received`).
 - **Nothing automatic toward the visitor.** A message only creates or updates a lead and notifies people who can read leads; nobody is contacted until a person decides. The key sits in the website's HTML, so it identifies the site rather than proving anything; the limits are what stop floods. The form keeps working during the emergency stop (it only stores data).
+
+## Notifications with sound (Phase 11b)
+
+- Standard Web Push: each message is encrypted for the receiving device (its p256dh / auth keys) and signed with the server's VAPID key, so Apple's and Google's push services can deliver but not read it. The VAPID private key lives only in `.env` and is never returned by the API.
+- A person can only add, list, test or remove their own devices; a browser re-used by someone else is moved to that person when they turn notifications on. At most 10 devices per person. Device endpoints must be `https://`.
+- Messages carry the same short text as the in-app notification (title, a line of detail, the page to open), and go only to people the notification is for, in the categories they chose. They are sent after the database commit, never for rolled-back work, and failures never affect the request. Devices whose push service answers 404/410 are deleted. Subscribing and unsubscribing are audited (`push.subscribed`, `push.unsubscribed`).
+- The service worker caches nothing and only shows notifications and opens the system's own pages.
+
+## Lead Generation Center foundation (Phase 11b.1)
+
+- Findings must state their basis; *verified* ones need a source address (enforced in the database too). The score is the sum of stated reasons, so it can always be explained.
+- Duplicates are refused across website domain, email and phone; merging is explicit, audited (`lead.merged`, with a snapshot of the removed lead) and keeps the history.
+- The do-not-contact list (email, E.164 phone, domain) is kept when a lead is deleted on request, so the person is not rediscovered; leads that match are flagged. Adding/removing entries needs `leads.manage` and is audited. Nothing in this part contacts anyone.

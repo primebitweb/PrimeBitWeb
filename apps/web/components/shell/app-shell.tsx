@@ -15,6 +15,9 @@ import { Skeleton } from "@/components/ui";
 import type { MessageKey } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
+import { notificationsChanged } from "@/lib/api";
+import { registerServiceWorker } from "@/lib/push";
+import { unlockSound } from "@/lib/sound";
 import { EmergencyBanner } from "@/components/approvals/emergency";
 import { NotificationBell } from "@/components/notifications/bell";
 
@@ -257,6 +260,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { t } = usePrefs();
   const session = useSession();
   const [drawer, setDrawer] = useState(false);
+  const signedIn = session.status === "authenticated";
+
+  // Phase 11b: the service worker that shows push notifications, and the in-app chime (allowed after a first tap).
+  useEffect(() => {
+    if (!signedIn) return;
+    registerServiceWorker();
+    const onMessage = (e: MessageEvent) => {
+      if (e.data?.type === "pbw-push") notificationsChanged();
+    };
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+    window.addEventListener("pointerdown", unlockSound, { once: true });
+    window.addEventListener("keydown", unlockSound, { once: true });
+    return () => {
+      navigator.serviceWorker?.removeEventListener("message", onMessage);
+      window.removeEventListener("pointerdown", unlockSound);
+      window.removeEventListener("keydown", unlockSound);
+    };
+  }, [signedIn]);
 
   if (session.status !== "authenticated") return <>{children}</>;
 

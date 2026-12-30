@@ -16,10 +16,12 @@ import {
   type UnreadNotifications,
 } from "@/lib/api";
 import { formatNumber } from "@/lib/i18n";
+import { pushOnHere } from "@/lib/push";
+import { playChime, soundOn } from "@/lib/sound";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
 
-const POLL_MS = 60_000;
+const POLL_MS = 30_000;
 
 /** Opening a notification: mark it read (if needed), tell the other views, go to what it is about. */
 export function useOpenNotification() {
@@ -38,7 +40,7 @@ export function useOpenNotification() {
   );
 }
 
-/** Bell in the header: unread count, refreshed every minute while the tab is visible, on focus and after changes. */
+/** Bell in the header: unread count, refreshed every 30 seconds while the tab is visible, on focus and after changes. */
 export function NotificationBell() {
   const { t, lang } = usePrefs();
   const session = useSession();
@@ -55,6 +57,8 @@ export function NotificationBell() {
       .then((d) => {
         // Something arrived (or was read elsewhere): let an open notifications page refresh too.
         if (lastCount.current !== null && lastCount.current !== d.unread) window.dispatchEvent(new Event(NOTIFICATIONS_ARRIVED_EVENT));
+        // A new one: a short chime, unless this device already rang with a push notification.
+        if (lastCount.current !== null && d.unread > lastCount.current && soundOn() && !pushOnHere()) playChime();
         lastCount.current = d.unread;
         setData(d);
       })

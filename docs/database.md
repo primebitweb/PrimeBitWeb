@@ -97,6 +97,11 @@ deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge
 - `email_messages`: the email outbox — `to_address`, `subject`, `body_text`, `body_html`, `kind` (test / notification), `status` (queued / sent / failed), `attempts`, `next_attempt_at`, `error_code`, `error_message`, `sent_at`, `user_id` and `notification_id` (SET NULL).
 - `users.email_categories` (JSONB list, default `[]`: which notification categories are also emailed) and `users.notification_email` (empty = the sign-in email).
 
+### Phase 11b (migrations 0024, 0025)
+
+- 0024 `push_subscriptions` (one per device: endpoint, p256dh, auth, device name, last success, failures; cascade with the user) and `users.push_categories`.
+- 0025 leads: stages `researching`, `contact_prepared`, `responded`, `negotiation`, `not_relevant`; `priority` (low / normal / high), `score` 0–100 with `score_reasons` (JSONB), `scored_at`, `scored_by`; `industry`; `domain` (duplicate key, filled from existing websites); `found_url`, `found_at`; `assigned_agent_id`; `next_action`. New `lead_findings` (area, basis verified / ai_assessment / estimate / missing, statement, source_url — required when verified, collected_at, agent or person) and `do_not_contact` (kind email / phone / domain, normalised value, reason; unique per kind and value). Downgrading maps the new stages back to the nearest old ones.
+
 ### Phase 11.4 (no migration)
 
 - Website messages are stored as `leads` (`source = 'website'`) or, for a repeat within 30 days, as a `lead_activities` note. The form's limits count `audit_logs` rows (`intake.received`, `intake.spam`) by time and `ip_address`, so no new table is needed. Notification type `lead.received` (category `leads`).

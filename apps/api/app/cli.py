@@ -262,7 +262,17 @@ def main(argv: list[str] | None = None) -> int:
     et = sub.add_parser("email-test", help="send a test email with the SMTP settings in .env")
     et.add_argument("--to", required=True)
     sub.add_parser("services-import", help="add the starting services and packages (database/seeds/services.json) that are missing")
+    sub.add_parser("push-keys", help="make a VAPID key pair for push notifications (prints lines for .env)")
     args = parser.parse_args(argv)
+
+    if args.cmd == "push-keys":  # needs no database
+        from app.core.push import generate_keys
+
+        public, private = generate_keys()
+        print("Put these lines in .env (keep the private key secret), then restart the system:")
+        print(f"VAPID_PUBLIC_KEY={public}")
+        print(f"VAPID_PRIVATE_KEY={private}")
+        return 0
 
     settings = get_settings()
     engine = get_engine(settings.database_url, settings.db_connect_timeout)

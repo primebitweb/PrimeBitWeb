@@ -27,6 +27,7 @@ export type Me = {
   last_login_at: string | null;
   email_categories: EmailCategory[]; // Phase 11.2: notifications also emailed
   notification_email: string | null; // empty = the sign-in email
+  push_categories: EmailCategory[]; // Phase 11b: notifications also pushed to your devices
 };
 export const EMAIL_CATEGORIES = ["approvals", "tasks", "leads", "workflows", "system"] as const;
 export type EmailCategory = (typeof EMAIL_CATEGORIES)[number];
@@ -224,7 +225,7 @@ export const getAuditPage = (cursor?: string | null, action?: string, entity?: {
   return apiGet<AuditPage>(`/audit-logs?${q}`);
 };
 export const getDashboard = () => apiGet<DashboardSummary>("/dashboard/summary");
-export const updateMe = (body: { full_name?: string; preferred_language?: "ar" | "en"; email_categories?: EmailCategory[]; notification_email?: string }) =>
+export const updateMe = (body: { full_name?: string; preferred_language?: "ar" | "en"; email_categories?: EmailCategory[]; notification_email?: string; push_categories?: EmailCategory[] }) =>
   apiFetch<Me>("/auth/me", { method: "PATCH", body: JSON.stringify(body) });
 export const changePassword = (current_password: string, new_password: string) =>
   apiPost<void>("/auth/change-password", { current_password, new_password });
@@ -366,9 +367,18 @@ export const deleteClient = (id: string) => apiFetch<void>(clientPath(id), { met
 
 // ---------- Leads (Phase 5.4) ----------
 
-export type LeadStage = "new" | "contacted" | "qualified" | "proposal" | "won" | "lost";
-export const LEAD_STAGES: LeadStage[] = ["new", "contacted", "qualified", "proposal", "won", "lost"];
-export const OPEN_STAGES: LeadStage[] = ["new", "contacted", "qualified", "proposal"];
+export type LeadStage =
+  | "new" | "researching" | "qualified" | "contact_prepared" | "contacted" | "responded" | "proposal" | "negotiation"
+  | "won" | "lost" | "not_relevant";
+export const OPEN_STAGES: LeadStage[] = ["new", "researching", "qualified", "contact_prepared", "contacted", "responded", "proposal", "negotiation"];
+export const CLOSED_STAGES: LeadStage[] = ["won", "lost", "not_relevant"];
+export const LEAD_STAGES: LeadStage[] = [...OPEN_STAGES, ...CLOSED_STAGES];
+export type LeadPriority = "low" | "normal" | "high";
+export const LEAD_PRIORITIES: LeadPriority[] = ["high", "normal", "low"];
+export type FindingBasis = "verified" | "ai_assessment" | "estimate" | "missing";
+export const FINDING_BASES: FindingBasis[] = ["verified", "ai_assessment", "estimate", "missing"];
+export type FindingArea = "design" | "wordpress" | "speed" | "mobile" | "technical" | "ecommerce" | "conversion" | "maintenance" | "business" | "contact" | "other";
+export const FINDING_AREAS: FindingArea[] = ["design", "wordpress", "speed", "mobile", "technical", "ecommerce", "conversion", "maintenance", "business", "contact", "other"];
 export const CURRENCIES = ["EGP", "USD", "EUR", "SAR", "AED", "KWD", "QAR", "GBP"] as const;
 export type Currency = (typeof CURRENCIES)[number];
 export type ActivityKind = "note" | "call" | "whatsapp" | "email" | "meeting";
@@ -391,6 +401,10 @@ export type LeadItem = {
   converted_client: { id: string; name: string } | null;
   created_at: string;
   updated_at: string;
+  industry: string | null;
+  priority: LeadPriority;
+  score: number | null;
+  next_action: string | null;
 };
 
 export type LeadDetail = LeadItem & {
@@ -402,7 +416,32 @@ export type LeadDetail = LeadItem & {
   converted_at: string | null;
   created_by: UserRef | null;
   activities_count: number;
+  domain: string | null;
+  score_reasons: ScoreReason[];
+  scored_at: string | null;
+  scored_by: string | null;
+  found_url: string | null;
+  found_at: string | null;
+  assigned_agent: { id: string; name: string; name_ar: string | null } | null;
+  findings_count: number;
+  do_not_contact: { id: string; kind: DncKind; value: string; reason: string | null }[];
+  duplicates: DuplicateLead[];
 };
+export type DuplicateLead = { id: string; name: string; stage: LeadStage; matched: ("email" | "phone" | "domain")[] };
+export type ScoreReason = { factor: string; points: number; basis: FindingBasis; note: string | null };
+export type LeadFinding = {
+  id: string;
+  area: FindingArea;
+  basis: FindingBasis;
+  statement: string;
+  source_url: string | null;
+  collected_at: string;
+  created_at: string;
+  created_by: UserRef | null;
+  agent: { id: string; name: string; name_ar: string | null } | null;
+};
+export type DncKind = "email" | "phone" | "domain";
+export type DncEntry = { id: string; kind: DncKind; value: string; reason: string | null; created_at: string; created_by: UserRef | null };
 
 export type LeadPage = { items: LeadItem[]; total: number; limit: number; offset: number };
 export type LeadSummary = {
@@ -434,9 +473,16 @@ export type LeadInput = Partial<{
   next_follow_up_at: string | null;
   next_follow_up_note: string | null;
   owner_user_id: string | null;
+  industry: string | null;
+  priority: LeadPriority;
+  next_action: string | null;
+  found_url: string | null;
 }>;
 
-export type LeadQuery = { q?: string; stage?: string; source?: string; owner?: string; follow_up?: string; sort?: "recent" | "follow_up" | "value" | "name"; limit?: number; offset?: number };
+export type LeadQuery = {
+  q?: string; stage?: string; source?: string; owner?: string; follow_up?: string; priority?: string; industry?: string; min_score?: number;
+  sort?: "recent" | "follow_up" | "value" | "name" | "score"; limit?: number; offset?: number;
+};
 
 const leadPath = (id: string) => `/leads/${encodeURIComponent(id)}`;
 export function listLeads(query: LeadQuery = {}) {
@@ -449,7 +495,19 @@ export const getLeadSummary = () => apiGet<LeadSummary>("/leads/summary");
 export const getLead = (id: string) => apiGet<LeadDetail>(leadPath(id));
 export const createLead = (body: LeadInput) => apiPost<LeadDetail>("/leads", body);
 export const updateLead = (id: string, body: LeadInput) => apiFetch<LeadDetail>(leadPath(id), { method: "PATCH", body: JSON.stringify(body) });
-export const deleteLead = (id: string) => apiFetch<void>(leadPath(id), { method: "DELETE" });
+export const deleteLead = (id: string, doNotContact?: { reason: string }) =>
+  apiFetch<void>(doNotContact ? `${leadPath(id)}?do_not_contact=true&reason=${encodeURIComponent(doNotContact.reason)}` : leadPath(id), { method: "DELETE" });
+export const listLeadFindings = (id: string) => apiGet<LeadFinding[]>(`${leadPath(id)}/findings`);
+export const addLeadFinding = (id: string, body: { area: FindingArea; basis: FindingBasis; statement: string; source_url?: string | null }) =>
+  apiPost<LeadFinding>(`${leadPath(id)}/findings`, body);
+export const deleteLeadFinding = (id: string, findingId: string) => apiFetch<void>(`${leadPath(id)}/findings/${encodeURIComponent(findingId)}`, { method: "DELETE" });
+export const setLeadScore = (id: string, body: { reasons: ScoreReason[]; priority?: LeadPriority }) =>
+  apiFetch<{ score: number | null; priority: LeadPriority; score_reasons: ScoreReason[]; scored_at: string | null; scored_by: string | null }>(
+    `${leadPath(id)}/score`, { method: "PUT", body: JSON.stringify(body) });
+export const mergeLead = (id: string, otherId: string) => apiPost<LeadDetail>(`${leadPath(id)}/merge`, { other_id: otherId });
+export const listDoNotContact = (q?: string) => apiGet<DncEntry[]>(`/do-not-contact${q ? `?q=${encodeURIComponent(q)}` : ""}`);
+export const addDoNotContact = (body: { kind: DncKind; value: string; reason?: string | null }) => apiPost<DncEntry>("/do-not-contact", body);
+export const removeDoNotContact = (id: string) => apiFetch<void>(`/do-not-contact/${encodeURIComponent(id)}`, { method: "DELETE" });
 export const listLeadActivities = (id: string) => apiGet<LeadActivity[]>(`${leadPath(id)}/activities`);
 export const addLeadActivity = (id: string, body: { kind: ActivityKind; body: string; occurred_at?: string }) =>
   apiPost<LeadActivity>(`${leadPath(id)}/activities`, body);
