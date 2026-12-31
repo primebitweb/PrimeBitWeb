@@ -228,10 +228,12 @@ def project_detail(ctx: ToolContext) -> dict[str, Any]:
     names = _names(db, {t.assignee_user_id for t in tasks} | {p.manager_user_id})
     client = db.get(Client, p.client_id) if p.client_id else None
     codes = {t.id: t.code for t in tasks}
+    ms_titles = {m.id: m.title for m in ms}
 
     def task_row(t: Task) -> dict[str, Any]:
         r = {"code": t.code, "title": t.title, "status": t.status, "priority": t.priority, "due_date": _iso(t.due_date),
-             "assignee": names.get(t.assignee_user_id), "subtask_of": codes.get(t.parent_task_id)}
+             "assignee": names.get(t.assignee_user_id), "subtask_of": codes.get(t.parent_task_id),
+             "milestone": ms_titles.get(t.milestone_id)}
         if t.status != "done" and t.due_date and t.due_date < today:
             r["days_overdue"] = (today - t.due_date).days
         return r

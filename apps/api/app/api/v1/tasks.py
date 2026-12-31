@@ -18,7 +18,8 @@ from app.api.v1.projects import company_today
 from app.core import audit
 from app.core.notify import notify
 from app.core.deps import AuthContext, get_db, require_permission
-from app.models import OPEN_TASK_STATUSES, Agent, Project, Task, TaskOutput, User
+from app.core.project_sync import after_task_change, task_state
+from app.models import OPEN_TASK_STATUSES, Agent, Project, ProjectMilestone, Task, TaskOutput, User
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -66,6 +67,7 @@ class TaskItem(BaseModel):
     # Phase 12.1: the AI employee working on it and where its latest output stands
     ai_agent: AgentRef | None = None
     ai_output: str | None = None     # queued | running | ready | failed | approved | changes_requested | rejected
+    milestone: Ref | None = None     # Phase 12.2
 
 
 class SubtaskItem(BaseModel):
@@ -113,6 +115,7 @@ class TaskCreate(BaseModel):
     status: Status = "todo"
     priority: Priority = "normal"
     due_date: date | None = None
+    milestone_id: uuid.UUID | None = None   # Phase 12.2: one of the project's milestones
 
     _t = field_validator("title", mode="before")(lambda cls, v: _clean_title(v))
     _d = field_validator("description", mode="before")(lambda cls, v: _clean_text(v))
@@ -126,6 +129,7 @@ class TaskUpdate(BaseModel):
     status: Status | None = None
     priority: Priority | None = None
     due_date: date | None = None
+    milestone_id: uuid.UUID | None = None
 
     _t = field_validator("title", mode="before")(lambda cls, v: _clean_title(v))
     _d = field_validator("description", mode="before")(lambda cls, v: _clean_text(v))
@@ -142,12 +146,14 @@ def lookups(db: Session, tasks: list[Task]) -> dict[str, dict]:
     pids = {t.project_id for t in tasks if t.project_id}
     parents = {t.parent_task_id for t in tasks if t.parent_task_id}
     aids = {t.assignee_agent_id for t in tasks if t.assignee_agent_id}
+    mids = {t.milestone_id for t in tasks if t.milestone_id}
     newest = (select(TaskOutput.task_id, func.max(TaskOutput.version).label("v")).where(TaskOutput.task_id.in_([t.id for t in tasks]))
               .group_by(TaskOutput.task_id).subquery()) if tasks else None
     latest = (select(TaskOutput.task_id, TaskOutput.status)
               .join(newest, (TaskOutput.task_id == newest.c.task_id) & (TaskOutput.version == newest.c.v))) if tasks else None
     return {
         "agents": {a.id: a for a in db.scalars(select(Agent).where(Agent.id.in_(aids)))} if aids else {},
+        "milestones": {m.id: m for m in db.scalars(select(ProjectMilestone).where(ProjectMilestone.id.in_(mids)))} if mids else {},
         "outputs": dict(db.execute(latest).all()) if latest is not None else {},
         "users": {u.id: u for u in db.scalars(select(User).where(User.id.in_(uids)))} if uids else {},
         "projects": {p.id: p for p in db.scalars(select(Project).where(Project.id.in_(pids)))} if pids else {},
@@ -176,6 +182,7 @@ def item(t: Task, lk: dict, today: date) -> dict[str, Any]:
         subtasks_total=total, subtasks_done=done, updated_at=t.updated_at,
         ai_agent=AgentRef(id=str(a.id), name=a.name, name_ar=a.name_ar) if (a := lk["agents"].get(t.assignee_agent_id)) else None,
         ai_output=lk["outputs"].get(t.id),
+        milestone=Ref(id=str(m.id), name=m.title) if (m := lk["milestones"].get(t.milestone_id)) else None,
     )
 
 
@@ -208,6 +215,7 @@ def snapshot(t: Task) -> dict[str, Any]:
         "assignee_user_id": str(t.assignee_user_id) if t.assignee_user_id else None,
         "status": t.status, "priority": t.priority, "due_date": t.due_date.isoformat() if t.due_date else None,
         "assignee_agent_id": str(t.assignee_agent_id) if t.assignee_agent_id else None,
+        "milestone_id": str(t.milestone_id) if t.milestone_id else None,
     }
 
 
@@ -230,6 +238,14 @@ def check_project(db: Session, project_id: uuid.UUID | None) -> None:
         raise problem(422, "invalid_project", "Project not found", "project_id")
     if p.status == "cancelled":
         raise problem(422, "project_cancelled", "The project is cancelled", "project_id")
+
+
+def check_milestone(db: Session, milestone_id: uuid.UUID | None, project_id: uuid.UUID | None) -> None:
+    if milestone_id is None:
+        return
+    m = db.get(ProjectMilestone, milestone_id)
+    if m is None or m.project_id != project_id:
+        raise problem(422, "invalid_task_milestone", "Choose a milestone of the task's project", "milestone_id")
 
 
 def check_assignee(db: Session, user_id: uuid.UUID | None) -> None:
@@ -377,10 +393,11 @@ def create_task(body: TaskCreate, request: Request, auth: AuthContext = Depends(
     else:
         check_project(db, project_id)
     check_assignee(db, body.assignee_user_id)
+    check_milestone(db, body.milestone_id, project_id)
     t = Task(
         title=body.title, description=body.description, project_id=project_id, parent_task_id=body.parent_task_id,
         assignee_user_id=body.assignee_user_id, status=body.status, priority=body.priority, due_date=body.due_date,
-        position=position, created_by_user_id=auth.user.id,
+        position=position, created_by_user_id=auth.user.id, milestone_id=body.milestone_id,
     )
     sync_completed(t, datetime.now(timezone.utc))
     db.add(t)
@@ -388,6 +405,7 @@ def create_task(body: TaskCreate, request: Request, auth: AuthContext = Depends(
     db.refresh(t)
     audit.record(db, "task.created", request=request, user=auth.user, entity_type="task", entity_id=t.id, details=snapshot(t))
     notify_assigned(db, t, auth.user)
+    after_task_change(db, t, before=None, request=request, actor=auth.user)
     db.commit()
     db.refresh(t)
     return detail(db, t)
@@ -401,6 +419,7 @@ def update_task(task_id: str, body: TaskUpdate, request: Request, auth: AuthCont
         if f in sent and getattr(body, f) is None:
             raise problem(422, "required", f"{f} cannot be empty", f)
     before = snapshot(t)
+    state = task_state(t)
     extra: dict[str, Any] = {}
     if "project_id" in sent and body.project_id != t.project_id:
         if t.parent_task_id:
@@ -416,6 +435,11 @@ def update_task(task_id: str, body: TaskUpdate, request: Request, auth: AuthCont
     for f in ("title", "description", "project_id", "assignee_user_id", "status", "priority", "due_date"):
         if f in sent:
             setattr(t, f, getattr(body, f))
+    if "milestone_id" in sent:
+        check_milestone(db, body.milestone_id, t.project_id)
+        t.milestone_id = body.milestone_id
+    elif t.milestone_id is not None and t.project_id != state["project_id"]:
+        t.milestone_id = None  # moved to another project: the old project's milestone no longer applies
     sync_completed(t, datetime.now(timezone.utc))
     db.flush()
     db.refresh(t)
@@ -432,6 +456,7 @@ def update_task(task_id: str, body: TaskUpdate, request: Request, auth: AuthCont
             notify(db, [t.created_by_user_id], "task.completed", title=f"Done: {t.code} {t.title}",
                    params={"code": t.code, "title": t.title, "by": auth.user.full_name},
                    link=f"/tasks/{t.id}", entity=("task", t.id), need="tasks.read", actor=auth.user)
+    after_task_change(db, t, before=state, request=request, actor=auth.user)
     db.commit()
     db.refresh(t)
     return detail(db, t)
@@ -444,6 +469,9 @@ def delete_task(task_id: str, request: Request, auth: AuthContext = Depends(MANA
     audit.record(db, "task.deleted", request=request, user=auth.user, entity_type="task", entity_id=t.id,
                  details={**snapshot(t), "subtasks_deleted": subs})
     db.flush()
+    state = task_state(t)
     db.delete(t)
+    db.flush()
+    after_task_change(db, None, before=state, request=request, actor=auth.user)
     db.commit()
     return Response(status_code=204)

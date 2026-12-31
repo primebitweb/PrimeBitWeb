@@ -262,6 +262,8 @@ def test_apply_plan(url, model, db):
     assert tasks["Style guide"].assignee_user_id is None                        # an unknown person is never assigned
     assert "Approved by client" in tasks["Wireframes"].description and t["code"] in tasks["Wireframes"].description
     assert tasks["Theme setup"].status == "todo"
+    # Phase 12.2: each task is linked to its milestone
+    assert tasks["Wireframes"].milestone_id == ms[1].id and tasks["Theme setup"].milestone_id == ms[2].id
     # once only
     again = c.post(apply, json={"milestones": [2]}, headers=ORIGIN)
     assert again.status_code == 409 and again.json()["detail"]["code"] == "plan_already_applied"

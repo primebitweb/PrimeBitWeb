@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.clients import NOTES_PREVIEW, UserRef, problem, user_ref
 from app.core import audit
+from app.core.project_sync import milestone_progress, project_task_counts
 from app.core.config import get_settings
 from app.core.deps import AuthContext, get_db, require_permission
 from app.models import ACTIVE_PROJECT_STATUSES, Client, Department, Project, ProjectMilestone, User
@@ -65,6 +66,9 @@ class MilestoneItem(BaseModel):
     done_at: datetime | None
     position: int
     overdue: bool
+    tasks_total: int = 0          # Phase 12.2: tasks linked to this milestone
+    tasks_done: int = 0
+    follows_tasks: bool = False   # done is set by its tasks (not ticked by hand)
 
 
 class ProjectItem(BaseModel):
@@ -83,7 +87,10 @@ class ProjectItem(BaseModel):
     manager: UserRef | None
     milestones_total: int
     milestones_done: int
-    progress: int | None  # percent, None when the project has no milestones
+    progress: int | None  # percent of tasks done (Phase 12.2), or of milestones when the project has no tasks; None: neither
+    progress_basis: str | None = None   # "tasks" | "milestones"
+    tasks_total: int = 0                # top-level tasks
+    tasks_done: int = 0
     updated_at: datetime
 
 
@@ -179,16 +186,19 @@ def milestone_counts(db: Session, ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple
     return {pid: (total, done) for pid, total, done in rows}
 
 
-def item(p: Project, counts: tuple[int, int], users: dict, clients: dict, today: date) -> dict[str, Any]:
+def item(p: Project, counts: tuple[int, int], users: dict, clients: dict, today: date, tasks: tuple[int, int] = (0, 0)) -> dict[str, Any]:
     total, done = counts
+    t_total, t_done = tasks
+    progress, basis = ((round(t_done * 100 / t_total), "tasks") if t_total else
+                       (round(done * 100 / total), "milestones") if total else (None, None))
     client = clients.get(p.client_id) if p.client_id else None
     return dict(
         id=str(p.id), code=p.code, name=p.name, client=Ref(id=str(client.id), name=client.name) if client else None,
         type=p.type, status=p.status, priority=p.priority, start_date=p.start_date, due_date=p.due_date,
         overdue=is_overdue(p, today), budget=p.budget, currency=p.currency,
         manager=user_ref(users.get(p.manager_user_id)) if p.manager_user_id else None,
-        milestones_total=total, milestones_done=done, progress=round(done * 100 / total) if total else None,
-        updated_at=p.updated_at,
+        milestones_total=total, milestones_done=done, progress=progress, progress_basis=basis,
+        tasks_total=t_total, tasks_done=t_done, updated_at=p.updated_at,
     )
 
 
@@ -200,9 +210,10 @@ def lookups(db: Session, projects: list[Project]) -> tuple[dict, dict]:
     return users, clients
 
 
-def milestone_item(m: ProjectMilestone, today: date) -> dict[str, Any]:
+def milestone_item(m: ProjectMilestone, today: date, tasks: tuple[int, int] = (0, 0)) -> dict[str, Any]:
     return dict(id=str(m.id), title=m.title, due_date=m.due_date, done=m.done, done_at=m.done_at, position=m.position,
-                overdue=bool(m.due_date and not m.done and m.due_date < today))
+                overdue=bool(m.due_date and not m.done and m.due_date < today),
+                tasks_total=tasks[0], tasks_done=tasks[1], follows_tasks=tasks[0] > 0)
 
 
 def detail(db: Session, p: Project) -> dict[str, Any]:
@@ -211,14 +222,15 @@ def detail(db: Session, p: Project) -> dict[str, Any]:
     ms = list(db.scalars(select(ProjectMilestone).where(ProjectMilestone.project_id == p.id).order_by(ProjectMilestone.position, ProjectMilestone.created_at)))
     counts = (len(ms), sum(1 for m in ms if m.done))
     dept = db.get(Department, p.department_id) if p.department_id else None
+    per_ms = milestone_progress(db, [m.id for m in ms])
     return {
-        **item(p, counts, users, clients, today),
+        **item(p, counts, users, clients, today, project_task_counts(db, [p.id]).get(p.id, (0, 0))),
         "description": p.description,
         "department": DeptRef(key=dept.key, name_en=dept.name_en, name_ar=dept.name_ar) if dept else None,
         "completed_at": p.completed_at,
         "created_by": user_ref(users.get(p.created_by_user_id)) if p.created_by_user_id else None,
         "created_at": p.created_at,
-        "milestones": [milestone_item(m, today) for m in ms],
+        "milestones": [milestone_item(m, today, per_ms.get(m.id, (0, 0))) for m in ms],
     }
 
 
@@ -295,12 +307,13 @@ def summary_data(db: Session) -> dict[str, Any]:
     ))
     users, clients = lookups(db, soon)
     counts = milestone_counts(db, [p.id for p in soon])
+    tcounts = project_task_counts(db, [p.id for p in soon])
     return {
         "by_status": by_status,
         "active": sum(by_status.get(s, 0) for s in ACTIVE_PROJECT_STATUSES),
         "overdue": overdue,
         "due_this_week": week,
-        "due_soon": [item(p, counts.get(p.id, (0, 0)), users, clients, today) for p in soon],
+        "due_soon": [item(p, counts.get(p.id, (0, 0)), users, clients, today, tcounts.get(p.id, (0, 0))) for p in soon],
         "today": today.isoformat(),
     }
 
@@ -363,7 +376,8 @@ def list_projects(
     rows = list(db.scalars(select(Project).where(*conds).order_by(*order).limit(limit).offset(offset)))
     users, clients = lookups(db, rows)
     counts = milestone_counts(db, [p.id for p in rows])
-    return {"items": [item(p, counts.get(p.id, (0, 0)), users, clients, today) for p in rows], "total": total, "limit": limit, "offset": offset}
+    tcounts = project_task_counts(db, [p.id for p in rows])
+    return {"items": [item(p, counts.get(p.id, (0, 0)), users, clients, today, tcounts.get(p.id, (0, 0))) for p in rows], "total": total, "limit": limit, "offset": offset}
 
 
 @router.get("/summary", summary="Projects per status, overdue and due this week")
@@ -498,6 +512,8 @@ def update_milestone(project_id: str, milestone_id: str, body: MilestoneUpdate, 
     if "due_date" in sent:
         m.due_date = body.due_date
     if "done" in sent and body.done != m.done:
+        if milestone_progress(db, [m.id]).get(m.id, (0, 0))[0]:
+            raise problem(409, "milestone_follows_tasks", "This milestone is done when all its tasks are done", "done")
         m.done = body.done
         m.done_at = datetime.now(timezone.utc) if body.done else None
     moved = None

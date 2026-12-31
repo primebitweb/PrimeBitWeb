@@ -25,6 +25,7 @@ from app.api.v1.tasks import detail as task_detail
 from app.api.v1.tasks import get_or_404
 from app.core import audit
 from app.core.deps import AuthContext, get_db, require_permission
+from app.core.project_sync import after_task_change, task_state
 from app.models import OPEN_TASK_STATUSES, Agent, AgentTask, Task, TaskOutput, User
 
 router = APIRouter(prefix="/tasks", tags=["tasks: AI employees"])
@@ -178,12 +179,15 @@ def review_output(task_id: str, output_id: uuid.UUID, body: ReviewIn, request: R
     out.status = {"approve": "approved", "changes": "changes_requested", "reject": "rejected"}[body.decision]
     out.review_note, out.reviewed_by_user_id, out.reviewed_at = body.note, auth.user.id, now
     closed = False
+    state = task_state(t)
     if body.decision == "approve" and body.close_task and t.status != "done":
         t.status, t.completed_at, closed = "done", now, True
     audit.record(db, "task.output_reviewed", request=request, user=auth.user, entity_type="task", entity_id=t.id,
                  details={"code": t.code, "version": out.version, "decision": out.status, "note": (body.note or "")[:500] or None,
                           "task_closed": closed})
     db.flush()
+    if closed:  # the project follows (milestone done, "ready to close")
+        after_task_change(db, t, before=state, request=request, actor=auth.user)
     again = False
     if body.decision == "changes":  # the same AI employee makes the next version with the note
         agent = db.get(Agent, out.agent_id) if out.agent_id else None
@@ -200,15 +204,19 @@ class HandoutIn(BaseModel):
     apply: bool = False           # give the suggested AI employees to the tasks
     run: bool = False             # and ask each for an output now (uses AI)
     task_ids: list[uuid.UUID] | None = Field(None, max_length=MAX_HANDOUT)   # only these (from the preview)
+    project_id: uuid.UUID | None = None   # Phase 12.2: a project's open tasks (overdue or not) instead of all overdue ones
 
 
-@router.post("/handout-overdue", summary="Suggest AI employees for overdue open tasks; optionally give them and start")
+@router.post("/handout-overdue", summary="Suggest AI employees for overdue open tasks (or one project's open tasks); optionally give and start")
 def handout_overdue(body: HandoutIn, request: Request, auth: AuthContext = Depends(MANAGE), db: Session = Depends(get_db)) -> dict:
     if body.run and not auth.can("agents.run"):
         raise problem(403, "forbidden", "You may not start AI employees")
     today = company_today()
     q = (select(Task).where(Task.status.in_(OPEN_TASK_STATUSES), Task.due_date < today, Task.assignee_agent_id.is_(None))
          .order_by(Task.due_date, Task.number).limit(MAX_HANDOUT))
+    if body.project_id:
+        q = (select(Task).where(Task.project_id == body.project_id, Task.status.in_(OPEN_TASK_STATUSES), Task.assignee_agent_id.is_(None))
+             .order_by(Task.due_date.nulls_last(), Task.position, Task.number).limit(MAX_HANDOUT))
     if body.task_ids:
         q = select(Task).where(Task.id.in_(body.task_ids), Task.status.in_(OPEN_TASK_STATUSES)).order_by(Task.due_date, Task.number)
     tasks = list(db.scalars(q))

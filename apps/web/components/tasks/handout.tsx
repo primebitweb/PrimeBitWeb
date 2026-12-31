@@ -8,7 +8,7 @@ import { DueDate } from "@/components/projects/project-form";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
 
-export function HandoutDialog({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: () => void }) {
+export function HandoutDialog({ open, onClose, onDone, projectId }: { open: boolean; onClose: () => void; onDone: () => void; projectId?: string }) {
   const { t, lang } = usePrefs();
   const session = useSession();
   const errorText = useApiErrorText();
@@ -21,7 +21,7 @@ export function HandoutDialog({ open, onClose, onDone }: { open: boolean; onClos
   useEffect(() => {
     if (!open) return;
     let alive = true;
-    handoutOverdue({})
+    handoutOverdue(projectId ? { project_id: projectId } : {})
       .then((r) => {
         if (!alive) return;
         setRows(r.tasks);
@@ -33,14 +33,14 @@ export function HandoutDialog({ open, onClose, onDone }: { open: boolean; onClos
     return () => {
       alive = false;
     };
-  }, [open]);
+  }, [open, projectId]);
 
   const ids = rows?.filter((r) => r.agent && picked[r.task.id]).map((r) => r.task.id) ?? [];
   async function go(run: boolean) {
     setBusy(true);
     setError(null);
     try {
-      const r = await handoutOverdue({ apply: true, run, task_ids: ids });
+      const r = await handoutOverdue({ apply: true, run, task_ids: ids, ...(projectId ? { project_id: projectId } : {}) });
       setResult(t("hoDone", { given: r.tasks.filter((x) => x.assigned).length, started: r.tasks.filter((x) => x.started).length }));
       setRows(null);
       onDone();
@@ -56,12 +56,12 @@ export function HandoutDialog({ open, onClose, onDone }: { open: boolean; onClos
   };
 
   return (
-    <Dialog title={t("hoTitle")} open={open} onClose={close} testId="handout-dialog" wide>
+    <Dialog title={projectId ? t("hoTitleProject") : t("hoTitle")} open={open} onClose={close} testId="handout-dialog" wide>
       <div className="grid gap-4">
         <p className="text-sm text-muted">{t("hoHint")}</p>
         {result && <p role="status" className="text-sm font-semibold text-accent" data-testid="handout-result">{result}</p>}
         {!rows && !result && error === null && <Skeleton className="h-24 w-full" />}
-        {rows && rows.length === 0 && <p className="text-sm">{t("hoNone")}</p>}
+        {rows && rows.length === 0 && <p className="text-sm">{projectId ? t("hoNoneProject") : t("hoNone")}</p>}
         {rows && rows.length > 0 && (
           <ul className="grid gap-2 text-sm" data-testid="handout-list">
             {rows.map((r) => (
@@ -69,7 +69,7 @@ export function HandoutDialog({ open, onClose, onDone }: { open: boolean; onClos
                 <input type="checkbox" disabled={!r.agent} checked={Boolean(r.agent && picked[r.task.id])} onChange={(e) => setPicked((p) => ({ ...p, [r.task.id]: e.target.checked }))} aria-label={r.task.title} />
                 <span className="min-w-0 flex-1">
                   <bdi className="font-mono text-xs text-muted">{r.task.code}</bdi> <span dir="auto">{r.task.title}</span>
-                  {r.task.due_date && <> · <DueDate iso={r.task.due_date} overdue /></>}
+                  {r.task.due_date && <> · <DueDate iso={r.task.due_date} overdue={!projectId} /></>}
                 </span>
                 <span className="text-sm font-semibold">{r.agent ? (lang === "ar" && r.agent.name_ar) || r.agent.name : <span className="text-muted">{t("hoNoAgent")}</span>}</span>
               </li>

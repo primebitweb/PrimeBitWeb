@@ -2,11 +2,12 @@
 
 A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI employees that work under human supervision. Built phase by phase; each phase is tested and approved before the next one starts.
 
-**Current state (2026-12-31): Phases 0–11 and the first part of the Lead Generation Center (11b.1, 11b.2) are done. Next: Phase 12 — the AI workforce takes on the company's tasks, starting with 12.1.** The full plan and status are in [docs/development-roadmap.md](docs/development-roadmap.md).
+**Current state (2026-12-31): Phases 0–11, the first part of the Lead Generation Center (11b.1, 11b.2), 12.1 (AI employees take on tasks) and 12.2 (projects follow their tasks) are done. Next: 12.3 — a team leader per department.** The full plan and status are in [docs/development-roadmap.md](docs/development-roadmap.md).
 
 ## What works today
 
-- **Company:** departments, clients, CRM and leads, projects, tasks and subtasks, approvals, notifications.
+- **Company:** departments, clients, CRM and leads, projects (progress and milestones follow their tasks), tasks and subtasks, approvals, notifications.
+- **AI employees on tasks:** give a task (or all overdue ones, or a project's) to an AI employee; they deliver the work as a draft; the CEO approves, sends back with a note, or rejects.
 - **AI employees** (each works through tools; anything external waits for CEO approval; global emergency stop):
   - Nour, Executive Assistant: daily briefs and weekly reports.
   - Karim, Project Manager: project reviews and plans.

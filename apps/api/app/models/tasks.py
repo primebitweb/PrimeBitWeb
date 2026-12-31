@@ -48,6 +48,8 @@ class Task(UUIDPrimaryKey, Timestamps, Base):
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
     # Phase 12.1: the AI employee who works on it (the person in assignee_user_id stays responsible)
     assignee_agent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="SET NULL"), index=True)
+    # Phase 12.2: the project milestone this task belongs to (a milestone with tasks is done when they all are)
+    milestone_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("project_milestones.id", ondelete="SET NULL"), index=True)
 
     project: Mapped[Project | None] = relationship(foreign_keys=[project_id])
     assignee: Mapped[User | None] = relationship(foreign_keys=[assignee_user_id])

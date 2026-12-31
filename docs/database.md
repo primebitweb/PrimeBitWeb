@@ -97,6 +97,10 @@ deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge
 - `email_messages`: the email outbox — `to_address`, `subject`, `body_text`, `body_html`, `kind` (test / notification), `status` (queued / sent / failed), `attempts`, `next_attempt_at`, `error_code`, `error_message`, `sent_at`, `user_id` and `notification_id` (SET NULL).
 - `users.email_categories` (JSONB list, default `[]`: which notification categories are also emailed) and `users.notification_email` (empty = the sign-in email).
 
+### Phase 12.2 (migration 0028)
+
+- `tasks.milestone_id` (SET NULL when the milestone is deleted). The migration links tasks added from a Project Manager plan to their milestone (from the "Milestone: … · from AGT-…" line) and sets each milestone that has tasks to done exactly when all of them are.
+
 ### Phase 12.1 (migration 0027)
 
 - `tasks.assignee_agent_id` (the AI employee working on it); `task_outputs` (one row per version: status queued / running / ready / failed / approved / changes_requested / rejected, the CEO's instructions for the version and review note, who reviewed and when; one open output per task); `agent_tasks.kind` gains `work_task` and `agent_tasks.work_task_id`. The output's content is the AI task's report (`agent_tasks.report`).

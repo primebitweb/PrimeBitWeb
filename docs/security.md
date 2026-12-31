@@ -282,3 +282,7 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - The employee sees only the task (`task.detail`, built in: the task, its project and client name/website, subtasks, related tasks with their approved outputs, its own earlier versions and the CEO's notes) — names only, no emails or phones. Text inside the data is treated as information, never as instructions.
 - Outputs are drafts stored in the platform; the output type has no actions, so nothing is sent, published, paid or changed outside. Code drafts are shown with warnings for risky patterns and are never run.
 - One output at a time per task and per AI employee (database constraints); outputs are made in the background in a queue that does not start during the emergency stop or while the AI is paused, and uses the existing daily AI limits. Overdue hand-out suggestions use fixed word rules, not the AI.
+
+## Projects follow their tasks (Phase 12.2)
+
+- Automatic changes are limited to: a milestone's done flag following its tasks, and "planning" → "in progress". Closing or cancelling a project is always a person's decision. Each automatic change is audited with its cause. A task can only be linked to a milestone of its own project; manual ticking is refused for milestones that follow tasks.

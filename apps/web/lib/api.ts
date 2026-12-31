@@ -554,7 +554,10 @@ export const PROJECT_TYPES: ProjectType[] = ["website", "online_store", "redesig
 export type ProjectPriority = "low" | "normal" | "high" | "urgent";
 export const PROJECT_PRIORITIES: ProjectPriority[] = ["urgent", "high", "normal", "low"];
 
-export type Milestone = { id: string; title: string; due_date: string | null; done: boolean; done_at: string | null; position: number; overdue: boolean };
+export type Milestone = {
+  id: string; title: string; due_date: string | null; done: boolean; done_at: string | null; position: number; overdue: boolean;
+  tasks_total: number; tasks_done: number; follows_tasks: boolean; // Phase 12.2: done by its tasks
+};
 
 export type ProjectItem = {
   id: string;
@@ -573,6 +576,9 @@ export type ProjectItem = {
   milestones_total: number;
   milestones_done: number;
   progress: number | null;
+  progress_basis: "tasks" | "milestones" | null;
+  tasks_total: number;
+  tasks_done: number;
   updated_at: string;
 };
 
@@ -644,6 +650,7 @@ export type TaskItem = {
   updated_at: string;
   ai_agent: { id: string; name: string; name_ar: string | null } | null;
   ai_output: OutputStatus | null;
+  milestone: { id: string; name: string } | null;
 };
 
 // ---------- AI employees on tasks (Phase 12.1) ----------
@@ -692,7 +699,7 @@ export const setTaskAgent = (id: string, agentId: string | null) =>
 export const requestTaskOutput = (id: string, instructions?: string) => apiPost<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/outputs`, { instructions: instructions || null });
 export const reviewTaskOutput = (id: string, outputId: string, body: { decision: "approve" | "changes" | "reject"; note?: string | null; close_task?: boolean }) =>
   apiPost<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/outputs/${encodeURIComponent(outputId)}/review`, body);
-export const handoutOverdue = (body: { apply?: boolean; run?: boolean; task_ids?: string[] }) => apiPost<{ tasks: HandoutRow[] }>("/tasks/handout-overdue", body);
+export const handoutOverdue = (body: { apply?: boolean; run?: boolean; task_ids?: string[]; project_id?: string }) => apiPost<{ tasks: HandoutRow[] }>("/tasks/handout-overdue", body);
 
 export type Subtask = { id: string; code: string; title: string; status: TaskStatus; assignee: UserRef | null; due_date: string | null; overdue: boolean };
 
@@ -716,6 +723,7 @@ export type TaskInput = Partial<{
   status: TaskStatus;
   priority: ProjectPriority;
   due_date: string | null;
+  milestone_id: string | null;
 }>;
 
 export type TaskQuery = { q?: string; status?: string; project_id?: string; assignee?: string; priority?: string; due?: string; include_subtasks?: boolean; sort?: "due" | "priority" | "recent" | "title"; limit?: number; offset?: number };
