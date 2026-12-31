@@ -160,6 +160,13 @@ def test_scan_preview_import_no_website(env):
     assert lead.source == "public_data" and lead.stage == "new" and lead.city == "Mansoura" and lead.country == "Egypt" and lead.currency == "EGP"
     assert lead.website == "https://www.facebook.com/amal.rest" and lead.domain == "facebook.com/amal.rest" and lead.service == "New website"
     assert lead.score == 35 + 15 + 10 + 10 and lead.priority == "high" and "Overture Maps" in lead.notes
+    # the lead can be edited and saved as it is (its source and Facebook page included)
+    full = c.get(f"/api/v1/leads/{lead.id}").json()
+    keep = {k: full[k] for k in ("name", "contact_name", "email", "phone", "website", "country", "city", "service", "notes", "industry",
+                                 "next_action", "source", "currency")}
+    r = c.patch(f"/api/v1/leads/{lead.id}", json={**keep, "notes": lead.notes + "\nchecked"}, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+    assert c.get("/api/v1/leads", params={"source": "public_data"}).status_code == 200
     # again: nothing twice
     c.post(f"{C}/{camp['id']}/import", headers=ORIGIN)
     again = c.get(f"{C}/{camp['id']}").json()["last_import"]
