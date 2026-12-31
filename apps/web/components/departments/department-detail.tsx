@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { DepartmentForm } from "@/components/departments/department-form";
+import { TeamCard } from "@/components/departments/team-card";
 import { IconChevron } from "@/components/icons";
 import { Badge, Button, Card, ConfirmDialog, Dialog, ErrorBox, PageHeader, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
@@ -58,7 +59,8 @@ export function DepartmentDetail({ deptKey }: { deptKey: string }) {
   const session = useSession();
   const router = useRouter();
   const load = useCallback(() => getDepartment(deptKey), [deptKey]);
-  const { state, reload } = useApi(load);
+  const { state, reload, setData } = useApi(load);
+  const [teamVersion, setTeamVersion] = useState(0);
   const errorMessage = useErrorMessage();
   const errorText = useApiErrorText();
   const [editing, setEditing] = useState(false);
@@ -88,6 +90,7 @@ export function DepartmentDetail({ deptKey }: { deptKey: string }) {
   const name = lang === "ar" ? d.name_ar : d.name_en;
   const afterChange = () => {
     setVersion((v) => v + 1);
+    setTeamVersion((v) => v + 1);
     void reload();
   };
 
@@ -221,6 +224,19 @@ export function DepartmentDetail({ deptKey }: { deptKey: string }) {
           )}
         </Card>
       </div>
+
+      {session.can("tasks.read") && (
+        <div className="mt-6">
+          <TeamCard
+            key={`${d.key}-${teamVersion}`}
+            deptKey={d.key}
+            onChanged={() => {
+              setVersion((v) => v + 1);
+              getDepartment(d.key).then(setData).catch(() => undefined);
+            }}
+          />
+        </div>
+      )}
 
       <div className="mt-6">
         <History dept={d} version={version} />

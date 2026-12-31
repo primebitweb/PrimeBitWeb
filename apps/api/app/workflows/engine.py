@@ -41,6 +41,7 @@ from app.workflows.definitions import (
     AnnounceStep,
     ApprovalStep,
     FinanceCheckStep,
+    TeamLeadsStep,
     MonthlyInvoicesStep,
     NotifyStep,
     Step,
@@ -232,6 +233,8 @@ def run_step(ctx: RunContext, step: Step, position: int, state: State) -> dict:
                 out = finance.check(db, ctx.settings, step, owner)
             elif isinstance(step, MonthlyInvoicesStep):
                 out = finance.monthly_invoices(db, ctx.settings, owner)
+            elif isinstance(step, TeamLeadsStep):
+                out = _team_leads(db, ctx, owner)
             else:
                 out = _announce(db, run, step, outputs)
         except StepFailed as e:
@@ -251,6 +254,21 @@ def run_step(ctx: RunContext, step: Step, position: int, state: State) -> dict:
         row.status, row.output, row.finished_at = "succeeded", out, now_utc()
         db.commit()
         return {"outputs": {step.key: out}}
+
+
+def _team_leads(db: Session, ctx: RunContext, owner: User | None) -> dict[str, Any]:
+    from app.core import team_leads
+    from app.workflows.finance import _require
+
+    _require(db, owner, "tasks.manage")
+    r = team_leads.run_all(db, ctx.settings, user=owner, now=now_utc())
+    db.commit()
+    if r["started"]:
+        from app.ai.work import kick
+
+        kick(ctx.engine, ctx.settings)
+    return {"attention": r["attention"], "assigned": r["assigned"], "started": r["started"],
+            "report_en": r["report_en"], "report_ar": r["report_ar"]}
 
 
 def build_graph(ctx: RunContext, steps: list[Step]) -> StateGraph:

@@ -38,6 +38,10 @@ class Department(UUIDPrimaryKey, Timestamps, Base):
         Uuid, ForeignKey("agents.id", ondelete="SET NULL", use_alter=True), index=True
     )
 
+    # Phase 12.3: what the team leader (head_agent) does in the daily follow-up
+    auto_assign: Mapped[bool] = mapped_column(nullable=False, server_default=text("true"))   # give the department's unassigned tasks to its employees
+    auto_start: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))   # and ask them for an output (uses AI tokens)
+
     agents: Mapped[list["Agent"]] = relationship(back_populates="department", foreign_keys="Agent.department_id")
     manager: Mapped["User | None"] = relationship(foreign_keys=[manager_user_id])  # noqa: F821
     head_agent: Mapped["Agent | None"] = relationship(foreign_keys=[head_agent_id], post_update=True)

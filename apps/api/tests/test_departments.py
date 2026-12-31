@@ -1,5 +1,7 @@
 """Phase 5 / Departments: CRUD, validation, permissions, safe deletion, audit."""
 
+import uuid
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, update
@@ -127,6 +129,8 @@ def test_create_validation(ceo, body, status, code):
 def test_update_names_manager_and_head_agent(ceo, db):
     manager_id = str(db.scalar(select(User.id).where(User.email == CEO[0])))
     head = str(db.scalar(select(Agent.id).where(Agent.key == "sales-manager")))
+    assert db.scalar(select(Department.head_agent_id).where(Department.key == "sales")) == uuid.UUID(head)   # default team leader (12.3)
+    assert ceo.patch(f"{BASE}/sales", json={"head_agent_id": None}, headers=ORIGIN).status_code == 200
     r = ceo.patch(f"{BASE}/sales", json={"description": "Pipeline and proposals", "manager_user_id": manager_id, "head_agent_id": head}, headers=ORIGIN)
     assert r.status_code == 200, r.text
     d = r.json()

@@ -11,7 +11,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from sqlalchemy import inspect, select
+from sqlalchemy import inspect, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -68,6 +68,27 @@ def _seed_workflows(session: Session, agent_keys: set[str]) -> int:
     return _insert_missing(session, Workflow, rows)
 
 
+# Phase 12.3: the default team leader of each department (only where none is set and the employee works there)
+DEFAULT_LEADERS = {"executive": "executive-assistant", "sales": "sales-manager", "operations": "project-manager",
+                   "engineering": "wordpress-developer"}
+
+
+def _default_team_leaders(session: Session) -> int:
+    """Only touches the two columns it needs, so it also runs while an older schema is being seeded."""
+    session.flush()
+    cols = {c["name"] for c in inspect(session.connection()).get_columns("departments")}
+    if "head_agent_id" not in cols:
+        return 0
+    n = 0
+    for dept_key, agent_key in DEFAULT_LEADERS.items():
+        d = session.execute(select(Department.id, Department.head_agent_id).where(Department.key == dept_key)).first()
+        a = session.execute(select(Agent.id, Agent.department_id).where(Agent.key == agent_key)).first()
+        if d is not None and a is not None and d.head_agent_id is None and a.department_id == d.id:
+            session.execute(update(Department).where(Department.id == d.id).values(head_agent_id=a.id))
+            n += 1
+    return n
+
+
 def seed(session: Session) -> SeedResult:
     res = SeedResult()
 
@@ -121,6 +142,7 @@ def seed(session: Session) -> SeedResult:
             }
         )
     res.inserted["agents"] = _insert_missing(session, Agent, agents)
+    res.inserted["team_leaders"] = _default_team_leaders(session)
 
     # Built-in workflows (Phase 8): inserted once and switched off; the CEO turns them on.
     # db-init upgrades the schema before seeding; on an older schema there is nothing to insert yet.

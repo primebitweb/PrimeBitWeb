@@ -286,3 +286,8 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 ## Projects follow their tasks (Phase 12.2)
 
 - Automatic changes are limited to: a milestone's done flag following its tasks, and "planning" → "in progress". Closing or cancelling a project is always a person's decision. Each automatic change is audited with its cause. A task can only be linked to a milestone of its own project; manual ticking is refused for milestones that follow tasks.
+
+## Team leaders (Phase 12.3)
+
+- The follow-up only assigns tasks to AI employees of the same department and only when the department allows it. Starting work is off by default, needs `agents.run` to trigger from the page, is capped (3 per department per run), and does nothing during the emergency stop or while the AI is paused. Nothing is sent outside the company; outputs still wait for the CEO's review.
+- Permissions: viewing needs `tasks.read`; choosing the leader and its settings needs `departments.manage`; "Follow up now" needs `tasks.manage`; the workflow step needs the workflow owner to have `tasks.manage`. Each assignment is audited as the team leader (`actor_type: agent`, `by_team_lead`), and settings changes and follow-ups are audited on the department.
