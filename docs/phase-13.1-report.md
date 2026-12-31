@@ -67,7 +67,7 @@ Before building, the data source was researched and chosen with him: **Overture 
 | Backend `pytest` | 450 passed (new `test_lead_campaigns.py`: 5, with an Overture-shaped GeoParquet file) |
 | Browser 13.1 (14 checks) | 14/14 |
 | Migration 0030 → 0031, down / up, `alembic check` | clean |
-| Upgrade check: copy at 0030 → `db-init.ps1` + `test.ps1` | see the PR |
+| Upgrade check: copy at 0030 → `pip install -r requirements.txt` (as setup.ps1) + `db-init.ps1` + `test.ps1` | "All checks passed" |
 | `tsc`, `eslint`, `next build` | clean |
 
 The unit tests cover:
