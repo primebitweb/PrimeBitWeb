@@ -115,6 +115,8 @@ function StepLine({ s, index }: { s: WorkflowStepDef; index: number }) {
     bits.push(t("wfStepMonthlyInvoices"));
   } else if (s.type === "team_leads") {
     bits.push(t("wfStepTeamLeads"));
+  } else if (s.type === "leads_report") {
+    bits.push(t("wfStepLeadsReport", { n: Number(s.days ?? 7) }));
   }
   if (s.when) bits.push(t("wfStepWhen"));
   return (

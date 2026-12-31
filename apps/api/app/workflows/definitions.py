@@ -134,7 +134,13 @@ class TeamLeadsStep(_Step):
     type: Literal["team_leads"]
 
 
-Step = Annotated[AgentTaskStep | NotifyStep | ApprovalStep | AnnounceStep | FinanceCheckStep | MonthlyInvoicesStep | TeamLeadsStep,
+class LeadsReportStep(_Step):
+    """Phase 13.3, no AI: the lead generation report for the last `days` days, in a few lines."""
+    type: Literal["leads_report"]
+    days: int = Field(7, ge=1, le=92)
+
+
+Step = Annotated[AgentTaskStep | NotifyStep | ApprovalStep | AnnounceStep | FinanceCheckStep | MonthlyInvoicesStep | TeamLeadsStep | LeadsReportStep,
                  Field(discriminator="type")]
 _steps = TypeAdapter(list[Step])
 

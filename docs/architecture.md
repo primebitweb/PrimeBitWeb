@@ -247,3 +247,13 @@ Jobs run one at a time in a thread (`run_job`); failures are saved on the campai
 - When an approval about a message is approved, rejected or withdrawn on the approvals page, `on_decided()` acts on it.
 
 API: `app/api/v1/messages.py`. The unsubscribe link is `GET /api/v1/intake/unsubscribe`.
+
+## Lead reports (Phase 13.3)
+
+`app/core/lead_report.py` `build()` counts with SQL only:
+- the cohort funnel of leads created in the period, overall and by source, industry and city (rows below 5 leads are not ranked);
+- messages sent in the period, with how many of the leads written to replied since;
+- campaigns and pipeline, as they are today;
+- follow-ups and leads not contacted yet.
+
+`summary_lines()` gives the weekly lines. The data comes from `GET /reports/leads` (`leads.read`). The workflow step `leads_report` is used by the seeded `leads-weekly` workflow (Sunday 09:20, off until turned on).

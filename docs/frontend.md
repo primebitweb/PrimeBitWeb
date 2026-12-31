@@ -254,3 +254,15 @@ The sidebar has "Find leads" under Sales, and the most specific nav item is the 
 - **MessagingCard:** on an employee's page: off / with approval / auto, with the daily limit and an explicit confirmation.
 
 The campaign page has "write first messages" for its leads, and the sidebar has a "Messages" link under AI & Automation.
+
+## Lead reports (Phase 13.3)
+
+`/leads/reports` (`components/leads/lead-report.tsx`):
+- period buttons;
+- tiles for new leads, contacted, replied and won;
+- horizontal bars in one colour, each with its number, for the funnel, the messages by employee and the pipeline;
+- tables of campaigns, industries and cities;
+- the "Today" list;
+- print / PDF.
+
+It is linked from the leads page and the sidebar, and the workflow page describes the `leads_report` step.

@@ -335,3 +335,8 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 **Writing**
 - Writing uses the AI with the record's facts only: no contact details of others, and bank details only from `COMPANY_PAYMENT_INFO` for reminders.
 - Every step is audited (`message.*`, `agent.messaging_changed`, `approval.*`).
+
+## Lead reports (Phase 13.3)
+
+- The report is read-only and needs `leads.read`. It shows counts, plus campaign, industry and city names; it shows no email addresses or phone numbers.
+- The weekly workflow step needs its owner to have `leads.read`.

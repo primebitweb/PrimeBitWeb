@@ -1,4 +1,6 @@
-"""Financial reports (Phase 10.4): one read-only summary of money for a period.
+"""Reports. Financial (Phase 10.4) and lead generation (Phase 13.3, GET /reports/leads, permission leads.read).
+
+Financial reports (Phase 10.4): one read-only summary of money for a period.
 
 Permission: finance.reports. Every amount is per currency and never converted, so each figure is real money.
 - collected: payments received in the period (by payment date)
@@ -143,3 +145,26 @@ def finance_report(
     return {"period": {"from": start, "to": end}, "currencies": currencies, "totals": totals, "months": _months(start, end),
             "collected_by_month": collected, "invoiced_by_month": invoiced, "owed_by_customer": owed_by_customer,
             "quotations": quotations, "top_services": top_services, "payment_methods": payment_methods}
+
+
+# ---------- lead generation (Phase 13.3) ----------
+
+LEADS_READ = require_permission("leads.read")
+
+
+@router.get("/leads", summary="Lead generation: found, contacted, replied, won; messages; campaigns; industries and cities")
+def leads_report(
+    date_from: date | None = Query(None, alias="from"),
+    date_to: date | None = Query(None, alias="to"),
+    auth: AuthContext = Depends(LEADS_READ),
+    db: Session = Depends(get_db),
+) -> dict:
+    from app.core.lead_report import build
+
+    end = date_to or today()
+    start = date_from or end - timedelta(days=29)
+    if start > end:
+        raise problem(422, "period_invalid", "The start date must be on or before the end date", "from")
+    if (end - start).days > MAX_DAYS:
+        raise problem(422, "period_too_long", "Choose a period of at most 3 years", "from")
+    return build(db, get_settings(), start, end)

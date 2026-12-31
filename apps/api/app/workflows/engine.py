@@ -42,6 +42,7 @@ from app.workflows.definitions import (
     ApprovalStep,
     FinanceCheckStep,
     TeamLeadsStep,
+    LeadsReportStep,
     MonthlyInvoicesStep,
     NotifyStep,
     Step,
@@ -235,6 +236,8 @@ def run_step(ctx: RunContext, step: Step, position: int, state: State) -> dict:
                 out = finance.monthly_invoices(db, ctx.settings, owner)
             elif isinstance(step, TeamLeadsStep):
                 out = _team_leads(db, ctx, owner)
+            elif isinstance(step, LeadsReportStep):
+                out = _leads_report(db, ctx, owner, step)
             else:
                 out = _announce(db, run, step, outputs)
         except StepFailed as e:
@@ -269,6 +272,20 @@ def _team_leads(db: Session, ctx: RunContext, owner: User | None) -> dict[str, A
         kick(ctx.engine, ctx.settings)
     return {"attention": r["attention"], "assigned": r["assigned"], "started": r["started"],
             "report_en": r["report_en"], "report_ar": r["report_ar"]}
+
+
+def _leads_report(db: Session, ctx: RunContext, owner: User | None, step: "LeadsReportStep") -> dict[str, Any]:
+    from datetime import timedelta as _td
+
+    from app.core.lead_report import build, summary_lines
+    from app.workflows.finance import _require
+
+    _require(db, owner, "leads.read")
+    end = now_utc().astimezone(ctx.settings.company_tz).date()
+    r = build(db, ctx.settings, end - _td(days=step.days - 1), end)
+    busy = bool(r["totals"]["found"] or r["messages"]["sent"] or r["messages"]["waiting_approval"] or r["now"]["follow_ups_overdue"])
+    return {"attention": busy, "found": r["totals"]["found"], "replied": r["totals"]["replied"], "sent": r["messages"]["sent"],
+            "report_en": "\n".join(summary_lines(r, "en")), "report_ar": "\n".join(summary_lines(r, "ar"))}
 
 
 def build_graph(ctx: RunContext, steps: list[Step]) -> StateGraph:
