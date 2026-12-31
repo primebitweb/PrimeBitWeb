@@ -2,7 +2,29 @@
 
 A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI employees that work under human supervision. Built phase by phase; each phase is tested and approved before the next one starts.
 
-**Current state: Phase 5 — core company management, module 1: Departments.** See [docs/development-roadmap.md](docs/development-roadmap.md) for what exists and what is planned.
+**Current state (2026-12-31): Phases 0–11 and the first part of the Lead Generation Center (11b.1, 11b.2) are done. Next: Phase 12 — the AI workforce takes on the company's tasks, starting with 12.1.** The full plan and status are in [docs/development-roadmap.md](docs/development-roadmap.md).
+
+## What works today
+
+- **Company:** departments, clients, CRM and leads, projects, tasks and subtasks, approvals, notifications.
+- **AI employees** (each works through tools; anything external waits for CEO approval; global emergency stop):
+  - Nour, Executive Assistant: daily briefs and weekly reports.
+  - Karim, Project Manager: project reviews and plans.
+  - Laila, Sales Manager: pipeline reviews and lead strategy.
+  - Omar, Sales Researcher: researches leads from their public website, with sources.
+  - Youssef, WordPress Developer: site audits and implementation plans.
+- **Workflows** (LangGraph): scheduled and manual runs, a finance watch, and monthly invoices.
+- **Money:** a services and packages catalog (EGP / SAR / USD), quotations, invoices and payments, and financial reports.
+- **Email:** notifications by email, and quotations and invoices sent to clients by email after confirmation.
+- **Outside access without a domain:** open the system privately from your phone through Tailscale; your website's contact form turns messages into leads.
+- **Notifications with sound** on the phone (Home Screen app) and on the computer (Chrome or Edge), plus a chime inside the app.
+- **Lead Generation Center, first part:**
+  - lead stages and priority;
+  - a score built from stated reasons;
+  - findings marked as verified, AI assessment, estimate or missing;
+  - duplicates refused, with a merge;
+  - a do-not-contact list;
+  - website analysis that measures facts and suggests a score (no AI).
 
 ## Stack
 
@@ -10,40 +32,56 @@ A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI e
 |---|---|
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4 (`apps/web`) |
 | Backend | Python 3.11+, FastAPI, Pydantic, SQLAlchemy 2, psycopg 3 (`apps/api`) |
-| Database | PostgreSQL 16, Alembic migrations (from Phase 2) |
-| AI | LangGraph + provider abstraction (from Phase 6) |
+| Database | PostgreSQL 16, Alembic migrations |
+| AI | Provider abstraction (any OpenAI-compatible endpoint, e.g. FreeLLMAPI), LangGraph workflows |
 
 ## Quick start (Windows PowerShell)
 
-Needs Python 3.11+, Node.js 20.9+, Git and PostgreSQL 16. Full guide: [docs/setup.md](docs/setup.md).
+Needs Python 3.11+, Node.js 20.9+, Git and PostgreSQL 16. The full guide, including email, the phone and notifications, is [docs/setup.md](docs/setup.md).
 
 ```powershell
 git clone https://github.com/primebitweb/PrimeBitWeb.git "PrimeBitWeb AI Company OS"
 cd "PrimeBitWeb AI Company OS"
-powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1     # once: packages + .env
-powershell -ExecutionPolicy Bypass -File .\scripts\db-init.ps1   # once per schema change: create/migrate/seed DB
+powershell -ExecutionPolicy Bypass -File .\scripts\setup.ps1         # once, and after updates that add packages: packages + .env
+powershell -ExecutionPolicy Bypass -File .\scripts\db-init.ps1       # after every update: create/migrate/seed the database
 powershell -ExecutionPolicy Bypass -File .\scripts\create-admin.ps1  # once: the CEO account
-powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1       # every time
+powershell -ExecutionPolicy Bypass -File .\scripts\run.ps1           # every day (builds the web app when the code changed)
 ```
 
 - App: http://localhost:3000 (Arabic by default; sign in at /login)
-- API docs: http://localhost:8000/api/docs
-- Health: http://localhost:8000/api/v1/health
+- API docs: http://localhost:8000/api/docs · Health: http://localhost:8000/api/v1/health
+- For development with live reload, use `scripts\dev.ps1` instead of `run.ps1`.
+
+After `git pull`, run `setup.ps1` if the update added packages (the PR or report says so), then `db-init.ps1`, then `run.ps1`.
 
 Run the automated checks: `powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1`
+
+## Scripts
+
+| Script | What it does |
+|---|---|
+| `setup.ps1`, `check-env.ps1` | Install packages, create `.env`, check the tools |
+| `db-init.ps1` | Create or upgrade the database, add missing seed rows |
+| `create-admin.ps1`, `set-password.ps1` | The CEO account, reset a password |
+| `run.ps1` / `dev.ps1` | Start the system: daily use (built, on this PC only) or development (live reload) |
+| `online.ps1` | Tailscale: open the system from your phone, open the website form to the internet (`-Action status/stop/key`) |
+| `push-keys.ps1` | Make the key pair for notifications with sound |
+| `email-test.ps1` | Send a test email with the SMTP settings |
+| `ai-test.ps1` | Test the AI provider settings |
+| `agents-defaults.ps1` | Reset AI employees' tools and permissions to their defaults |
+| `services-import.ps1` | Import the services and packages catalog |
+| `test.ps1` | All automated checks |
 
 ## Repository layout
 
 ```
 apps/
-  api/        FastAPI backend (app/core: settings, logging, database; app/api/v1: routes; tests/)
-  web/        Next.js frontend (app/, components/, hooks/, lib/, public/)
-  api/app/models   SQLAlchemy models;  api/app/db  init + seed
+  api/        FastAPI backend: app/core (settings, security, email, push…), app/api/v1 (routes), app/ai (runtime, tools,
+              website reader), app/workflows, app/models, app/db; tests/
+  web/        Next.js frontend: app/ (pages), components/, hooks/, lib/, public/ (icons, service worker)
 database/     Alembic migrations, seeds (JSON), schema.sql (generated)
-ai/           AI employee definitions (employees/) and instructions (prompts/)
-docs/         setup, architecture, roadmap, phase reports
-scripts/      Windows PowerShell scripts: check-env, setup, db-init, create-admin, set-password, dev, test
-.env.example  backend settings template (copy to .env)
+ai/           AI employee definitions, prompts and workflow definitions
+docs/         setup, architecture, security, database, frontend, roadmap, vision, phase reports
+scripts/      Windows PowerShell scripts (see above)
+.env.example  backend settings template (copy to .env; secrets stay only in .env)
 ```
-
-Folders for agents' runtime, workflows and model configuration are added in the phase that needs them, not as empty placeholders.

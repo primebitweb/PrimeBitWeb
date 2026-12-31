@@ -1,5 +1,7 @@
 # Vision — AI Lead Generation & Growth Center
 
+> Schedule (2026-12-31): the foundation and website analysis were built as Phase 11b.1–11b.2; finding leads, outreach and reports are Phase 13.1–13.3, after Phase 12 (AI workforce). See [the roadmap](../development-roadmap.md).
+
 Status: **planned, not started.** This file records the CEO's requirements (received 2026-12-25) and how they fit the system. Nothing here is built yet. It goes on the roadmap after Phase 11 because it needs the AI runtime, background jobs and communication integrations from earlier phases.
 
 > The CEO's instruction stands: do not start this module, do not interrupt or replace the current roadmap, and add tables, services or dependencies only when an approved phase needs them.
