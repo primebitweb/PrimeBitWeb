@@ -61,7 +61,7 @@ No new dependency.
 | Browser 13.2 (14 checks) | 14/14 |
 | Browser 13.1 again (regression) | 14/14 |
 | Migration 0031 → 0032, down / up, `alembic check` | clean |
-| Upgrade check: copy at 0031 → `db-init.ps1` + `test.ps1` | see the PR |
+| Upgrade check: copy at 0031 → `db-init.ps1` + `test.ps1` | "All checks passed" |
 | `tsc`, `eslint`, `next build` | clean |
 
 The unit tests cover:
