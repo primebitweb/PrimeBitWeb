@@ -3,6 +3,7 @@
 /** Phase 12.1: the AI employee on a task — give it, ask for an output, review it (approve / changes / reject). */
 import { useCallback, useEffect, useState } from "react";
 import { Markdown } from "@/components/markdown";
+import { deptName, StagesPanel } from "@/components/tasks/stages";
 import { Badge, Button, Card, Field, inputClass, Skeleton, useApiErrorText } from "@/components/ui";
 import { useApi } from "@/hooks/use-api";
 import {
@@ -78,6 +79,7 @@ function OutputView({ o }: { o: TaskOutputVersion }) {
         <span className="text-muted">
           {t("woVersion", { n: o.version })}
           {o.agent && <> · {agentName(o.agent, lang)}</>}
+          {o.stage && <> · <span data-testid="output-stage">{t("stOfOutput", { n: o.stage.position + 1, title: (lang === "ar" && o.stage.title_ar) || o.stage.title })}</span></>}
           {o.finished_at && <> · <bdi>{formatDateTime(lang, o.finished_at)}</bdi></>}
         </span>
       </div>
@@ -148,7 +150,8 @@ export function AiWorkCard({ task, onTaskChanged }: { task: TaskDetail; onTaskCh
   const [pick, setPick] = useState("");
   const [note, setNote] = useState("");
   const [mode, setMode] = useState<"changes" | null>(null);
-  const [closeTask, setCloseTask] = useState(false);
+  const [closeTask, setCloseTask] = useState<boolean | null>(null);
+  const [startNext, setStartNext] = useState(true);
   const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -186,11 +189,28 @@ export function AiWorkCard({ task, onTaskChanged }: { task: TaskDetail; onTaskCh
   const done = task.status === "done";
   const older = v.outputs.slice(1);
   const view = shown ? v.outputs.find((o) => o.id === shown) ?? latest : latest;
+  // Phase 12.4: approving the current stage's output hands the task to the next department
+  const cur = v.stages?.stages.find((s) => s.status === "active");
+  const forStage = Boolean(cur && latest?.stage?.id === cur.id);
+  const next = forStage && cur ? v.stages?.stages.find((s) => s.position > cur.position && s.status === "waiting") : undefined;
+  const lastStage = forStage && !next;
+  const close = closeTask ?? lastStage;
 
   return (
     <Card title={t("woTitle")} id="ai-work-title">
       <div className="grid gap-4" data-testid="ai-work">
         <p className="-mt-2 text-xs text-muted">{t("woHint")}</p>
+        <StagesPanel
+          task={task}
+          view={v.stages}
+          working={working}
+          busy={busy}
+          act={act}
+          setData={(x) => {
+            setData(x);
+            onTaskChanged();
+          }}
+        />
         {/* who works on it */}
         <div className="flex flex-wrap items-end gap-2">
           {v.agent && !canManage && <p className="text-sm">{agentName(v.agent, lang)}</p>}
@@ -261,13 +281,39 @@ export function AiWorkCard({ task, onTaskChanged }: { task: TaskDetail; onTaskCh
               </>
             ) : (
               <>
-                <label className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={closeTask} onChange={(e) => setCloseTask(e.target.checked)} data-testid="ai-close-task" />
-                  {t("woCloseTask")}
-                </label>
+                {next ? (
+                  <>
+                    <p className="text-sm" data-testid="ai-handoff">{t("stHandHint", { dept: deptName(next.department, lang) })}</p>
+                    {canRun && (
+                      <label className="flex items-start gap-2 text-sm">
+                        <input type="checkbox" className="mt-1" checked={startNext} onChange={(e) => setStartNext(e.target.checked)} data-testid="ai-start-next" />
+                        <span>
+                          {t("stStartNext", { dept: deptName(next.department, lang) })}
+                          <span className="block text-xs text-muted">{t("stTokens")}</span>
+                        </span>
+                      </label>
+                    )}
+                  </>
+                ) : (
+                  <label className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" checked={close} onChange={(e) => setCloseTask(e.target.checked)} data-testid="ai-close-task" />
+                    {lastStage ? t("stCloseLast") : t("woCloseTask")}
+                  </label>
+                )}
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="primary" disabled={busy} onClick={() => void act(async () => { setData(await reviewTaskOutput(task.id, latest.id, { decision: "approve", close_task: closeTask })); onTaskChanged(); })} data-testid="ai-approve">
-                    {t("woApprove")}
+                  <Button
+                    variant="primary"
+                    disabled={busy}
+                    onClick={() =>
+                      void act(async () => {
+                        setData(await reviewTaskOutput(task.id, latest.id, next ? { decision: "approve", start_next: canRun && startNext } : { decision: "approve", close_task: close }));
+                        setCloseTask(null);
+                        onTaskChanged();
+                      })
+                    }
+                    data-testid="ai-approve"
+                  >
+                    {next ? t("stApproveHand", { dept: deptName(next.department, lang) }) : t("woApprove")}
                   </Button>
                   <Button disabled={busy} onClick={() => setMode("changes")} data-testid="ai-changes">{t("woChanges")}</Button>
                   <Button className="text-danger" disabled={busy} onClick={() => void act(async () => { setData(await reviewTaskOutput(task.id, latest.id, { decision: "reject" })); })} data-testid="ai-reject">

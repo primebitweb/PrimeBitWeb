@@ -68,6 +68,7 @@ class TaskItem(BaseModel):
     ai_agent: AgentRef | None = None
     ai_output: str | None = None     # queued | running | ready | failed | approved | changes_requested | rejected
     milestone: Ref | None = None     # Phase 12.2
+    stage: dict | None = None        # Phase 12.4: the stage the task is at {number, of, title, title_ar, department}
 
 
 class SubtaskItem(BaseModel):
@@ -151,7 +152,10 @@ def lookups(db: Session, tasks: list[Task]) -> dict[str, dict]:
               .group_by(TaskOutput.task_id).subquery()) if tasks else None
     latest = (select(TaskOutput.task_id, TaskOutput.status)
               .join(newest, (TaskOutput.task_id == newest.c.task_id) & (TaskOutput.version == newest.c.v))) if tasks else None
+    from app.core.stages import briefs
+
     return {
+        "stages": briefs(db, [t.id for t in tasks]),
         "agents": {a.id: a for a in db.scalars(select(Agent).where(Agent.id.in_(aids)))} if aids else {},
         "milestones": {m.id: m for m in db.scalars(select(ProjectMilestone).where(ProjectMilestone.id.in_(mids)))} if mids else {},
         "outputs": dict(db.execute(latest).all()) if latest is not None else {},
@@ -183,6 +187,7 @@ def item(t: Task, lk: dict, today: date) -> dict[str, Any]:
         ai_agent=AgentRef(id=str(a.id), name=a.name, name_ar=a.name_ar) if (a := lk["agents"].get(t.assignee_agent_id)) else None,
         ai_output=lk["outputs"].get(t.id),
         milestone=Ref(id=str(m.id), name=m.title) if (m := lk["milestones"].get(t.milestone_id)) else None,
+        stage=lk["stages"].get(t.id),
     )
 
 

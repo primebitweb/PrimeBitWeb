@@ -1471,5 +1471,53 @@ UPDATE departments d SET head_agent_id = a.id
 
 UPDATE alembic_version SET version_num='0029' WHERE alembic_version.version_num = '0028';
 
+-- Running upgrade 0029 -> 0030
+
+CREATE TABLE task_stages (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    task_id UUID NOT NULL, 
+    position INTEGER NOT NULL, 
+    key VARCHAR(50) NOT NULL, 
+    department_id UUID, 
+    title VARCHAR(120) NOT NULL, 
+    title_ar VARCHAR(120), 
+    deliver TEXT, 
+    agent_key VARCHAR(80), 
+    agent_id UUID, 
+    status VARCHAR(20) DEFAULT 'waiting' NOT NULL, 
+    started_at TIMESTAMP WITH TIME ZONE, 
+    finished_at TIMESTAMP WITH TIME ZONE, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_task_stages PRIMARY KEY (id), 
+    CONSTRAINT ck_task_stages_active_has_start CHECK (status <> 'active' OR started_at IS NOT NULL), 
+    CONSTRAINT ck_task_stages_status_valid CHECK (status IN ('waiting', 'active', 'done', 'skipped')), 
+    CONSTRAINT ck_task_stages_finished_has_date CHECK (status NOT IN ('done', 'skipped') OR finished_at IS NOT NULL), 
+    CONSTRAINT ck_task_stages_title_not_blank CHECK (length(trim(title)) > 0), 
+    CONSTRAINT ck_task_stages_position_not_negative CHECK (position >= 0), 
+    CONSTRAINT fk_task_stages_agent_id_agents FOREIGN KEY(agent_id) REFERENCES agents (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_task_stages_department_id_departments FOREIGN KEY(department_id) REFERENCES departments (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_task_stages_task_id_tasks FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_task_stages_task_position UNIQUE (task_id, position)
+);
+
+CREATE INDEX ix_task_stages_department_id ON task_stages (department_id);
+
+CREATE INDEX ix_task_stages_task_id ON task_stages (task_id);
+
+CREATE UNIQUE INDEX uq_task_stages_one_active ON task_stages (task_id) WHERE status = 'active';
+
+ALTER TABLE task_outputs ADD COLUMN stage_id UUID;
+
+CREATE INDEX ix_task_outputs_stage_id ON task_outputs (stage_id);
+
+ALTER TABLE task_outputs ADD CONSTRAINT fk_task_outputs_stage_id_task_stages FOREIGN KEY(stage_id) REFERENCES task_stages (id) ON DELETE SET NULL;
+
+ALTER TABLE tasks ADD COLUMN stage_template VARCHAR(50);
+
+CREATE TRIGGER trg_task_stages_updated_at BEFORE UPDATE ON task_stages FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0030' WHERE alembic_version.version_num = '0029';
+
 COMMIT;
 

@@ -298,6 +298,18 @@ Messages arrive only while the PC and the system are on; when they are off, the 
 - The same follow-up runs every morning (08:40) in the **Team leaders' daily follow-up** workflow once you turn it on (Workflows page). You get one short notification only when something needs attention. No AI and no tokens unless a department starts work by itself.
 - Which department a task belongs to: the AI employee working on it, or, for a task without one, the same word rules as the hand-out (e.g. "quotation" → Sales, "implement/page" → Engineering).
 
+## 3x. Handoffs between departments (from Phase 12.4)
+
+- On a task's page → AI employee card → **Move it between departments…**: choose stages:
+  - **New website project**: Sales (scope and quotation draft) → Operations (plan) → Engineering (build) → Engineering (test) → Operations (delivery);
+  - **Change or fix on a client website**: build → test → delivery;
+  - **Proposal for a new client**: research → proposal → kickoff plan.
+- Each stage's department team leader gives the task to the right AI employee. Tick "The first department starts right away" to have the first output made at once (uses the AI).
+- When a stage's output is ready, **Approve and hand to …** finishes the stage and hands the task, with every approved output so far, to the next department. "… starts on it right away" (ticked by default) asks for the next output at once; untick it to start later (no tokens). **Send back** keeps the task in the same stage.
+- **Skip this stage** moves on without an output; **Remove the stages** takes the task out of them (outputs stay).
+- On the last stage, approving can also mark the task done (ticked by default). Task lists show "stage 2/5 · Operations".
+- The templates live in `ai/stages/templates.json` (each stage: department, optional AI employee, title, what it delivers). A department with no active AI employee cannot be in a new task's stages.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

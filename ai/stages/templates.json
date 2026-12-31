@@ -1,0 +1,117 @@
+[
+  {
+    "key": "website-project",
+    "name": "New website project",
+    "name_ar": "مشروع موقع جديد",
+    "description": "From the client's request to delivery: scope and price, plan, build, test, hand over.",
+    "description_ar": "من طلب العميل لحد التسليم: النطاق والسعر، الخطة، التنفيذ، الاختبار، التسليم.",
+    "stages": [
+      {
+        "key": "scope",
+        "department": "sales",
+        "agent": "sales-manager",
+        "title": "Scope and quotation draft",
+        "title_ar": "النطاق ومسودة عرض السعر",
+        "deliver": "The scope: what the client asked for, the pages and features in and out of scope, a quotation draft (prices only from DATA, otherwise marked as missing), and the questions the client must answer."
+      },
+      {
+        "key": "plan",
+        "department": "operations",
+        "agent": "project-manager",
+        "title": "Project plan",
+        "title_ar": "خطة المشروع",
+        "deliver": "A plan built on the approved scope: milestones with tasks and durations, what is needed from the client and when, and the risks."
+      },
+      {
+        "key": "build",
+        "department": "engineering",
+        "agent": "wordpress-developer",
+        "title": "Build",
+        "title_ar": "التنفيذ",
+        "deliver": "The implementation for the approved plan: the steps, and the code drafts with where each goes and how to test it."
+      },
+      {
+        "key": "test",
+        "department": "engineering",
+        "agent": "wordpress-developer",
+        "title": "Test and review",
+        "title_ar": "الاختبار والمراجعة",
+        "deliver": "A test plan and checklist for the build against the approved scope: pages, forms, browsers and devices, speed, and what to record."
+      },
+      {
+        "key": "deliver",
+        "department": "operations",
+        "agent": "project-manager",
+        "title": "Delivery",
+        "title_ar": "التسليم",
+        "deliver": "The handover: a delivery checklist and a draft message to the client with what was delivered and exactly what the client must approve. A draft only; nothing is sent."
+      }
+    ]
+  },
+  {
+    "key": "website-change",
+    "name": "Change or fix on a client website",
+    "name_ar": "تعديل أو إصلاح على موقع عميل",
+    "description": "Build the change, test it, then hand it over to the client.",
+    "description_ar": "تنفيذ التعديل، اختباره، وبعدين تسليمه للعميل.",
+    "stages": [
+      {
+        "key": "build",
+        "department": "engineering",
+        "agent": "wordpress-developer",
+        "title": "Build",
+        "title_ar": "التنفيذ",
+        "deliver": "The change: the steps and the code drafts with where each goes and how to test it. Drafts only; nothing is applied to the live website."
+      },
+      {
+        "key": "test",
+        "department": "engineering",
+        "agent": "wordpress-developer",
+        "title": "Test",
+        "title_ar": "الاختبار",
+        "deliver": "A test checklist for the change: what to check, on which browsers and devices, and what could break."
+      },
+      {
+        "key": "deliver",
+        "department": "operations",
+        "agent": "project-manager",
+        "title": "Delivery",
+        "title_ar": "التسليم",
+        "deliver": "A short draft message to the client: what changed and what they should check. A draft only; nothing is sent."
+      }
+    ]
+  },
+  {
+    "key": "client-proposal",
+    "name": "Proposal for a new client",
+    "name_ar": "عرض لعميل جديد",
+    "description": "Research the client, write the proposal, then plan the kickoff.",
+    "description_ar": "بحث عن العميل، كتابة العرض، وبعدين خطة البداية.",
+    "stages": [
+      {
+        "key": "research",
+        "department": "sales",
+        "agent": "sales-researcher",
+        "title": "Client research",
+        "title_ar": "بحث عن العميل",
+        "deliver": "Research notes from DATA: the client's business, their current website, what they likely need. Mark facts and assessments."
+      },
+      {
+        "key": "proposal",
+        "department": "sales",
+        "agent": "sales-manager",
+        "title": "Proposal draft",
+        "title_ar": "مسودة العرض",
+        "deliver": "The proposal draft built on the approved research: the offer, the scope, prices only from DATA, and the next step. A draft only; nothing is sent."
+      },
+      {
+        "key": "kickoff",
+        "department": "operations",
+        "agent": "project-manager",
+        "title": "Kickoff plan",
+        "title_ar": "خطة البداية",
+        "deliver": "If the client accepts: the kickoff plan, the first milestones and what to ask the client for."
+      }
+    ]
+  }
+]

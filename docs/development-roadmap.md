@@ -21,9 +21,9 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | **12** | **AI workforce — employees take on the company's tasks** (CEO request 2026-12-31; was "more AI employees"), one part at a time: | **In progress** |
 | 12.1 | Give a task to an AI employee (or "hand out the overdue ones"); the employee delivers an output on the task; the CEO approves, asks for changes (with a note, the employee redoes it) or rejects; every version kept; notification with sound when an output is ready | ✅ Approved 2026-12-31 |
 | 12.2 | Projects follow their tasks (CEO request): tasks belong to milestones; a milestone with tasks is done when they all are; progress from tasks; a planning project starts when work starts; "ready to close" when everything is done (never closed by itself); a project's open tasks handed out to AI employees | ✅ Approved 2026-12-31 |
-| 12.3 | A team leader per department (Sales: Laila, Operations: Karim, Engineering: Youssef, Executive: Nour) hands out the department's tasks, follows up overdue ones daily and reports to the CEO | Done 2026-12-31, waiting for approval |
-| 12.4 | Handoffs between departments: task stage templates (e.g. Sales → Operations → Engineering → Review → Delivery); approving a stage's output moves the task to the next department, whose leader assigns it | Next |
-| 12.5 | New AI employees for the empty departments (Marketing, Support, Finance/HR/Admin), chosen from the real tasks, one at a time, toward the 25 planned | Planned |
+| 12.3 | A team leader per department (Sales: Laila, Operations: Karim, Engineering: Youssef, Executive: Nour) hands out the department's tasks, follows up overdue ones daily and reports to the CEO | ✅ Approved 2026-12-31 |
+| 12.4 | Handoffs between departments: task stage templates (e.g. Sales → Operations → Engineering → Review → Delivery); approving a stage's output moves the task to the next department, whose leader assigns it | Done 2026-12-31, waiting for approval |
+| 12.5 | New AI employees for the empty departments (Marketing, Support, Finance/HR/Admin), chosen from the real tasks, one at a time, toward the 25 planned | Next |
 | **13** | **Lead Generation Center, continued** ([vision](vision/lead-generation-center.md)) — was 11b.3–11b.5 | Planned |
 | 13.1 | Finding new leads from permitted public sources by country, city and industry, with campaigns and limits (the data provider is researched and chosen with the CEO first) | Planned |
 | 13.2 | Laila: outreach drafts and follow-ups, sent only after CEO approval | Planned |

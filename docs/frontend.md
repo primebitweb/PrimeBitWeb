@@ -224,3 +224,9 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 
 - Department page: **Team leader & follow-up** card (`components/departments/team-card.tsx`): leader select, team, the two switches (the box ticks at once and goes back if saving fails), lists of overdue / waiting for review / failed / unassigned / working tasks with links, **Follow up now** and its result. Viewers see the lists only.
 - Workflows: the `team_leads` step is described on the workflow page, and its report is shown in the run.
+
+## Handoffs between departments (Phase 12.4)
+
+- Task page, AI employee card: `components/tasks/stages.tsx` — template picker with its department chain, "first department starts" (token note), the stages as cards (number, title, department, AI employee, status; the current one highlighted), **Skip this stage**, **Remove the stages**.
+- Review: when another stage follows, **Approve and hand to <department>** with "starts on it right away"; on the last stage, "approve and mark the task done" is ticked. Each version shows its stage.
+- Task lists: "stage n/m · department" badge.

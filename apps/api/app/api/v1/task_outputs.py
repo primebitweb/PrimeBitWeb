@@ -26,7 +26,8 @@ from app.api.v1.tasks import get_or_404
 from app.core import audit
 from app.core.deps import AuthContext, get_db, require_permission
 from app.core.project_sync import after_task_change, task_state
-from app.models import OPEN_TASK_STATUSES, Agent, AgentTask, Task, TaskOutput, User
+from app.core import stages as stg
+from app.models import OPEN_TASK_STATUSES, Agent, AgentTask, Task, TaskOutput, TaskStage, User
 
 router = APIRouter(prefix="/tasks", tags=["tasks: AI employees"])
 READ = require_permission("tasks.read")
@@ -46,11 +47,13 @@ def agent_ref(a: Agent | None) -> dict | None:
     return {"id": str(a.id), "key": a.key, "name": a.name, "name_ar": a.name_ar} if a else None
 
 
-def output_out(o: TaskOutput, at: AgentTask | None, agents: dict, users: dict) -> dict[str, Any]:
+def output_out(o: TaskOutput, at: AgentTask | None, agents: dict, users: dict, stage_rows: dict | None = None) -> dict[str, Any]:
     rep = (at.report or {}) if at else {}
+    st = (stage_rows or {}).get(o.stage_id)
     checks = (at.checks or {}) if at else {}
     return {
         "id": str(o.id), "version": o.version, "status": o.status, "agent": agent_ref(agents.get(o.agent_id)),
+        "stage": {"id": str(st.id), "position": st.position, "title": st.title, "title_ar": st.title_ar} if st else None,
         "instructions": o.instructions, "review_note": o.review_note,
         "reviewed_by": user_ref(users[o.reviewed_by_user_id]).model_dump() if o.reviewed_by_user_id in users else None,
         "reviewed_at": o.reviewed_at, "requested_by": user_ref(users[o.requested_by_user_id]).model_dump() if o.requested_by_user_id in users else None,
@@ -73,11 +76,13 @@ def outputs_view(db: Session, t: Task) -> dict[str, Any]:
     users = {u.id: u for u in db.scalars(select(User).where(User.id.in_(uids)))} if uids else {}
     avail = available_agents(db)
     key, word = suggest_agent_key(t, set(avail))
+    stage_rows = {r.id: r for r in db.scalars(select(TaskStage).where(TaskStage.task_id == t.id))}
     return {
         "agent": agent_ref(agents.get(t.assignee_agent_id) or (db.get(Agent, t.assignee_agent_id) if t.assignee_agent_id else None)),
         "suggestion": {"agent": agent_ref(avail[key]), "because": word} if key else None,
         "available": [agent_ref(a) for a in sorted(avail.values(), key=lambda a: a.name)],
-        "outputs": [output_out(r, ats.get(r.agent_task_id), agents, users) for r in rows],
+        "outputs": [output_out(r, ats.get(r.agent_task_id), agents, users, stage_rows) for r in rows],
+        "stages": stg.view(db, t),   # Phase 12.4
     }
 
 
@@ -87,8 +92,9 @@ def _open_output(db: Session, t: Task) -> TaskOutput | None:
 
 def queue_output(db: Session, t: Task, agent: Agent, user: User, instructions: str | None, request: Request | None) -> TaskOutput:
     version = (db.scalar(select(func.max(TaskOutput.version)).where(TaskOutput.task_id == t.id)) or 0) + 1
+    st = stg.active_stage(db, t)
     out = TaskOutput(task_id=t.id, version=version, agent_id=agent.id, status="queued", instructions=instructions,
-                     requested_by_user_id=user.id)
+                     requested_by_user_id=user.id, stage_id=st.id if st else None)
     db.add(out)
     try:
         db.flush()
@@ -96,7 +102,8 @@ def queue_output(db: Session, t: Task, agent: Agent, user: User, instructions: s
         db.rollback()
         raise problem(409, "output_in_progress", "An output for this task is already waiting or being made") from None
     audit.record(db, "task.output_requested", request=request, user=user, entity_type="task", entity_id=t.id,
-                 details={"code": t.code, "version": version, "agent": agent.key, "instructions": (instructions or "")[:500] or None})
+                 details={"code": t.code, "version": version, "agent": agent.key, "instructions": (instructions or "")[:500] or None,
+                          **({"stage": st.key} if st else {})})
     return out
 
 
@@ -123,6 +130,8 @@ def set_agent(task_id: str, body: AgentIn, request: Request, auth: AuthContext =
         raise problem(409, "output_in_progress", "Wait for the current output before changing the AI employee")
     before = str(t.assignee_agent_id) if t.assignee_agent_id else None
     t.assignee_agent_id = agent.id if agent else None
+    if (st := stg.active_stage(db, t)) is not None:   # the current stage follows the CEO's choice
+        st.agent_id = t.assignee_agent_id
     audit.record(db, "task.agent_assigned", request=request, user=auth.user, entity_type="task", entity_id=t.id,
                  details={"code": t.code, "before": before, "agent": agent.key if agent else None})
     db.commit()
@@ -158,6 +167,7 @@ class ReviewIn(BaseModel):
     decision: Literal["approve", "changes", "reject"]
     note: str | None = Field(None, max_length=3000)
     close_task: bool = False     # approve and mark the task done
+    start_next: bool = True      # Phase 12.4: approving a stage's output starts the next stage's output (uses AI)
 
     _s = field_validator("note", mode="before")(lambda cls, v: (v.strip() or None) if isinstance(v, str) else v)
 
@@ -180,15 +190,28 @@ def review_output(task_id: str, output_id: uuid.UUID, body: ReviewIn, request: R
     out.review_note, out.reviewed_by_user_id, out.reviewed_at = body.note, auth.user.id, now
     closed = False
     state = task_state(t)
-    if body.decision == "approve" and body.close_task and t.status != "done":
+    # Phase 12.4: approving the current stage's output hands the task to the next stage's department
+    stage = stg.active_stage(db, t)
+    handed = None
+    if body.decision == "approve" and stage is not None and out.stage_id == stage.id:
+        _, handed = stg.finish_active(db, t, "done", user=auth.user, request=request)
+    staged_open = handed is not None
+    if body.decision == "approve" and body.close_task and t.status != "done" and not staged_open:
         t.status, t.completed_at, closed = "done", now, True
     audit.record(db, "task.output_reviewed", request=request, user=auth.user, entity_type="task", entity_id=t.id,
                  details={"code": t.code, "version": out.version, "decision": out.status, "note": (body.note or "")[:500] or None,
-                          "task_closed": closed})
+                          "task_closed": closed, **({"stage": stage.key} if stage is not None and out.stage_id == stage.id else {}),
+                          **({"handed_to": handed.key} if handed is not None else {})})
     db.flush()
     if closed:  # the project follows (milestone done, "ready to close")
         after_task_change(db, t, before=state, request=request, actor=auth.user)
     again = False
+    if (handed is not None and body.start_next and auth.can("agents.run") and t.assignee_agent_id is not None
+            and request.app.state.settings.ai_provider != "none"):
+        nxt_agent = db.get(Agent, t.assignee_agent_id)
+        if nxt_agent is not None and nxt_agent.key in available_agents(db):
+            queue_output(db, t, nxt_agent, auth.user, None, request)
+            again = True
     if body.decision == "changes":  # the same AI employee makes the next version with the note
         agent = db.get(Agent, out.agent_id) if out.agent_id else None
         if agent is not None and agent.key in available_agents(db) and t.status != "done":

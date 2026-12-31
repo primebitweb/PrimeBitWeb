@@ -12,7 +12,7 @@ from app.models.quotations import DISCOUNT_TYPES, QUOTATION_STATUSES, Quotation,
 from app.models.email import EMAIL_STATUSES, EmailMessage
 from app.models.push import PushSubscription
 from app.models.invoices import INVOICE_STATUSES, PAYMENT_METHODS, Invoice, InvoiceItem, Payment
-from app.models.tasks import OPEN_TASK_STATUSES, OUTPUT_STATUSES, TASK_STATUSES, Task, TaskOutput
+from app.models.tasks import OPEN_TASK_STATUSES, OUTPUT_STATUSES, STAGE_STATUSES, TASK_STATUSES, Task, TaskOutput, TaskStage
 from app.models.approvals import APPROVAL_STATUSES, RELATED_TYPES, ApprovalRequest, SystemControl
 from app.models.identity import Permission, Role, User, UserSession, role_permissions, user_roles
 from app.models.organization import AGENT_STATUSES, Agent, Department
@@ -77,6 +77,8 @@ __all__ = [
     "TASK_STATUSES",
     "Task",
     "TaskOutput",
+    "TaskStage",
+    "STAGE_STATUSES",
     "OUTPUT_STATUSES",
     "APPROVAL_STATUSES",
     "RELATED_TYPES",
