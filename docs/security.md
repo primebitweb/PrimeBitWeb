@@ -297,3 +297,8 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - Moving a task between departments never uses the AI and never contacts anyone. A stage's output is made only when the CEO asks (start on setup, on approval or by hand), and outputs stay drafts for review.
 - Permissions: setting, skipping or removing stages needs `tasks.manage`; starting an output needs `agents.run`; approving (which hands the task on) needs `approvals.decide`. Each handoff is audited: `task.stages_set`, `task.stage_started` (as the receiving team leader), `task.stage_done`, `task.stage_skipped`, `task.stages_removed`.
 - Stages are copied onto the task when set, so editing a template never moves a task that is under way. Only one stage can be active per task (database constraint).
+
+## New AI employees (Phase 12.5)
+
+- Mariam, Hassan and Mona are seeded as drafts. They have no external permissions: publishing, contacting a client, sending or paying is not possible, and would still need the CEO's approval.
+- The new agent permission `finance.read` (read group) lets Mona's `finance.overview` tool read issued unpaid invoices, sent quotations and the payments of the last 30 days. The tool returns customer names, codes, amounts and dates only. It never returns email addresses, phone numbers or payment references.

@@ -424,6 +424,42 @@ def services_catalog(ctx: ToolContext) -> dict[str, Any]:
             "note": "pricing: fixed = the price; starting_from = minimum; hourly / monthly / yearly = per hour / month / year"}
 
 
+def finance_overview(ctx: ToolContext) -> dict[str, Any]:
+    """Money in and owed (Phase 12.5): issued invoices not fully paid, sent quotations, payments in the last 30 days,
+    drafts waiting. Customer names and amounts only: never emails, phones or payment references."""
+    from app.models import Invoice, Payment, Quotation
+
+    db, today = ctx.db, ctx.today
+    unpaid = list(db.scalars(select(Invoice).where(Invoice.status == "issued", Invoice.amount_paid < Invoice.total)
+                             .order_by(Invoice.due_date, Invoice.number).limit(40)))
+
+    def inv(i: Invoice) -> dict[str, Any]:
+        r = {"code": i.code, "customer": i.customer_name, "title": i.title, "currency": i.currency, "total": _money(i.total),
+             "paid": _money(i.amount_paid), "left": _money(i.total - i.amount_paid), "due_date": _iso(i.due_date)}
+        if i.due_date and i.due_date < today:
+            r["days_overdue"] = (today - i.due_date).days
+        return r
+
+    sent = list(db.scalars(select(Quotation).where(Quotation.status == "sent").order_by(Quotation.valid_until).limit(30)))
+    since = today - timedelta(days=30)
+    paid = db.execute(select(Invoice.currency, func.sum(Payment.amount), func.count()).join(Invoice, Payment.invoice_id == Invoice.id)
+                      .where(Payment.paid_on >= since).group_by(Invoice.currency)).all()
+    owed: dict[str, Decimal] = {}
+    for i in unpaid:
+        owed[i.currency] = owed.get(i.currency, Decimal(0)) + (i.total - i.amount_paid)
+    return {
+        "unpaid_invoices": [inv(i) for i in unpaid],
+        "owed_total": {c: _money(v) for c, v in owed.items()},
+        "overdue_count": sum(1 for i in unpaid if i.due_date and i.due_date < today),
+        "sent_quotations": [{"code": q.code, "customer": q.customer_name, "title": q.title, "currency": q.currency, "total": _money(q.total),
+                             "valid_until": _iso(q.valid_until), **({"expired_days_ago": (today - q.valid_until).days} if q.valid_until < today else {})}
+                            for q in sent],
+        "payments_last_30_days": {c: {"amount": _money(v), "count": n} for c, v, n in paid},
+        "draft_invoices": db.scalar(select(func.count()).select_from(Invoice).where(Invoice.status == "draft")) or 0,
+        "draft_quotations": db.scalar(select(func.count()).select_from(Quotation).where(Quotation.status == "draft")) or 0,
+    }
+
+
 def website_check(ctx: ToolContext) -> dict[str, Any]:
     """The public website saved on the lead: a few pages read safely (see app/ai/webcheck.py)."""
     x = ctx.db.get(Lead, ctx.lead_id)
@@ -473,6 +509,7 @@ TOOLS: list[Tool] = [
     Tool("site.audit", "research.public", "The project client's public website: WordPress, plugins, security headers, speed, SEO (only for a task about a project)",
          site_audit, needs_project=True),
     Tool("services.catalog", "company.read", "PrimeBitWeb's services and packages with their prices", services_catalog),
+    Tool("finance.overview", "finance.read", "Unpaid invoices (overdue first), sent quotations, payments in the last 30 days, drafts waiting", finance_overview),
     Tool("activity.recent", "audit.read", "What happened in the company in the period (from the activity log, without sign-ins)", activity_recent),
 ]
 BY_KEY = {t.key: t for t in TOOLS}

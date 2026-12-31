@@ -141,7 +141,7 @@ def test_signed_in_user_can_use_protected_routes(client):
     assert client.get("/api/v1/auth/me").json()["email"] == CEO[0]
     ov = client.get("/api/v1/system/overview").json()
     assert ov["schema_revision"] == ov["schema_head"] and ov["schema_up_to_date"] is True
-    assert ov["counts"]["users"] == 2 and ov["counts"]["agents"] == 5
+    assert ov["counts"]["users"] == 2 and ov["counts"]["agents"] == 8
 
 
 def test_viewer_is_denied_audit_log_and_denial_is_audited(client, db):

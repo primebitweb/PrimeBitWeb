@@ -14,6 +14,7 @@ AGENT_PERMISSIONS: list[dict] = [
     # read company data
     {"key": "company.read", "group": "read", "requires_approval": False},
     {"key": "audit.read", "group": "read", "requires_approval": False},
+    {"key": "finance.read", "group": "read", "requires_approval": False},   # Phase 12.5: invoices, quotations, payments (no contact details)
     # prepare work (stays inside the platform as drafts)
     {"key": "drafts.create", "group": "prepare", "requires_approval": False},
     {"key": "research.public", "group": "prepare", "requires_approval": False},

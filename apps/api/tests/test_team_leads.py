@@ -73,7 +73,8 @@ def add(db, title, days=-1):
 def test_default_team_leaders(db):
     leads = {d.key: db.get(Agent, d.head_agent_id).key if d.head_agent_id else None for d in db.scalars(select(Department))}
     assert leads["executive"] == "executive-assistant" and leads["sales"] == "sales-manager"
-    assert leads["operations"] == "project-manager" and leads["engineering"] == "wordpress-developer" and leads["marketing"] is None
+    assert leads["operations"] == "project-manager" and leads["engineering"] == "wordpress-developer"
+    assert leads["marketing"] == "marketing-specialist" and leads["support"] == "support-specialist" and leads["finance-hr-admin"] == "finance-admin"
 
 
 def test_followup_hands_out_within_the_team(url, db):

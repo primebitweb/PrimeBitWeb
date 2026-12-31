@@ -62,8 +62,8 @@ def test_ceo_dashboard_has_real_numbers(url, db):
     assert d["unread_notifications"] == 1
     assert [x["key"] for x in d["departments"]][:2] == ["executive", "sales"]
     assert {x["key"]: x["agent_count"] for x in d["departments"]}["sales"] == 2
-    assert sum(x["agent_count"] for x in d["departments"]) == 5
-    assert d["agents"]["total"] == 5 and d["agents"]["by_status"] == {"draft": 5}
+    assert sum(x["agent_count"] for x in d["departments"]) == 8
+    assert d["agents"]["total"] == 8 and d["agents"]["by_status"] == {"draft": 8}
     assert all(a["model_configured"] is False for a in d["agents"]["items"])
     assert d["users"] == {"total": 2, "active": 2}
     sec = d["security"]
@@ -83,7 +83,7 @@ def test_dashboard_reflects_database_changes(url, db):
     db.execute(update(Agent).where(Agent.key == "project-manager").values(status="paused"))
     db.commit()
     try:
-        assert c.get("/api/v1/dashboard/summary").json()["agents"]["by_status"] == {"draft": 4, "paused": 1}
+        assert c.get("/api/v1/dashboard/summary").json()["agents"]["by_status"] == {"draft": 7, "paused": 1}
     finally:
         db.execute(update(Agent).where(Agent.key == "project-manager").values(status="draft"))
         db.commit()
