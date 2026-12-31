@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordMessages } from "@/components/messages/messages";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
@@ -212,6 +213,12 @@ export function InvoiceView({ invoiceId }: { invoiceId: string }) {
       {error && <p role="alert" className="text-sm text-danger print:hidden">{error}</p>}
       {sentInfo && <SentNotice s={sentInfo} />}
       {inv.status !== "draft" && <p className="text-xs text-muted print:hidden">{t("iLockedNote")}</p>}
+
+      {inv.status === "issued" && Number(inv.amount_paid) < Number(inv.total) && (
+        <div className="print:hidden">
+          <RecordMessages target={{ invoice_id: inv.id }} kinds={["payment_reminder"]} testId="invoice-messages" />
+        </div>
+      )}
 
       {paying && (
         <Card title={t("iRecordPayment")} className="print:hidden">

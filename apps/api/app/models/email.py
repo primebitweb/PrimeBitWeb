@@ -13,7 +13,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base, Timestamps, UUIDPrimaryKey
 
 EMAIL_STATUSES = ("queued", "sent", "failed")
-EMAIL_KINDS = ("test", "notification", "quotation", "invoice")
+EMAIL_KINDS = ("test", "notification", "quotation", "invoice", "message")   # message: Phase 13.2
 MAX_EMAIL_ATTEMPTS = 4
 
 
@@ -21,7 +21,7 @@ class EmailMessage(UUIDPrimaryKey, Timestamps, Base):
     __tablename__ = "email_messages"
     __table_args__ = (
         CheckConstraint("status IN ('queued', 'sent', 'failed')", name="status_valid"),
-        CheckConstraint("kind IN ('test', 'notification', 'quotation', 'invoice')", name="kind_valid"),
+        CheckConstraint("kind IN ('test', 'notification', 'quotation', 'invoice', 'message')", name="kind_valid"),
         Index("ix_email_messages_entity", "entity_type", "entity_id"),
         CheckConstraint("position('@' in to_address) > 1", name="to_has_at"),
         CheckConstraint("attempts >= 0", name="attempts_not_negative"),

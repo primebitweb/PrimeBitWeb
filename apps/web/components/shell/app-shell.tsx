@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  IconActivity, IconBot, IconFileText, IconGlobe,
+  IconActivity, IconBot, IconFileText, IconGlobe, IconMail,
   IconReceipt,
   IconChart,
   IconChevron,
@@ -62,6 +62,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/agents", label: "navAgents", icon: IconBot, permission: "agents.read" },
       { href: "/workflows", label: "navWorkflows", icon: IconWorkflow, permission: "workflows.read" },
       { href: "/approvals", label: "navApprovals", icon: IconShieldCheck, permission: "approvals.read" },
+      { href: "/messages", label: "navMessages", icon: IconMail, permission: "approvals.read" },
       { href: "/ai", label: "navAI", icon: IconSparkle, permission: "ai.read" },
     ],
   },

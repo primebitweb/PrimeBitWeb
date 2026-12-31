@@ -309,3 +309,29 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - Scanning and previewing change nothing. Importing adds leads only. It never adds a lead whose phone, email or website is on the do-not-contact list, never adds the same place twice (`leads.external_ref` is unique), and skips duplicates of existing leads. Limits apply per import, per campaign and per day. Imports stop during the emergency stop.
 - Nothing contacts anyone. "Improve website" campaigns read each new lead's public website with the Phase 11b.2 analysis (robots.txt respected, public addresses only, page and size limits).
 - Permissions: `leads.read` to see campaigns; `leads.manage` to create them, run them, change them or delete them. Every action is audited (`lead_campaign.*`).
+
+## Messages by AI employees (Phase 13.2)
+
+**Approvals**
+- Every message goes out only through an approval request (`email.send`). It is used once, through `consume_approval`, which checks the payload hash, the emergency stop and the expiry. If the mail server refuses, the approval stays usable, so the message can be sent again.
+- Editing a message cancels its request and creates a new one for exactly the edited text.
+
+**Who may send**
+- Employees may send only after the CEO turns sending on for them (employee page). That adds the `email.send` permission; turning it off removes it.
+- Each employee can write only the kinds of message of its job, to the matching records.
+
+**Automatic sending**
+- It is a standing approval. The CEO gives it explicitly (`confirm_auto`, needs `approvals.decide`), and it is recorded with his name.
+- Within a daily limit, each automatic message gets its own approval request. The request is approved "by standing approval", with the name of the person who granted it.
+- It stops during the emergency stop or when the email isn't configured; past the limit, messages wait for the CEO.
+
+**Never sent**
+- To do-not-contact addresses. This is checked again right before sending.
+- When the address is missing, or when it is a second first message to the same lead.
+
+**Opt-out**
+- The opt-out link is a random token per message, served on the public intake path. It only adds the address to do-not-contact.
+
+**Writing**
+- Writing uses the AI with the record's facts only: no contact details of others, and bank details only from `COMPANY_PAYMENT_INFO` for reminders.
+- Every step is audited (`message.*`, `agent.messaging_changed`, `approval.*`).

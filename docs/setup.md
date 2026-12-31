@@ -354,6 +354,32 @@ The source is **Overture Maps Foundation**'s open places data: businesses only, 
 - Nothing contacts anyone. Messages to leads come in Phase 13.2, always after your approval (or, if you allow it for one employee, automatically within limits).
 - `.env`: `OVERTURE_RELEASE` is empty = the latest release; `LEADS_DAILY_IMPORT_LIMIT`.
 
+## 3aa. Messages by AI employees (from Phase 13.2)
+
+Each AI employee writes only the messages its job covers:
+
+| Employee | Messages | To |
+|---|---|---|
+| Laila (Sales) | first message, follow-up | a lead |
+| Hassan (Support) | support reply (you write what the client asked) | a client or a lead |
+| Mona (Finance) | payment reminder | an issued, unpaid invoice's customer |
+| Karim (Operations) | delivery message | a project's client |
+
+- **Turn it on per employee:** employee page → **Sending messages**:
+  - *Doesn't send* (default);
+  - *Sends after my approval*: each message waits for you, with a notification with sound; it goes out the moment you approve it, on the message or on the approvals page;
+  - *Sends by itself, within a daily limit*: a standing approval you confirm explicitly. Past the limit, messages wait for you.
+  - This exception to "every external message needs the CEO's approval" is yours to give, one employee at a time.
+- **Write:** on a lead, client, invoice or project page → **Messages from AI employees** → the employee's button. On a campaign's page, **Laila: write first messages to n leads** queues up to 50.
+- **Review:** the message page shows the subject and the text (you can edit both), and the writer's assumptions and questions. **Approve and send** sends exactly what you see; **Reject** asks why. The **Messages** page lists everything, waiting first.
+- **Never sent:**
+  - to the do-not-contact list;
+  - without an email address;
+  - during the emergency stop;
+  - twice as a first message.
+- **Opt-out:** first messages and follow-ups end with an opt-out line. When the website form is online (Tailscale Funnel), a link is added; opening it adds the address to do-not-contact and stops any message waiting for it. Replies come to `COMPANY_EMAIL` (Reply-To); the system doesn't read the inbox yet.
+- **After a first message:** the lead moves to *contacted*, gets an email activity, and a follow-up date 4 days later.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

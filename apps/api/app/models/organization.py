@@ -84,6 +84,8 @@ class Agent(UUIDPrimaryKey, Timestamps, Base):
     tools: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     permissions: Mapped[list[Any]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
     memory_config: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+    # Phase 13.2: sending messages {"mode": "approval" | "auto", "daily_limit": n, "auto_by": user id, "auto_at": iso}; null = off
+    messaging: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="draft", index=True)
 
     department: Mapped[Department] = relationship(back_populates="agents", foreign_keys=[department_id])

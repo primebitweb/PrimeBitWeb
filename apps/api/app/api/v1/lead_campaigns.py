@@ -73,7 +73,7 @@ def out(db: Session, c: LeadCampaign, request: Request, full: bool = False) -> d
         d.update(scan=c.scan, preview=c.preview, last_import=c.last_import, room=lf.room(db, s, c),
                  created_by=user_ref(creator).model_dump() if creator else None,
                  leads=[{"id": str(x.id), "name": x.name, "score": x.score, "priority": x.priority, "stage": x.stage,
-                         "website": x.website, "phone": x.phone, "industry": x.industry, "analyzed": x.analyzed_at is not None}
+                         "website": x.website, "phone": x.phone, "email": x.email, "industry": x.industry, "analyzed": x.analyzed_at is not None}
                         for x in leads])
     return d
 

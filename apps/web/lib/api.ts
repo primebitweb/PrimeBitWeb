@@ -535,6 +535,37 @@ export const mergeLead = (id: string, otherId: string) => apiPost<LeadDetail>(`$
 // Reading a website takes up to about a minute (a few pages, 10 s each at most).
 export const analyzeLead = (id: string) => apiFetch<LeadDetail>(`${leadPath(id)}/analyze`, { method: "POST" }, 120_000);
 export const findingsFromResearch = (id: string) => apiPost<{ task: string; added: number; already: number }>(`${leadPath(id)}/findings/from-research`);
+// ---------- messages by AI employees (Phase 13.2) ----------
+export type MessageKind = "outreach" | "follow_up" | "support_reply" | "payment_reminder" | "delivery";
+export type MessageStatus = "queued" | "drafting" | "draft_failed" | "pending_approval" | "sent" | "send_failed" | "rejected" | "cancelled" | "expired";
+export type OutMessage = {
+  id: string; code: string; kind: MessageKind; status: MessageStatus; auto: boolean;
+  agent: { key: string; name: string; name_ar: string | null } | null;
+  target: { type: "lead" | "client" | "invoice" | "project"; id: string; name: string; link: string } | null;
+  to_email: string; to_name: string | null; language: "ar" | "en"; instructions: string | null; subject: string | null; body: string | null;
+  notes: { assumptions: string[]; questions: string[] } | null; error_code: string | null; error_message: string | null;
+  approval: { id: string; code: string; status: string; expires_at: string; note: string | null } | null;
+  decided_by: UserRef | null; created_at: string; drafted_at: string | null; sent_at: string | null;
+};
+export type MessageTarget = { lead_id?: string; client_id?: string; invoice_id?: string; project_id?: string };
+export type MessagingMode = "off" | "approval" | "auto";
+export type AgentMessaging = {
+  mode: MessagingMode; daily_limit: number; auto_by: UserRef | null; auto_at: string | null; kinds: MessageKind[]; sent_auto_today: number; email_configured: boolean;
+};
+export const listMessages = (q: MessageTarget & { status?: string } = {}) => {
+  const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]);
+  return apiGet<OutMessage[]>(`/messages${p.size ? `?${p}` : ""}`);
+};
+export const getMessage = (id: string) => apiGet<OutMessage>(`/messages/${encodeURIComponent(id)}`);
+export const writeMessage = (body: MessageTarget & { kind: MessageKind; instructions?: string | null }) => apiPost<OutMessage>("/messages", body);
+export const writeMessages = (lead_ids: string[], kind: "outreach" | "follow_up" = "outreach") =>
+  apiPost<{ queued: number; codes: string[]; skipped: { lead_id: string; name: string | null; reason: string }[] }>("/messages/bulk", { lead_ids, kind });
+export const sendMessage = (id: string, body: { subject?: string; body?: string }) => apiFetch<OutMessage>(`/messages/${encodeURIComponent(id)}/send`, { method: "POST", body: JSON.stringify(body) }, 30000);
+export const rejectMessage = (id: string, note: string) => apiPost<OutMessage>(`/messages/${encodeURIComponent(id)}/reject`, { note });
+export const getAgentMessaging = (key: string) => apiGet<AgentMessaging>(`/agents/${encodeURIComponent(key)}/messaging`);
+export const setAgentMessaging = (key: string, body: { mode: MessagingMode; daily_limit: number; confirm_auto?: boolean }) =>
+  apiFetch<AgentMessaging>(`/agents/${encodeURIComponent(key)}/messaging`, { method: "PUT", body: JSON.stringify(body) });
+
 // ---------- lead campaigns (Phase 13.1) ----------
 export type CampaignGoal = "no_website" | "improve_website" | "partners";
 export type CampaignJob = "idle" | "scanning" | "previewing" | "importing" | "failed";
@@ -565,7 +596,7 @@ export type LeadCampaignDetail = LeadCampaign & {
   last_import: { added: number; eligible: number; analyzed: number; skipped: { known: number; duplicate: number; do_not_contact: number } } | null;
   room: { run: number; campaign_left: number; today_left: number };
   created_by: UserRef | null;
-  leads: { id: string; name: string; score: number | null; priority: string; stage: string; website: string | null; phone: string | null; industry: string | null; analyzed: boolean }[];
+  leads: { id: string; name: string; score: number | null; priority: string; stage: string; website: string | null; phone: string | null; email: string | null; industry: string | null; analyzed: boolean }[];
 };
 export type CampaignInput = {
   name: string; goal: CampaignGoal; city: string; industries: string[]; require_contact?: boolean; analyze_websites?: boolean;

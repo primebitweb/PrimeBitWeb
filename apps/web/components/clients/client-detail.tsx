@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordMessages } from "@/components/messages/messages";
 import { QuotationsCard } from "@/components/quotations/quotations-card";
 import { InvoicesCard } from "@/components/invoices/invoices-card";
 import Link from "next/link";
@@ -344,6 +345,10 @@ export function ClientDetail({ clientId }: { clientId: string }) {
           <ClientProjects client={c} />
           <p className="border border-dashed border-border p-3 text-sm text-muted">{t("clComingLinks")}</p>
         </div>
+      </div>
+
+      <div className="mt-6">
+        <RecordMessages target={{ client_id: c.id }} kinds={["support_reply"]} testId="client-messages" />
       </div>
 
       <div className="mt-6">

@@ -25,9 +25,9 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | 12.4 | Handoffs between departments: task stage templates (e.g. Sales → Operations → Engineering → Review → Delivery); approving a stage's output moves the task to the next department, whose leader assigns it | ✅ Approved 2026-12-31 |
 | 12.5 | New AI employees for the empty departments: Mariam (Marketing), Hassan (Support), Mona (Finance & Admin, reads invoices / quotations / payments); support request stage template. More employees later, one at a time, from the real tasks | ✅ Approved 2026-12-31 |
 | **13** | **Lead Generation Center, continued** ([vision](vision/lead-generation-center.md)) — was 11b.3–11b.5 | **In progress** |
-| 13.1 | Finding new leads in public data: Overture Maps places (chosen with the CEO: free, open license, storable), campaigns by city, industry and goal (no website / website to improve / partner companies), scan → preview → import, limits, no duplicates, do-not-contact respected | Done 2026-12-31, waiting for approval |
-| 13.2 | Messages to leads and clients by each employee's job (Laila: outreach and follow-ups; Hassan: support replies; Mona: payment reminders; Karim: delivery messages), each sent after CEO approval, or automatically within limits for an employee the CEO allows (CEO request 2026-12-31) | Next |
-| 13.3 | Lead generation reports | Planned |
+| 13.1 | Finding new leads in public data: Overture Maps places (chosen with the CEO: free, open license, storable), campaigns by city, industry and goal (no website / website to improve / partner companies), scan → preview → import, limits, no duplicates, do-not-contact respected | ✅ Approved 2026-12-31 |
+| 13.2 | Messages to leads and clients by each employee's job (Laila: outreach and follow-ups; Hassan: support replies; Mona: payment reminders; Karim: delivery messages), each sent after CEO approval, or automatically within limits for an employee the CEO allows (CEO request 2026-12-31) | Done 2026-12-31, waiting for approval |
+| 13.3 | Lead generation reports | Next |
 | **14** | **Final quality assurance** | Planned |
 | Later | Ideas mentioned, not scheduled: PDF attachments for quotations/invoices, automatic monthly/yearly plans, Nour reading finance data, email digest, client payment reminders (with approval), moving to a server + domain | — |
 

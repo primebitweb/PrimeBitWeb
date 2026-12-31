@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordMessages } from "@/components/messages/messages";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
@@ -508,6 +509,10 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
             )}
           </Card>
         </div>
+      </div>
+
+      <div className="mt-6">
+        <RecordMessages target={{ project_id: p.id }} kinds={["delivery"]} testId="project-messages" />
       </div>
 
       <div className="mt-6">

@@ -1,0 +1,273 @@
+"""Phase 13.2: messages to leads and clients by each employee's job — written by the AI, sent only with an approval
+(the CEO's on the message or on the approvals page, or a standing one in auto mode within a daily limit)."""
+
+import json
+import threading
+from datetime import date, timedelta
+from decimal import Decimal
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, delete, select, update
+from sqlalchemy.orm import Session
+
+from app.cli import create_user
+from app.core import messaging as mg
+from app.core.approvals import get_controls
+from app.core.config import Settings
+from app.main import create_app
+from app.models import (Agent, AgentTask, AIRun, ApprovalRequest, AuditLog, Client, DoNotContact, EmailMessage, Invoice, Lead,
+                        LeadActivity, LeadFinding, OutboundMessage)
+from app.api.v1 import messages as api
+from tests.conftest import needs_db, temp_database
+from tests.test_email import SMTP_PASS, SMTP_USER, FakeSMTP, smtp_port  # noqa: F401
+
+pytestmark = needs_db
+CEO = ("ceo@primebitweb.com", "Correct-Horse-Battery-9")
+VIEWER = ("viewer@primebitweb.com", "Another-Long-Pass-42")
+ORIGIN = {"Origin": "http://localhost:3000"}
+KEY = "freellmapi-test-key-1234567890"
+M = "/api/v1/messages"
+
+
+class Model(BaseHTTPRequestHandler):
+    seen: list = []
+
+    def log_message(self, *a):
+        pass
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
+        Model.seen.append(body)
+        rep = {"subject": "موقع لمطعم الأمل", "body": "أهلاً أستاذ أحمد،\n\nلاحظنا إن مطعمكم ملوش موقع. نقدر نعمل لكم موقع بسيط.\n\nليلى — PrimeBitWeb",
+               "assumptions": ["الاسم من البيانات"], "questions": []}
+        raw = json.dumps({"model": "m", "choices": [{"message": {"role": "assistant", "content": json.dumps(rep, ensure_ascii=False)}, "finish_reason": "stop"}],
+                          "usage": {"prompt_tokens": 300, "completion_tokens": 120, "total_tokens": 420}}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(raw)))
+        self.end_headers()
+        self.wfile.write(raw)
+
+
+@pytest.fixture(scope="module")
+def model():
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Model)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{srv.server_address[1]}/v1"
+    srv.shutdown()
+
+
+@pytest.fixture(scope="module")
+def url():
+    with temp_database("test_messages") as u:
+        eng = create_engine(u)
+        with Session(eng) as db:
+            create_user(db, CEO[0], "Test CEO", CEO[1], ["ceo"])
+            create_user(db, VIEWER[0], "Test Viewer", VIEWER[1], ["viewer"])
+            db.commit()
+        eng.dispose()
+        yield u
+
+
+@pytest.fixture
+def env(url, model, smtp_port, monkeypatch):
+    s = Settings(app_env="test", database_url=url, workflow_worker=False, ai_provider="freellmapi", ai_base_url=model, ai_api_key=KEY,
+                 ai_model="auto", smtp_host="127.0.0.1", smtp_port=smtp_port, smtp_security="none", smtp_username=SMTP_USER,
+                 smtp_password=SMTP_PASS, smtp_timeout_seconds=3, company_email="office@primebitweb.test",
+                 intake_key="k" * 20, intake_public_url="https://pc.example.ts.net:8443/intake", company_payment_info="InstaPay: primebitweb@instapay")
+    monkeypatch.setattr(api.mg, "kick", lambda e, st: None)
+    eng = create_engine(url)
+    with Session(eng) as db:
+        for m in (OutboundMessage, EmailMessage, ApprovalRequest, AgentTask, AIRun, LeadActivity, LeadFinding, Lead, DoNotContact, Invoice, Client):
+            db.execute(delete(m))
+        db.execute(update(Agent).where(Agent.key.in_(("sales-manager", "finance-admin", "support-specialist", "project-manager")))
+                   .values(status="active", messaging=None, permissions=["company.read", "drafts.create"]))
+        c = get_controls(db)
+        c.emergency_stop, c.ai_paused, c.emergency_reason = False, False, None
+        db.commit()
+        FakeSMTP.received.clear()
+        FakeSMTP.rcpts.clear()
+        FakeSMTP.refuse_rcpt = False
+        yield {"db": db, "s": s, "eng": eng}
+    eng.dispose()
+
+
+def client(s, who=CEO):
+    c = TestClient(create_app(s))
+    assert c.post("/api/v1/auth/login", json={"email": who[0], "password": who[1]}, headers=ORIGIN).status_code == 200
+    return c
+
+
+def lead(db, email="owner@amal.example", name="مطعم الأمل"):
+    x = Lead(name=name, contact_name="أحمد", email=email, source="public_data", stage="new", industry="Restaurants & cafés",
+             score_reasons=[{"factor": "No website of its own", "points": 40, "basis": "verified"}])
+    db.add(x)
+    db.flush()
+    db.add(LeadFinding(lead_id=x.id, area="business", basis="verified", statement="المطعم ملوش موقع، عنده صفحة فيسبوك بس",
+                       source_url="https://www.facebook.com/amal"))
+    db.commit()
+    return x
+
+
+def run(e):
+    return mg.process_queue(e["eng"], e["s"])
+
+
+def test_off_by_default_and_settings(env):
+    c = client(env["s"])
+    x = lead(env["db"])
+    assert c.post(M, json={"kind": "outreach", "lead_id": str(x.id)}, headers=ORIGIN).json()["detail"]["code"] == "agent_cannot_send"
+    v = client(env["s"], VIEWER)
+    assert v.put("/api/v1/agents/sales-manager/messaging", json={"mode": "approval"}, headers=ORIGIN).status_code == 403
+    assert c.put("/api/v1/agents/wordpress-developer/messaging", json={"mode": "approval"}, headers=ORIGIN).json()["detail"]["code"] == "agent_has_no_messages"
+    assert c.put("/api/v1/agents/sales-manager/messaging", json={"mode": "auto"}, headers=ORIGIN).json()["detail"]["code"] == "confirm_required"
+    r = c.put("/api/v1/agents/sales-manager/messaging", json={"mode": "approval", "daily_limit": 10}, headers=ORIGIN).json()
+    assert r["mode"] == "approval" and r["kinds"] == ["outreach", "follow_up"] and r["email_configured"] is True
+    env["db"].expire_all()
+    assert "email.send" in env["db"].scalar(select(Agent).where(Agent.key == "sales-manager")).permissions
+    c.put("/api/v1/agents/sales-manager/messaging", json={"mode": "off"}, headers=ORIGIN)
+    env["db"].expire_all()
+    assert "email.send" not in env["db"].scalar(select(Agent).where(Agent.key == "sales-manager")).permissions
+    assert env["db"].scalar(select(AuditLog).where(AuditLog.action == "agent.messaging_changed")) is not None
+
+
+def test_outreach_with_approval_edit_and_follow_up(env):
+    db, s = env["db"], env["s"]
+    c = client(s)
+    c.put("/api/v1/agents/sales-manager/messaging", json={"mode": "approval"}, headers=ORIGIN)
+    x = lead(db)
+    m = c.post(M, json={"kind": "outreach", "lead_id": str(x.id)}, headers=ORIGIN).json()
+    assert m["status"] == "queued" and m["agent"]["key"] == "sales-manager" and m["to_email"] == "owner@amal.example"
+    assert c.post(M, json={"kind": "outreach", "lead_id": str(x.id)}, headers=ORIGIN).json()["detail"]["code"] == "message_in_progress"
+    Model.seen.clear()
+    assert run(env) == 1
+    prompt = Model.seen[-1]["messages"][-1]["content"]
+    assert "المطعم ملوش موقع" in prompt and "services" in prompt and "office@primebitweb.test" in prompt
+    m = c.get(f"{M}/{m['id']}").json()
+    assert m["status"] == "pending_approval" and m["subject"] == "موقع لمطعم الأمل" and m["approval"]["status"] == "pending"
+    r = db.get(ApprovalRequest, m["approval"]["id"])
+    assert r.action == "email.send" and r.requested_by_agent_id is not None and r.related_type == "message"
+    assert not FakeSMTP.received                                         # nothing sent without approval
+    # the CEO edits the subject and sends: the edited text gets its own approval
+    sent = c.post(f"{M}/{m['id']}/send", json={"subject": "موقع إلكتروني لمطعم الأمل"}, headers=ORIGIN).json()
+    assert sent["status"] == "sent" and sent["approval"]["id"] != m["approval"]["id"] and sent["approval"]["status"] == "executed"
+    db.expire_all()
+    assert db.get(ApprovalRequest, m["approval"]["id"]).status == "cancelled"
+    mail = FakeSMTP.received[-1]
+    text = mail.get_payload(decode=True).decode() if not mail.is_multipart() else mail.get_payload(0).get_payload(decode=True).decode()
+    assert mail["Subject"] and "office@primebitweb.test" in mail["Reply-To"] and "«إلغاء»" in text
+    assert "https://pc.example.ts.net:8443/intake/unsubscribe?t=" in text
+    x = db.get(Lead, x.id)
+    assert x.stage == "contacted" and x.next_follow_up_at is not None
+    assert db.scalar(select(LeadActivity).where(LeadActivity.lead_id == x.id, LeadActivity.kind == "email")) is not None
+    assert db.scalar(select(EmailMessage).where(EmailMessage.kind == "message")).status == "sent"
+    # a second first message is refused; a follow-up is fine and goes through the approvals page
+    assert c.post(M, json={"kind": "outreach", "lead_id": str(x.id)}, headers=ORIGIN).json()["detail"]["code"] == "already_contacted"
+    f = c.post(M, json={"kind": "follow_up", "lead_id": str(x.id)}, headers=ORIGIN).json()
+    run(env)
+    f = c.get(f"{M}/{f['id']}").json()
+    assert "previous_messages" in Model.seen[-1]["messages"][-1]["content"]
+    assert c.post(f"/api/v1/approvals/{f['approval']['id']}/approve", json={}, headers=ORIGIN).status_code == 200
+    assert c.get(f"{M}/{f['id']}").json()["status"] == "sent" and len(FakeSMTP.received) == 2
+
+
+def test_auto_payment_reminders_within_the_daily_limit(env):
+    db, s = env["db"], env["s"]
+    c = client(s)
+    c.put("/api/v1/agents/finance-admin/messaging", json={"mode": "auto", "daily_limit": 1, "confirm_auto": True}, headers=ORIGIN)
+
+    def inv(email, paid="0"):
+        i = Invoice(title="SEO plan", status="issued", customer_name="Nile Shop", customer_email=email, currency="EGP", language="ar",
+                    issue_date=date.today() - timedelta(days=30), due_date=date.today() - timedelta(days=5), discount_type="none",
+                    discount_value=0, tax_rate=0, subtotal=Decimal(6500), discount_amount=0, tax_amount=0, total=Decimal(6500), amount_paid=Decimal(paid))
+        db.add(i)
+        db.commit()
+        return i
+
+    a, b, paid = inv("pay@nile.example"), inv("pay2@nile.example"), inv("x@nile.example", "6500")
+    assert c.post(M, json={"kind": "payment_reminder", "invoice_id": str(paid.id)}, headers=ORIGIN).json()["detail"]["code"] == "invoice_paid"
+    m1 = c.post(M, json={"kind": "payment_reminder", "invoice_id": str(a.id)}, headers=ORIGIN).json()
+    m2 = c.post(M, json={"kind": "payment_reminder", "invoice_id": str(b.id)}, headers=ORIGIN).json()
+    run(env)
+    p = Model.seen[-1]["messages"][-1]["content"]
+    assert "InstaPay" in p and '"days_overdue":5' in p
+    m1, m2 = c.get(f"{M}/{m1['id']}").json(), c.get(f"{M}/{m2['id']}").json()
+    assert m1["status"] == "sent" and m1["auto"] is True and m1["approval"]["status"] == "executed" and "Standing approval" in m1["approval"]["note"]
+    assert m2["status"] == "pending_approval" and m2["auto"] is False             # over the daily limit: waits for the CEO
+    assert "«إلغاء»" not in FakeSMTP.received[-1].get_payload(decode=True).decode()   # no opt-out line on a reminder
+    # during the emergency stop nothing is sent automatically (the draft waits for the CEO)
+    i3 = inv("pay3@nile.example")
+    mona = db.scalar(select(Agent).where(Agent.key == "finance-admin"))
+    mona.messaging = {**mona.messaging, "daily_limit": 5}
+    db.commit()
+    m3 = c.post(M, json={"kind": "payment_reminder", "invoice_id": str(i3.id)}, headers=ORIGIN).json()
+    row = db.get(OutboundMessage, m3["id"])
+    row.subject, row.body, row.status = "تذكير", "أهلاً، نفكّر حضرتك بالفاتورة. شكرًا لحضرتك.", "drafting"
+    ctl = get_controls(db)
+    ctl.emergency_stop, ctl.emergency_reason = True, "test"
+    db.commit()
+    mg.ask_approval(db, s, row, mona)
+    assert c.get(f"{M}/{m3['id']}").json()["status"] == "pending_approval" and len(FakeSMTP.received) == 1
+    ctl = get_controls(db)
+    ctl.emergency_stop, ctl.emergency_reason = False, None
+    db.commit()
+
+
+def test_do_not_contact_unsubscribe_failures_and_reject(env):
+    db, s = env["db"], env["s"]
+    c = client(s)
+    c.put("/api/v1/agents/sales-manager/messaging", json={"mode": "approval"}, headers=ORIGIN)
+    blocked = lead(db, "no@blocked.example", "ممنوع")
+    db.add(DoNotContact(kind="email", value="no@blocked.example", reason="asked"))
+    db.commit()
+    assert c.post(M, json={"kind": "outreach", "lead_id": str(blocked.id)}, headers=ORIGIN).json()["detail"]["code"] == "do_not_contact"
+    x = lead(db, "owner2@cafe.example", "كافيه")
+    m = c.post(M, json={"kind": "outreach", "lead_id": str(x.id)}, headers=ORIGIN).json()
+    run(env)
+    # the mail server refuses: the message waits, the approval stays usable, then it goes out
+    FakeSMTP.refuse_rcpt = True
+    r = c.post(f"{M}/{m['id']}/send", json={}, headers=ORIGIN)
+    assert r.status_code == 502 and c.get(f"{M}/{m['id']}").json()["status"] == "send_failed"
+    assert c.get(f"{M}/{m['id']}").json()["approval"]["status"] == "approved"
+    FakeSMTP.refuse_rcpt = False
+    assert c.post(f"{M}/{m['id']}/send", json={}, headers=ORIGIN).json()["status"] == "sent"
+    # the opt-out link puts the address on the do-not-contact list (public endpoint) and stops open messages to it
+    token = db.get(OutboundMessage, m["id"]).unsubscribe_token
+    f = c.post(M, json={"kind": "follow_up", "lead_id": str(x.id)}, headers=ORIGIN).json()
+    pub = TestClient(create_app(s))
+    page = pub.get(f"/api/v1/intake/unsubscribe?t={token}")
+    assert page.status_code == 200 and "Done" in page.text and pub.get("/api/v1/intake/unsubscribe?t=nope").status_code == 404
+    assert db.scalar(select(DoNotContact).where(DoNotContact.value == "owner2@cafe.example")) is not None
+    assert c.get(f"{M}/{f['id']}").json()["status"] == "cancelled"
+    # reject
+    y = lead(db, "owner3@shop.example", "محل")
+    m = c.post(M, json={"kind": "outreach", "lead_id": str(y.id)}, headers=ORIGIN).json()
+    run(env)
+    v = client(s, VIEWER)
+    assert v.post(f"{M}/{m['id']}/send", json={}, headers=ORIGIN).status_code == 403
+    r = c.post(f"{M}/{m['id']}/reject", json={"note": "مش وقته"}, headers=ORIGIN).json()
+    assert r["status"] == "rejected" and r["approval"]["status"] == "rejected"
+    # support replies need what the client asked
+    cl = Client(name="Nile Shop", email="owner@nile.example", preferred_language="en")
+    db.add(cl)
+    db.commit()
+    c.put("/api/v1/agents/support-specialist/messaging", json={"mode": "approval"}, headers=ORIGIN)
+    assert c.post(M, json={"kind": "support_reply", "client_id": str(cl.id)}, headers=ORIGIN).json()["detail"]["code"] == "instructions_required"
+    sr = c.post(M, json={"kind": "support_reply", "client_id": str(cl.id), "instructions": "The checkout page shows an error"}, headers=ORIGIN).json()
+    assert sr["language"] == "en" and sr["agent"]["key"] == "support-specialist"
+
+
+def test_bulk_first_messages(env):
+    db, s = env["db"], env["s"]
+    c = client(s)
+    c.put("/api/v1/agents/sales-manager/messaging", json={"mode": "approval"}, headers=ORIGIN)
+    a, b = lead(db, "a@one.example", "واحد"), lead(db, "b@two.example", "اتنين")
+    nomail = Lead(name="من غير إيميل", source="public_data", stage="new")
+    db.add(nomail)
+    db.add(DoNotContact(kind="email", value="b@two.example", reason="asked"))
+    db.commit()
+    r = c.post(f"{M}/bulk", json={"lead_ids": [str(a.id), str(b.id), str(nomail.id)]}, headers=ORIGIN).json()
+    assert r["queued"] == 1 and {x["reason"] for x in r["skipped"]} == {"do_not_contact", "no_email"}
+    assert run(env) == 1 and c.get(M, params={"status": "pending_approval"}).json()[0]["to_email"] == "a@one.example"
