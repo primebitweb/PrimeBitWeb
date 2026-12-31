@@ -48,6 +48,7 @@ No new dependency.
 | Browser 12.2 (11 checks): progress from tasks, milestone ticks itself, planning → in progress, milestones done by tasks, ready-to-close notification and bar, automatic history, closed by the CEO, milestone picker, project hand-out, phone layout, no page errors | 11/11 |
 | Browser 12.1 again (regression) | 11/11 |
 | Migration 0027 → 0028 with plan tasks (links made, milestones aligned), down / up, `alembic check` | clean |
+| Upgrade check: copy at 0027 → `db-init.ps1` + `test.ps1` | "All checks passed" |
 | `tsc`, `eslint`, `next build` | clean |
 
 ## Known issues
