@@ -20,4 +20,4 @@ Maximum 90 (capped at 100). A site that does not open gets no suggestion, only t
 
 Not in the score: anything not measured (budget, decision maker, timing). Those come from Omar's research as *AI assessment* findings, or from the person, with their own basis.
 
-Limits of the reading: a few pages (home + up to 2 shop/about/contact pages), robots.txt respected, 10 seconds and 1.5 MB per page, public addresses only, once per lead every 10 minutes, and never for a website on the do-not-contact list.
+Limits of the reading: a few pages (home + up to 2 shop/about/contact pages), robots.txt respected, 10 seconds and 1.5 MB per page, public addresses only, once per lead every 10 minutes after a successful reading (right away again when the site did not open or its address was changed), and never for a website on the do-not-contact list.
