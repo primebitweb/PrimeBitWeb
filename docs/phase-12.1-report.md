@@ -36,6 +36,7 @@ No new dependency.
 | Backend `pytest` | 427 passed (new `test_task_outputs.py`: 5 — rules, output from the task with handed-over work and the CEO's note, review → new version → approve + close, overdue hand-out preview/apply/start, queue waits during the emergency stop and fails cleanly without AI) |
 | Browser (11 checks, with a local test AI): hand-out preview (Youssef for the header, Karim for the client approval), give and start 2, output shown (Markdown table, code, questions), ask for changes → v2 with the note, approve and close, list badge, notifications, phone layout, no page errors | 11/11 |
 | Migration 0026 → 0027 up / down / up, `alembic check` | clean |
+| Upgrade check: copy at 0026 with existing tasks → `db-init.ps1` + `test.ps1` | "All checks passed" |
 | `tsc`, `eslint`, `next build` | clean |
 
 ## Known issues
