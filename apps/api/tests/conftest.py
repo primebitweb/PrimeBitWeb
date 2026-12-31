@@ -21,6 +21,17 @@ os.environ.update({
     "AI_MAX_OUTPUT_TOKENS": "4096", "AI_DAILY_REQUEST_LIMIT": "500", "AI_DAILY_TOKEN_LIMIT": "500000",
     # Tests drive the workflow worker themselves (tick()); no background thread.
     "WORKFLOW_WORKER": "false",
+    # The same for the settings each machine sets for itself (Phases 7, 11.4, 11b.1). An https APP_URL (Tailscale)
+    # makes session cookies Secure, which the http test client then drops: every signed-in test would fail.
+    # Tests also never send real email or push, and never use the machine's intake key.
+    "APP_ENV": "development", "APP_URL": "http://localhost:3000", "SESSION_COOKIE_SECURE": "",
+    "CORS_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000",
+    "SMTP_HOST": "", "SMTP_USERNAME": "", "SMTP_PASSWORD": "", "SMTP_FROM_EMAIL": "",
+    "VAPID_PUBLIC_KEY": "", "VAPID_PRIVATE_KEY": "", "VAPID_SUBJECT": "",
+    "INTAKE_KEY": "", "INTAKE_ORIGINS": "", "INTAKE_PUBLIC_URL": "",
+    "INTAKE_PER_ADDRESS_PER_HOUR": "5", "INTAKE_PER_HOUR": "30",
+    "LOGIN_MAX_ATTEMPTS": "5", "LOGIN_LOCK_MINUTES": "15", "COMPANY_TIMEZONE": "Africa/Cairo",
+    "RESEARCH_ALLOW_PRIVATE_HOSTS": "false",
 })
 
 from app.core.config import Settings  # noqa: E402
