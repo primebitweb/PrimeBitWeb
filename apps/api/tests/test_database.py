@@ -27,7 +27,7 @@ EXPECTED_TABLES = {
     "departments", "agents", "audit_logs", "notifications", "sessions", "clients", "leads", "lead_activities", "projects", "project_milestones", "tasks", "approval_requests", "system_controls", "ai_runs", "agent_tasks", "agent_memory",
     "workflows", "workflow_runs", "workflow_run_steps",
     "services", "service_prices", "quotations", "quotation_items", "invoices", "invoice_items", "payments", "email_messages",
-    "push_subscriptions", "lead_findings", "do_not_contact", "task_outputs", "task_stages",
+    "push_subscriptions", "lead_findings", "do_not_contact", "task_outputs", "task_stages", "lead_campaigns",
 }
 
 pytestmark = needs_db

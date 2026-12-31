@@ -242,6 +242,37 @@ def email_test(db: Session, to: str) -> int:
     raise CliError(f"Not sent [{result['code']}]: {result['message']}")
 
 
+def leads_pilot(city: str) -> int:
+    """scripts/leads-pilot.ps1 (Phase 13.1): read one city's places from Overture Maps and count them per industry,
+    with and without their own website. Changes nothing in the database; keeps the city's places in data/overture."""
+    import time
+    from types import SimpleNamespace
+
+    from app.core import lead_finder as lf
+    from app.core.config import get_settings
+
+    if city not in lf.CITIES:
+        raise CliError(f"Unknown city {city!r}. Choose one of: {', '.join(lf.CITIES)}")
+    s = get_settings()
+    w, so, e, n = lf.CITIES[city]["box"]
+    camp = SimpleNamespace(city=city, country=lf.CITIES[city]["country"], min_lon=w, min_lat=so, max_lon=e, max_lat=n)
+    print(f"Reading {lf.CITIES[city]['name']} from Overture Maps ({s.overture_release or 'latest release'})... this can take a few minutes the first time.")
+    started = time.monotonic()
+    try:
+        release, path = lf.area_file(s, camp)
+    except lf.FinderError as x:
+        raise CliError(f"[{x.code}] {x.message}") from None
+    r = lf.scan(lf.read_rows(path), camp)
+    print(f"Release {release}: {r['places']} open places in the area ({time.monotonic() - started:.0f}s; kept in {path}).")
+    print(f"{'industry':34} {'total':>6} {'no site':>8} {'site':>6} {'reachable':>10}")
+    for group, names in ((r["industries"], lf.INDUSTRIES), (r["partners"], lf.PARTNERS)):
+        for k, v in group.items():
+            print(f"{names[k]['name']:34} {v['total']:>6} {v['without_website']:>8} {v['with_website']:>6} {v['reachable']:>10}")
+    if r["other_categories"]:
+        print("Most common other categories: " + ", ".join(f"{x['category']} ({x['count']})" for x in r["other_categories"][:10]))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="PrimeBitWeb account administration")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -263,7 +294,12 @@ def main(argv: list[str] | None = None) -> int:
     et.add_argument("--to", required=True)
     sub.add_parser("services-import", help="add the starting services and packages (database/seeds/services.json) that are missing")
     sub.add_parser("push-keys", help="make a VAPID key pair for push notifications (prints lines for .env)")
+    lp = sub.add_parser("leads-pilot", help="count one city's places in Overture Maps per industry (changes nothing)")
+    lp.add_argument("--city", default="mansoura")
     args = parser.parse_args(argv)
+
+    if args.cmd == "leads-pilot":  # needs no database
+        return leads_pilot(args.city)
 
     if args.cmd == "push-keys":  # needs no database
         from app.core.push import generate_keys

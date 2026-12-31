@@ -31,7 +31,7 @@ from app.core.deps import AuthContext, get_db
 from app.core.leadkeys import domain_of, email_key
 from app.core.phone import InvalidPhone, normalize_phone
 from app.core.lead_analysis import analyze
-from app.models import Agent, AgentTask, DoNotContact, LeadActivity, LeadFinding
+from app.models import Agent, AgentTask, DoNotContact, Lead, LeadActivity, LeadFinding
 
 router = APIRouter(tags=["lead generation"])
 
@@ -198,6 +198,21 @@ def merge(lead_id: str, body: MergeIn, request: Request, auth: AuthContext = Dep
 ANALYZE_EVERY = timedelta(minutes=10)   # not more often per lead: we read someone else's website
 
 
+def save_analysis(db: Session, lead: Lead, result: dict, *, user, request=None, now: datetime) -> None:
+    """Keep a website analysis on the lead (also used by lead campaigns, Phase 13.1). Running it again replaces what
+    the last analysis found; findings written by people are kept. The caller commits."""
+    db.execute(delete(LeadFinding).where(LeadFinding.lead_id == lead.id, LeadFinding.check_key.like("site.%")))
+    for f in result["findings"]:
+        db.add(LeadFinding(lead_id=lead.id, area=f["area"], basis=f["basis"], statement=f["statement"][:2000],
+                           source_url=f["source_url"][:500], collected_at=now, created_by_user_id=user.id if user else None,
+                           check_key=f["check_key"]))
+    lead.analysis = {"summary": result["summary"], "suggested": result["suggested"], "website": lead.website}
+    lead.analyzed_at = now
+    audit.record(db, "lead.analyzed", request=request, user=user, entity_type="lead", entity_id=lead.id,
+                 details={"name": lead.name, "website": lead.website, "reachable": result["summary"]["reachable"],
+                          "findings": len(result["findings"]), "suggested_score": result["suggested"]["score"]})
+
+
 @router.post("/leads/{lead_id}/analyze", summary="Read the lead's website: measured facts + a suggested score (no AI)")
 def analyze_website(lead_id: str, request: Request, auth: AuthContext = Depends(MANAGE), db: Session = Depends(get_db)) -> dict:
     from app.api.v1.leads import detail
@@ -218,16 +233,7 @@ def analyze_website(lead_id: str, request: Request, auth: AuthContext = Depends(
         raise exc
     settings = request.app.state.settings
     result = analyze(lead.website, lang=auth.user.preferred_language, allow_private=settings.research_allow_private_hosts, now=now)
-    # Running it again replaces what the last analysis found; findings written by people are kept.
-    db.execute(delete(LeadFinding).where(LeadFinding.lead_id == lead.id, LeadFinding.check_key.like("site.%")))
-    for f in result["findings"]:
-        db.add(LeadFinding(lead_id=lead.id, area=f["area"], basis=f["basis"], statement=f["statement"][:2000],
-                           source_url=f["source_url"][:500], collected_at=now, created_by_user_id=auth.user.id, check_key=f["check_key"]))
-    lead.analysis = {"summary": result["summary"], "suggested": result["suggested"], "website": lead.website}
-    lead.analyzed_at = now
-    audit.record(db, "lead.analyzed", request=request, user=auth.user, entity_type="lead", entity_id=lead.id,
-                 details={"name": lead.name, "website": lead.website, "reachable": result["summary"]["reachable"],
-                          "findings": len(result["findings"]), "suggested_score": result["suggested"]["score"]})
+    save_analysis(db, lead, result, user=auth.user, request=request, now=now)
     db.commit()
     db.refresh(lead)
     return detail(db, lead)

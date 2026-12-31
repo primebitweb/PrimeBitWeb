@@ -326,6 +326,34 @@ Three AI employees join the empty departments. A database update adds them as **
 - They draft only. Publishing, contacting a client, sending or paying would each need a permission they don't have, and always the CEO's approval.
 - New stage template **Client support request**: Support (understand and sort) → Engineering (fix) → Engineering (test) → Support (reply to the client).
 
+## 3z. Finding new leads (from Phase 13.1)
+
+The source is **Overture Maps Foundation**'s open places data: businesses only, no personal data, license CDLA Permissive 2.0. It is free and needs no key.
+
+- **Try it once (recommended):**
+  `powershell -ExecutionPolicy Bypass -File .\scripts\leads-pilot.ps1 -City mansoura`
+  This counts the city's businesses per industry, with and without their own website. It changes nothing in the system. The first read of a city takes a few minutes and needs the internet; the city is then kept in `data\overture` (a few MB).
+- **Leads → Find leads → New campaign.** Choose:
+  - a **goal**:
+    - *businesses without a website* (offer a new one; a social page only counts as no website);
+    - *businesses whose website needs work* (each new lead's website is read by the website analysis and scored);
+    - *partner companies* (agencies, software, design / print / photo studios to work with);
+  - a **city**: Mansoura, Cairo, Giza, Alexandria, Tanta, Zagazig, Riyadh, Jeddah, Dammam & Khobar or Mecca;
+  - **industries** (none chosen = all);
+  - **limits**.
+- On the campaign's page:
+  1. **Scan the city:** counts per industry and partner type.
+  2. **Preview:** the businesses an import would add now. Already-found ones, duplicates of existing leads and do-not-contact ones are left out.
+  3. **Add n leads:** they become new leads with source "Public data", a score from fixed rules (see `docs/lead-scoring.md`), the service and the next step for their goal.
+- **Limits:**
+  - per import, 50 by default (up to 200);
+  - per campaign, 300 by default;
+  - per day for all campaigns: `LEADS_DAILY_IMPORT_LIMIT` (200).
+- One campaign works at a time, in the background. You get a notification when a scan or an import ends.
+- **Pause** stops a campaign. Deleting one keeps the leads it found.
+- Nothing contacts anyone. Messages to leads come in Phase 13.2, always after your approval (or, if you allow it for one employee, automatically within limits).
+- `.env`: `OVERTURE_RELEASE` is empty = the latest release; `LEADS_DAILY_IMPORT_LIMIT`.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

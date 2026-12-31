@@ -2,7 +2,7 @@
 
 A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI employees that work under human supervision. Built phase by phase; each phase is tested and approved before the next one starts.
 
-**Current state (2026-12-31): Phases 0–11, the first part of the Lead Generation Center (11b.1, 11b.2), 12.1 (AI employees take on tasks), 12.2 (projects follow their tasks), 12.3 (a team leader per department), 12.4 (handoffs between departments) and 12.5 (new AI employees for Marketing, Support and Finance) are done. Next: 13 — Lead Generation Center, continued.** The full plan and status are in [docs/development-roadmap.md](docs/development-roadmap.md).
+**Current state (2026-12-31): Phases 0–11, the first part of the Lead Generation Center (11b.1, 11b.2), 12.1 (AI employees take on tasks), 12.2 (projects follow their tasks), 12.3 (a team leader per department), 12.4 (handoffs between departments) 12.5 (new AI employees for Marketing, Support and Finance) and 13.1 (finding new leads in public data) are done. Next: 13.2 — messages to leads and clients, with approval.** The full plan and status are in [docs/development-roadmap.md](docs/development-roadmap.md).
 
 ## What works today
 
@@ -21,6 +21,7 @@ A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI e
 - **Email:** notifications by email, and quotations and invoices sent to clients by email after confirmation.
 - **Outside access without a domain:** open the system privately from your phone through Tailscale; your website's contact form turns messages into leads.
 - **Notifications with sound** on the phone (Home Screen app) and on the computer (Chrome or Edge), plus a chime inside the app.
+- **Finding new leads:** campaigns by city, industry and goal (no website, website to improve, partner companies) in Overture Maps' open business data; scan, preview, then add.
 - **Lead Generation Center, first part:**
   - lead stages and priority;
   - a score built from stated reasons;
@@ -69,6 +70,7 @@ Run the automated checks: `powershell -ExecutionPolicy Bypass -File .\scripts\te
 | `run.ps1` / `dev.ps1` | Start the system: daily use (built, on this PC only) or development (live reload) |
 | `online.ps1` | Tailscale: open the system from your phone, open the website form to the internet (`-Action status/stop/key`) |
 | `push-keys.ps1` | Make the key pair for notifications with sound |
+| `leads-pilot.ps1` | Try the lead source: count a city's businesses per industry in Overture Maps (changes nothing) |
 | `email-test.ps1` | Send a test email with the SMTP settings |
 | `ai-test.ps1` | Test the AI provider settings |
 | `agents-defaults.ps1` | Reset AI employees' tools and permissions to their defaults |

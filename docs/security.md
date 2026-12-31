@@ -302,3 +302,10 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 
 - Mariam, Hassan and Mona are seeded as drafts. They have no external permissions: publishing, contacting a client, sending or paying is not possible, and would still need the CEO's approval.
 - The new agent permission `finance.read` (read group) lets Mona's `finance.overview` tool read issued unpaid invoices, sent quotations and the payments of the last 30 days. The tool returns customer names, codes, amounts and dates only. It never returns email addresses, phone numbers or payment references.
+
+## Finding new leads (Phase 13.1)
+
+- The source is open data (Overture Maps places, CDLA Permissive 2.0). It holds businesses that can be seen from public places, and Overture leaves out records with personal information. The system reads only the rows inside the chosen city's box, over HTTPS from Overture's public files. It keeps them locally in `data/overture` (git-ignored) and credits the source on every imported lead.
+- Scanning and previewing change nothing. Importing adds leads only. It never adds a lead whose phone, email or website is on the do-not-contact list, never adds the same place twice (`leads.external_ref` is unique), and skips duplicates of existing leads. Limits apply per import, per campaign and per day. Imports stop during the emergency stop.
+- Nothing contacts anyone. "Improve website" campaigns read each new lead's public website with the Phase 11b.2 analysis (robots.txt respected, public addresses only, page and size limits).
+- Permissions: `leads.read` to see campaigns; `leads.manage` to create them, run them, change them or delete them. Every action is audited (`lead_campaign.*`).

@@ -110,6 +110,13 @@ class Settings(BaseSettings):
     research_max_pages: int = Field(4, ge=1, le=6)
     research_allow_private_hosts: bool = False
 
+    # Finding new leads (Phase 13.1) in Overture Maps' open places data. Empty = the latest release, read from
+    # Overture's public files; OVERTURE_PLACES_PATH points to local GeoParquet files instead (tests, offline copies).
+    overture_release: str = ""
+    overture_places_path: str = ""
+    leads_data_dir: str = ""                     # where a city's places are kept after the first read; empty = data/overture
+    leads_daily_import_limit: int = Field(200, ge=1, le=2000)   # new leads from all campaigns in one company day
+
     # Usage limits per company day; 0 = no limit.
     ai_daily_request_limit: int = Field(500, ge=0)
     ai_daily_token_limit: int = Field(500_000, ge=0)

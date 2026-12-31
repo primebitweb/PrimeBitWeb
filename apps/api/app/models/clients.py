@@ -10,7 +10,7 @@ from app.models.base import Base, Timestamps, UUIDPrimaryKey
 from app.models.identity import User
 
 CLIENT_STATUSES = ("active", "on_hold", "former")
-CLIENT_SOURCES = ("referral", "website", "social_media", "freelance_platform", "outreach", "event", "other")
+CLIENT_SOURCES = ("referral", "website", "social_media", "freelance_platform", "outreach", "event", "public_data", "other")  # public_data: Phase 13.1
 CLIENT_LANGUAGES = ("ar", "en")
 
 

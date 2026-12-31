@@ -223,3 +223,15 @@ See [database.md](database.md). Integrity rules live in PostgreSQL itself (check
 ## New AI employees (Phase 12.5)
 
 `marketing-specialist`, `support-specialist` and `finance-admin` are defined in `ai/employees/employees.json` and `ai/prompts/*.md`. Each has a runtime profile with the `question` kind, which uses the executive report shape and the employee's assigned tools. They also do `work_task` outputs: their role text is in `app/ai/work.py` `ROLES`, and `WORK_TOOLS` adds a tool to `task.detail` (`services.catalog` for Mariam, `finance.overview` for Mona). Their hand-out words come first in `RULES`, because those words are specific. The new tool is `finance.overview`, under the new agent permission `finance.read`. The seed adds them as drafts and makes each one its department's default team leader. No migration was needed.
+
+## Finding new leads (Phase 13.1)
+
+`app/core/lead_finder.py` reads one city's box from Overture Maps' places GeoParquet with DuckDB: `httpfs` against `s3://overturemaps-us-west-2/release/<release>/theme=places/type=place/*`, with a `bbox` filter so only the needed row groups are fetched. The release comes from Overture's STAC catalog unless `OVERTURE_RELEASE` is set. The rows are kept as `data/overture/<release>/<city>-<box>.parquet`; `OVERTURE_PLACES_PATH` points to local files instead (tests).
+
+Rules, no AI:
+- industries are regex groups over `basic_category` / `taxonomy`;
+- `place()` normalises the phone (E.164, by country), email, own website or social page, and scores per goal;
+- `scan()` counts, `pick()` applies filters, known refs, duplicates (`leadkeys`), do-not-contact and limits;
+- `import_places()` creates the leads; for "improve_website" campaigns, `analyze_leads()` runs the Phase 11b.2 analysis and rescores.
+
+Jobs run one at a time in a thread (`run_job`); failures are saved on the campaign. A job older than 30 minutes counts as stopped. The API is in `app/api/v1/lead_campaigns.py`, and `python -m app.cli leads-pilot` is the dry run.

@@ -1519,5 +1519,77 @@ CREATE TRIGGER trg_task_stages_updated_at BEFORE UPDATE ON task_stages FOR EACH 
 
 UPDATE alembic_version SET version_num='0030' WHERE alembic_version.version_num = '0029';
 
+-- Running upgrade 0030 -> 0031
+
+CREATE SEQUENCE lead_campaign_number_seq START 1;
+
+CREATE TABLE lead_campaigns (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number INTEGER DEFAULT nextval('lead_campaign_number_seq') NOT NULL, 
+    name VARCHAR(120) NOT NULL, 
+    country VARCHAR(2) NOT NULL, 
+    city VARCHAR(60) NOT NULL, 
+    min_lon NUMERIC(9, 5) NOT NULL, 
+    min_lat NUMERIC(9, 5) NOT NULL, 
+    max_lon NUMERIC(9, 5) NOT NULL, 
+    max_lat NUMERIC(9, 5) NOT NULL, 
+    industries JSONB DEFAULT '[]'::jsonb NOT NULL, 
+    goal VARCHAR(20) DEFAULT 'no_website' NOT NULL, 
+    analyze_websites BOOLEAN DEFAULT true NOT NULL, 
+    require_contact BOOLEAN DEFAULT true NOT NULL, 
+    min_confidence NUMERIC(3, 2) DEFAULT 0.6 NOT NULL, 
+    per_run_limit INTEGER DEFAULT 50 NOT NULL, 
+    total_limit INTEGER DEFAULT 300 NOT NULL, 
+    is_active BOOLEAN DEFAULT true NOT NULL, 
+    imported_count INTEGER DEFAULT 0 NOT NULL, 
+    job VARCHAR(20) DEFAULT 'idle' NOT NULL, 
+    job_error VARCHAR(500), 
+    job_started_at TIMESTAMP WITH TIME ZONE, 
+    release VARCHAR(40), 
+    scan JSONB, 
+    scanned_at TIMESTAMP WITH TIME ZONE, 
+    preview JSONB, 
+    previewed_at TIMESTAMP WITH TIME ZONE, 
+    last_import JSONB, 
+    last_import_at TIMESTAMP WITH TIME ZONE, 
+    created_by_user_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_lead_campaigns PRIMARY KEY (id), 
+    CONSTRAINT ck_lead_campaigns_country_valid CHECK (country IN ('EG', 'SA')), 
+    CONSTRAINT ck_lead_campaigns_failure_has_error CHECK (job <> 'failed' OR job_error IS NOT NULL), 
+    CONSTRAINT ck_lead_campaigns_job_valid CHECK (job IN ('idle', 'scanning', 'previewing', 'importing', 'failed')), 
+    CONSTRAINT ck_lead_campaigns_goal_valid CHECK (goal IN ('no_website', 'improve_website', 'partners')), 
+    CONSTRAINT ck_lead_campaigns_name_not_blank CHECK (length(trim(name)) > 0), 
+    CONSTRAINT ck_lead_campaigns_confidence_range CHECK (min_confidence >= 0 AND min_confidence <= 1), 
+    CONSTRAINT ck_lead_campaigns_area_valid CHECK (min_lon < max_lon AND min_lat < max_lat), 
+    CONSTRAINT ck_lead_campaigns_per_run_limit_range CHECK (per_run_limit BETWEEN 1 AND 200), 
+    CONSTRAINT ck_lead_campaigns_total_limit_range CHECK (total_limit BETWEEN 1 AND 2000), 
+    CONSTRAINT fk_lead_campaigns_created_by_user_id_users FOREIGN KEY(created_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_lead_campaigns_number UNIQUE (number)
+);
+
+ALTER TABLE leads ADD COLUMN campaign_id UUID;
+
+ALTER TABLE leads ADD COLUMN external_ref VARCHAR(120);
+
+CREATE INDEX ix_leads_campaign_id ON leads (campaign_id);
+
+CREATE UNIQUE INDEX uq_leads_external_ref ON leads (external_ref) WHERE external_ref IS NOT NULL;
+
+ALTER TABLE leads ADD CONSTRAINT fk_leads_campaign_id_lead_campaigns FOREIGN KEY(campaign_id) REFERENCES lead_campaigns (id) ON DELETE SET NULL;
+
+CREATE TRIGGER trg_lead_campaigns_updated_at BEFORE UPDATE ON lead_campaigns FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+ALTER TABLE clients DROP CONSTRAINT ck_clients_source_valid;
+
+ALTER TABLE clients ADD CONSTRAINT ck_clients_source_valid CHECK (source IN ('referral', 'website', 'social_media', 'freelance_platform', 'outreach', 'event', 'public_data', 'other'));
+
+ALTER TABLE leads DROP CONSTRAINT ck_leads_source_valid;
+
+ALTER TABLE leads ADD CONSTRAINT ck_leads_source_valid CHECK (source IN ('referral', 'website', 'social_media', 'freelance_platform', 'outreach', 'event', 'public_data', 'other'));
+
+UPDATE alembic_version SET version_num='0031' WHERE alembic_version.version_num = '0030';
+
 COMMIT;
 

@@ -230,3 +230,17 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 - Task page, AI employee card: `components/tasks/stages.tsx` — template picker with its department chain, "first department starts" (token note), the stages as cards (number, title, department, AI employee, status; the current one highlighted), **Skip this stage**, **Remove the stages**.
 - Review: when another stage follows, **Approve and hand to <department>** with "starts on it right away"; on the last stage, "approve and mark the task done" is ticked. Each version shows its stage.
 - Task lists: "stage n/m · department" badge.
+
+## Finding new leads (Phase 13.1)
+
+`components/leads/campaigns.tsx`, used by `/leads/campaigns` and `/leads/campaigns/[id]`:
+- **List:** today's count and the data source.
+- **New campaign form:** goal cards, city, industry or partner chips, filters and limits.
+- **Detail page:**
+  - scan / preview / add buttons; the job's progress is polled every 3 s;
+  - scan tables, one for industries and one for partners;
+  - the preview list with why places were left out and the limits;
+  - the last import, and the leads found;
+  - pause and delete.
+
+The sidebar has "Find leads" under Sales, and the most specific nav item is the one highlighted.
