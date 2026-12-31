@@ -44,6 +44,8 @@ No new dependency.
 | Backend `pytest` | 437 passed (new `test_team_leads.py`: 4; daily workflow run in `test_workflows.py`; the department edit test now starts from the default leader) |
 | Browser 12.3 (19 checks) | 19/19 |
 | Migration 0028 → 0029, down / up, `alembic check` | clean |
+| Upgrade check: copy at 0028 → `db-init.ps1` (leaders set, workflow added) + `test.ps1` | "All checks passed" |
+| Browser 12.1 again (regression) | 11/11 |
 | `tsc`, `eslint`, `next build` | clean |
 
 The browser checks covered:
