@@ -66,7 +66,7 @@ export function TaskStatusSelect({ task, onSaved, disabled }: { task: TaskItem; 
 
 /** One line of task info used in lists: code, project, assignee, due date, subtasks count. */
 export function TaskMeta({ task }: { task: TaskItem }) {
-  const { t, td } = usePrefs();
+  const { t, td, lang } = usePrefs();
   return (
     <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
       <bdi className="font-mono">{task.code}</bdi>
@@ -78,6 +78,12 @@ export function TaskMeta({ task }: { task: TaskItem }) {
       )}
       {(task.priority === "urgent" || task.priority === "high") && <Badge tone={priorityTone(task.priority)}>{td(`ppriority_${task.priority}`, task.priority)}</Badge>}
       {task.due_date && <DueDate iso={task.due_date} overdue={task.overdue} />}
+      {task.ai_agent && (
+        <span className="inline-flex items-center gap-1" data-testid="task-ai">
+          · 🤖 {(lang === "ar" && task.ai_agent.name_ar) || task.ai_agent.name}
+          {task.ai_output && <Badge tone={task.ai_output === "ready" ? "primary" : task.ai_output === "approved" ? "accent" : task.ai_output === "failed" || task.ai_output === "rejected" ? "danger" : "neutral"}>{td(`out_${task.ai_output}`, task.ai_output)}</Badge>}
+        </span>
+      )}
     </span>
   );
 }

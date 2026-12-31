@@ -269,6 +269,15 @@ Messages arrive only while the PC and the system are on; when they are off, the 
 - **Website analysis** (from 11b.2, on the lead page): reads the lead's public website and saves what it measures (HTTPS, WordPress / WooCommerce and versions, speed, phones, SEO basics, footer year, public contact, analytics) as *verified* findings with the page, plus a suggested score ([rules](lead-scoring.md)). No AI and no tokens. **Save Omar's opinions** copies Omar's latest research (opportunities and summary) into the findings as *AI assessment*, without calling the AI again.
 - **Do-not-contact list** (Leads → Do-not-contact list): emails, phones and websites never to contact or add again. Deleting a lead can add its email, phone and website there (when the person asked to be removed). A lead that matches shows a red banner.
 
+## 3u. AI employees working on tasks (from Phase 12.1)
+
+- **On a task page → AI employee:** choose an employee (the system suggests one from the task's words: design/development/testing → Youssef; client approval, plans, follow-up → Karim; quotations and sales → Laila; research → Omar; anything else → Nour) → **Give the task** → optionally write a note for this version → **Ask … to do it**.
+- The output is made in the background (you can leave the page). When it is ready you get a notification (with sound if you turned it on). The output shows the work itself (plan, text, message draft, checklist or code drafts), questions to answer, assumptions, next steps, and the tokens used.
+- **Approve** (optionally also marking the task done), **Ask for changes** (write what should change: the same employee makes a new version with your note), or **Reject**. Every version is kept.
+- **Tasks → Hand out overdue tasks:** lists overdue open tasks without an AI employee with the suggested employee (no AI). Untick what you don't want, then **Give them** or **Give them and start** (each started task uses the AI, one after another).
+- A task that names another task (e.g. "Implement the header (TSK-0004)") gets that task's approved output as input: that is how work is handed over until department handoffs (12.3).
+- Outputs are drafts: nothing is sent to clients, published or changed on a website. Nothing starts during the emergency stop or while the AI is paused; waiting outputs start when it is lifted.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

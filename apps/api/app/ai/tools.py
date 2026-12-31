@@ -10,6 +10,7 @@ and every task keeps exactly what was given to the model, so the CEO can check a
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -43,6 +44,7 @@ from app.models.projects import ACTIVE_PROJECT_STATUSES
 from app.models.tasks import OPEN_TASK_STATUSES
 
 LIST_CAP = 15
+TASK_CODE_RE = re.compile(r"\bTSK-(\d{4,})\b")
 
 
 @dataclass
@@ -55,6 +57,7 @@ class ToolContext:
     period_days: int  # 1 for a daily brief, 7 for a weekly report
     project_id: uuid.UUID | None = None  # the project a project review / plan is about (Phase 9.1)
     lead_id: uuid.UUID | None = None     # the lead a lead strategy is about (Phase 9.2)
+    task_id: uuid.UUID | None = None     # the company task an output is for (Phase 12.1)
 
 
 @dataclass
@@ -65,6 +68,8 @@ class Tool:
     run: Callable[[ToolContext], dict[str, Any]]
     needs_project: bool = False  # only runs when the task is about one project
     needs_lead: bool = False     # only runs when the task is about one lead
+    needs_task: bool = False     # only runs for an output on one company task (Phase 12.1)
+    builtin: bool = False        # part of the job itself (the task being worked on): needs no assignment, only the permission
 
 
 def _names(db: Session, ids: set) -> dict:
@@ -250,6 +255,55 @@ def project_detail(ctx: ToolContext) -> dict[str, Any]:
     return out
 
 
+def _output_brief(db: Session, task_id: uuid.UUID, statuses: tuple[str, ...], limit: int, size: int) -> list[dict[str, Any]]:
+    from app.models import TaskOutput
+
+    rows = list(db.scalars(select(TaskOutput).where(TaskOutput.task_id == task_id, TaskOutput.status.in_(statuses))
+                           .order_by(TaskOutput.version.desc()).limit(limit)))
+    reports = {t.id: t.report for t in db.scalars(select(AgentTask).where(AgentTask.id.in_([r.agent_task_id for r in rows if r.agent_task_id])))}
+    out = []
+    for r in rows:
+        rep = reports.get(r.agent_task_id) or {}
+        out.append({"version": r.version, "status": r.status, "summary": rep.get("summary"),
+                    "deliverable": (rep.get("deliverable") or "")[:size], "ceo_note": r.review_note,
+                    "code_titles": [c.get("title") for c in rep.get("code_drafts") or [] if isinstance(c, dict)]})
+    return out
+
+
+def task_detail(ctx: ToolContext) -> dict[str, Any]:
+    """The company task being worked on (Phase 12.1): what is asked, its project and client, related tasks with their
+    approved outputs (the work handed over), and this task's earlier versions with the CEO's notes. Names only."""
+    db, today = ctx.db, ctx.today
+    t = db.get(Task, ctx.task_id)
+    if t is None:
+        raise LookupError("task not found")
+    p = db.get(Project, t.project_id) if t.project_id else None
+    client = db.get(Client, p.client_id) if p is not None and p.client_id else None
+    subtasks = list(db.scalars(select(Task).where(Task.parent_task_id == t.id).order_by(Task.position).limit(30)))
+    names = _names(db, {t.assignee_user_id} | {x.assignee_user_id for x in subtasks})
+    related_numbers = {int(n) for n in TASK_CODE_RE.findall(f"{t.title} {t.description or ''}")} - {t.number}
+    related = list(db.scalars(select(Task).where(Task.number.in_(related_numbers)).limit(8))) if related_numbers else []
+    if t.parent_task_id:
+        parent = db.get(Task, t.parent_task_id)
+        if parent is not None and parent not in related:
+            related.insert(0, parent)
+    out: dict[str, Any] = {
+        "code": t.code, "title": t.title, "description": (t.description or "")[:3000], "status": t.status, "priority": t.priority,
+        "due_date": _iso(t.due_date), "responsible_person": names.get(t.assignee_user_id),
+        "subtasks": [{"code": x.code, "title": x.title, "status": x.status, "assignee": names.get(x.assignee_user_id)} for x in subtasks],
+        "related_tasks": [{"code": r.code, "title": r.title, "status": r.status, "description": (r.description or "")[:800],
+                           "approved_outputs": _output_brief(db, r.id, ("approved",), 1, 3000)} for r in related],
+        "earlier_versions": _output_brief(db, t.id, ("ready", "approved", "changes_requested", "rejected"), 2, 2500),
+    }
+    if t.status != "done" and t.due_date and t.due_date < today:
+        out["days_overdue"] = (today - t.due_date).days
+    if p is not None:
+        out["project"] = {"code": p.code, "name": p.name, "type": p.type, "status": p.status, "description": (p.description or "")[:1200],
+                          "due_date": _iso(p.due_date), "client": client.name if client else None,
+                          "client_website": client.website if client else None}
+    return out
+
+
 def team_workload(ctx: ToolContext) -> dict[str, Any]:
     """Who can take work: each active person's open tasks (overdue, due this week, urgent). Names only."""
     db, today = ctx.db, ctx.today
@@ -387,6 +441,8 @@ TOOLS: list[Tool] = [
     Tool("leads.overview", "company.read", "Sales pipeline: leads by stage, follow-ups due, estimated value", leads_overview),
     Tool("approvals.overview", "company.read", "Approval requests waiting for a decision; emergency stop and AI pause", approvals_overview),
     Tool("clients.overview", "company.read", "Client counts", clients_overview),
+    Tool("task.detail", "company.read", "The company task being worked on: what is asked, its project, related tasks and their approved outputs, earlier versions and the CEO's notes",
+         task_detail, needs_task=True, builtin=True),
     Tool("project.detail", "company.read", "One project in full: milestones and all its tasks (only for a task about a project)", project_detail, needs_project=True),
     Tool("team.workload", "company.read", "Each person's open tasks: overdue, due this week, urgent; unassigned tasks", team_workload),
     Tool("leads.pipeline", "company.read", "Every open lead: stage, value, last contact, follow-up; won and lost in 30 days", leads_pipeline),
@@ -410,8 +466,9 @@ def run_tools(ctx: ToolContext, only: set[str] | None = None) -> list[dict[str, 
     assigned = set(ctx.agent.tools or [])
     perms = set(ctx.agent.permissions or [])
     for tool in TOOLS:
-        if (tool.key not in assigned or (only is not None and tool.key not in only)
-                or (tool.needs_project and ctx.project_id is None) or (tool.needs_lead and ctx.lead_id is None)):
+        if ((tool.key not in assigned and not tool.builtin) or (only is not None and tool.key not in only)
+                or (tool.needs_project and ctx.project_id is None) or (tool.needs_lead and ctx.lead_id is None)
+                or (tool.needs_task and ctx.task_id is None)):
             continue
         entry: dict[str, Any] = {"key": tool.key, "permission": tool.permission}
         if tool.permission not in perms:

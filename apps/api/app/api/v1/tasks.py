@@ -18,7 +18,7 @@ from app.api.v1.projects import company_today
 from app.core import audit
 from app.core.notify import notify
 from app.core.deps import AuthContext, get_db, require_permission
-from app.models import OPEN_TASK_STATUSES, Project, Task, User
+from app.models import OPEN_TASK_STATUSES, Agent, Project, Task, TaskOutput, User
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
@@ -43,6 +43,12 @@ class TaskRef(BaseModel):
     title: str
 
 
+class AgentRef(BaseModel):
+    id: str
+    name: str
+    name_ar: str | None
+
+
 class TaskItem(BaseModel):
     id: str
     code: str
@@ -57,6 +63,9 @@ class TaskItem(BaseModel):
     subtasks_total: int
     subtasks_done: int
     updated_at: datetime
+    # Phase 12.1: the AI employee working on it and where its latest output stands
+    ai_agent: AgentRef | None = None
+    ai_output: str | None = None     # queued | running | ready | failed | approved | changes_requested | rejected
 
 
 class SubtaskItem(BaseModel):
@@ -132,7 +141,14 @@ def lookups(db: Session, tasks: list[Task]) -> dict[str, dict]:
     uids = {x for t in tasks for x in (t.assignee_user_id, t.created_by_user_id) if x}
     pids = {t.project_id for t in tasks if t.project_id}
     parents = {t.parent_task_id for t in tasks if t.parent_task_id}
+    aids = {t.assignee_agent_id for t in tasks if t.assignee_agent_id}
+    newest = (select(TaskOutput.task_id, func.max(TaskOutput.version).label("v")).where(TaskOutput.task_id.in_([t.id for t in tasks]))
+              .group_by(TaskOutput.task_id).subquery()) if tasks else None
+    latest = (select(TaskOutput.task_id, TaskOutput.status)
+              .join(newest, (TaskOutput.task_id == newest.c.task_id) & (TaskOutput.version == newest.c.v))) if tasks else None
     return {
+        "agents": {a.id: a for a in db.scalars(select(Agent).where(Agent.id.in_(aids)))} if aids else {},
+        "outputs": dict(db.execute(latest).all()) if latest is not None else {},
         "users": {u.id: u for u in db.scalars(select(User).where(User.id.in_(uids)))} if uids else {},
         "projects": {p.id: p for p in db.scalars(select(Project).where(Project.id.in_(pids)))} if pids else {},
         "parents": {p.id: p for p in db.scalars(select(Task).where(Task.id.in_(parents)))} if parents else {},
@@ -158,6 +174,8 @@ def item(t: Task, lk: dict, today: date) -> dict[str, Any]:
         assignee=user_ref(lk["users"].get(t.assignee_user_id)) if t.assignee_user_id else None,
         status=t.status, priority=t.priority, due_date=t.due_date, overdue=is_overdue(t, today),
         subtasks_total=total, subtasks_done=done, updated_at=t.updated_at,
+        ai_agent=AgentRef(id=str(a.id), name=a.name, name_ar=a.name_ar) if (a := lk["agents"].get(t.assignee_agent_id)) else None,
+        ai_output=lk["outputs"].get(t.id),
     )
 
 
@@ -189,6 +207,7 @@ def snapshot(t: Task) -> dict[str, Any]:
         "parent_task_id": str(t.parent_task_id) if t.parent_task_id else None,
         "assignee_user_id": str(t.assignee_user_id) if t.assignee_user_id else None,
         "status": t.status, "priority": t.priority, "due_date": t.due_date.isoformat() if t.due_date else None,
+        "assignee_agent_id": str(t.assignee_agent_id) if t.assignee_agent_id else None,
     }
 
 

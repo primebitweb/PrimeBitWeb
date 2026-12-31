@@ -138,7 +138,7 @@ AR_LABEL = {
     "approval.requested": "طلب موافقة جديد", "approval.approved": "اتوافق على طلب", "approval.rejected": "اترفض طلب",
     "approval.cancelled": "اتلغى طلب موافقة", "approval.expiring": "طلب موافقة قرّب ينتهي", "approval.expired": "طلب موافقة انتهى",
     "task.assigned": "مهمة جديدة ليك", "task.completed": "مهمة خلصت", "task.due_today": "مهمة مستحقة النهارده", "task.overdue": "مهمة متأخرة",
-    "lead.follow_up_due": "ميعاد متابعة عميل محتمل", "lead.received": "رسالة جديدة من الموقع", "system.emergency_stop_on": "الإيقاف الطارئ اشتغل",
+    "lead.follow_up_due": "ميعاد متابعة عميل محتمل", "lead.received": "رسالة جديدة من الموقع", "task.output_ready": "ناتج جاهز للمراجعة", "system.emergency_stop_on": "الإيقاف الطارئ اشتغل",
     "system.emergency_stop_off": "الإيقاف الطارئ اتشال", "system.ai_paused": "الذكاء الاصطناعي اتوقف مؤقتًا",
     "system.ai_resumed": "الذكاء الاصطناعي رجع يشتغل", "workflow.notice": "تنبيه من سير العمل", "workflow.failed": "سير عمل ما كملش",
     "team.announcement": "إعلان للفريق",

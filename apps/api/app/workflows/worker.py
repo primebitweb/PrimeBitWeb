@@ -141,6 +141,10 @@ def tick(engine: Engine, settings: Settings) -> dict[str, int]:
     with Session(engine) as db:  # Phase 11.2: queued emails
         sent = deliver_due(db, settings, now)
         stats["emails_sent"] = sent["sent"]
+    # Phase 12.1: outputs AI employees still owe (normally started at once; this catches any left after a restart)
+    from app.ai.work import kick
+
+    kick(engine, settings)
     for run_id, decision in decided:
         with Session(engine) as db:
             run = claim(db, run_id=run_id, statuses=("waiting_approval",))

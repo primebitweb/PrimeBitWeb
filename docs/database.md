@@ -97,6 +97,10 @@ deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge
 - `email_messages`: the email outbox — `to_address`, `subject`, `body_text`, `body_html`, `kind` (test / notification), `status` (queued / sent / failed), `attempts`, `next_attempt_at`, `error_code`, `error_message`, `sent_at`, `user_id` and `notification_id` (SET NULL).
 - `users.email_categories` (JSONB list, default `[]`: which notification categories are also emailed) and `users.notification_email` (empty = the sign-in email).
 
+### Phase 12.1 (migration 0027)
+
+- `tasks.assignee_agent_id` (the AI employee working on it); `task_outputs` (one row per version: status queued / running / ready / failed / approved / changes_requested / rejected, the CEO's instructions for the version and review note, who reviewed and when; one open output per task); `agent_tasks.kind` gains `work_task` and `agent_tasks.work_task_id`. The output's content is the AI task's report (`agent_tasks.report`).
+
 ### Phase 11b.2 (migration 0026)
 
 - `leads.analysis` (JSONB: the last analysis summary and suggested score) and `leads.analyzed_at`; `lead_findings.check_key` (findings made by a check — `site.*` from the website analysis, `omar.<task>.*` from Omar's report), unique per lead when set, so re-running replaces instead of duplicating.
