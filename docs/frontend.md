@@ -219,3 +219,8 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 
 - Task form: milestone select for the chosen project; tasks show "◆ milestone".
 - Project page: progress caption ("2 of 3 tasks done"), milestones with "x/y tasks · ticks itself" (checkbox locked), "ready to close" bar with **Close the project**, warning for a completed project with open tasks, **Hand out to AI employees** for the project's open tasks, "(automatic, because of TSK-…)" in the history. Changing a task's status on the project page refreshes progress and milestones.
+
+## Team leaders (Phase 12.3)
+
+- Department page: **Team leader & follow-up** card (`components/departments/team-card.tsx`): leader select, team, the two switches (the box ticks at once and goes back if saving fails), lists of overdue / waiting for review / failed / unassigned / working tasks with links, **Follow up now** and its result. Viewers see the lists only.
+- Workflows: the `team_leads` step is described on the workflow page, and its report is shown in the run.

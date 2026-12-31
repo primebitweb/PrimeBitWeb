@@ -297,5 +297,43 @@
         }
       }
     ]
+  },
+  {
+    "key": "team-leads-daily",
+    "name": "Team leaders' daily follow-up",
+    "name_ar": "متابعة التيم ليدرز اليومية",
+    "description": "Every morning each department's team leader (Nour, Laila, Karim, Youssef) hands the department's unassigned tasks that are overdue or due in 2 days to the right employee, and you get one short report: what is overdue, waiting for your review, failed or has nobody on it. No AI and no tokens, unless a department is set to start work by itself.",
+    "description_ar": "كل صباح التيم ليدر في كل قسم (نور، ليلى، كريم، يوسف) بيوزّع مهام قسمه اللي من غير موظف ومتأخرة أو مستحقة خلال يومين على الموظف المناسب، وبيوصلك تقرير واحد قصير: إيه المتأخر، وإيه مستني مراجعتك، وإيه فشل، وإيه مفيش حد عليه. من غير ذكاء اصطناعي ومن غير توكنز، إلا لو قسم متظبط إنه يبدأ الشغل لوحده.",
+    "trigger": "daily",
+    "trigger_time": "08:40",
+    "steps": [
+      {
+        "key": "follow_up",
+        "type": "team_leads",
+        "title": {
+          "en": "Team leaders follow up",
+          "ar": "التيم ليدرز بيتابعوا"
+        }
+      },
+      {
+        "key": "tell_ceo",
+        "type": "notify",
+        "title": {
+          "en": "Tell the CEO",
+          "ar": "بلّغ المدير التنفيذي"
+        },
+        "to": "owner",
+        "when": {
+          "step": "follow_up",
+          "field": "attention",
+          "op": "eq",
+          "value": true
+        },
+        "message": {
+          "en": "Teams today:\n\n{{steps.follow_up.report_en}}",
+          "ar": "الفرق النهارده:\n\n{{steps.follow_up.report_ar}}"
+        }
+      }
+    ]
   }
 ]

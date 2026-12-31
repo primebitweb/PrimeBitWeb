@@ -172,7 +172,7 @@ def needs_agents(wf_steps: list[dict]) -> bool:
 
 
 # Phase 11.1: steps the platform does with money data, and the permission the owner needs for them
-STEP_PERMISSIONS = {"finance_check": "invoices.read", "monthly_invoices": "invoices.manage"}
+STEP_PERMISSIONS = {"finance_check": "invoices.read", "monthly_invoices": "invoices.manage", "team_leads": "tasks.manage"}
 
 
 def needs_permissions(wf_steps: list[dict]) -> set[str]:

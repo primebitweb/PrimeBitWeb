@@ -692,6 +692,32 @@ export type TaskOutputsView = {
   available: AgentBrief[];
   outputs: TaskOutputVersion[];
 };
+export type TeamPerson = { id?: string; key: string; name: string; name_ar: string | null };
+export type TeamTaskRow = { id: string; code: string; title: string; due_date: string | null; agent: TeamPerson | null; days_overdue?: number };
+export type TeamFollowup = {
+  department: { key: string; name: string; name_ar: string };
+  lead: TeamPerson | null;
+  members: TeamPerson[];
+  auto_assign: boolean;
+  auto_start: boolean;
+  attention: boolean;
+  assigned: TeamTaskRow[];
+  started: TeamTaskRow[];
+  overdue: TeamTaskRow[];
+  waiting_review: TeamTaskRow[];
+  failed: TeamTaskRow[];
+  working: TeamTaskRow[];
+  unassigned: TeamTaskRow[];
+  overdue_count: number;
+  waiting_review_count: number;
+  failed_count: number;
+  working_count: number;
+  unassigned_count: number;
+};
+export const getTeam = (key: string) => apiGet<TeamFollowup>(`/departments/${encodeURIComponent(key)}/team`);
+export const setTeam = (key: string, body: { lead_agent_id?: string | null; auto_assign?: boolean; auto_start?: boolean }) =>
+  apiFetch<TeamFollowup>(`/departments/${encodeURIComponent(key)}/team`, { method: "PUT", body: JSON.stringify(body) });
+export const runFollowup = (key: string) => apiPost<TeamFollowup>(`/departments/${encodeURIComponent(key)}/followup`, {});
 export type HandoutRow = { task: { id: string; code: string; title: string; due_date: string | null }; agent: AgentBrief | null; because: string | null; assigned: boolean; started: boolean };
 export const getTaskOutputs = (id: string) => apiGet<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/outputs`);
 export const setTaskAgent = (id: string, agentId: string | null) =>
@@ -1128,7 +1154,7 @@ export type WorkflowItem = {
   last_run: WorkflowRunRef | null;
   active_run: WorkflowRunRef | null;
 };
-export type WorkflowStepDef = { key: string; type: "agent_task" | "notify" | "approval" | "announce" | "finance_check" | "monthly_invoices"; title: { en: string; ar?: string | null } } & Record<string, unknown>;
+export type WorkflowStepDef = { key: string; type: "agent_task" | "notify" | "approval" | "announce" | "finance_check" | "monthly_invoices" | "team_leads"; title: { en: string; ar?: string | null } } & Record<string, unknown>;
 export type WorkflowDetail = WorkflowItem & { steps: WorkflowStepDef[]; runs: WorkflowRunRef[] };
 export type WorkflowStepView = {
   key: string;

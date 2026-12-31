@@ -128,7 +128,14 @@ class MonthlyInvoicesStep(_Step):
     type: Literal["monthly_invoices"]
 
 
-Step = Annotated[AgentTaskStep | NotifyStep | ApprovalStep | AnnounceStep | FinanceCheckStep | MonthlyInvoicesStep, Field(discriminator="type")]
+class TeamLeadsStep(_Step):
+    """Phase 12.3, no AI for the follow-up itself: each department's team leader hands out its tasks and reports
+    (and, where the department allows it, starts outputs, which use the AI)."""
+    type: Literal["team_leads"]
+
+
+Step = Annotated[AgentTaskStep | NotifyStep | ApprovalStep | AnnounceStep | FinanceCheckStep | MonthlyInvoicesStep | TeamLeadsStep,
+                 Field(discriminator="type")]
 _steps = TypeAdapter(list[Step])
 
 

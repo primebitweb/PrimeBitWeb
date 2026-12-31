@@ -170,7 +170,7 @@ def test_templates_and_conditions():
 
 def test_built_ins_are_seeded_off(db):
     rows = {w.key: w for w in db.scalars(select(Workflow))}
-    assert set(rows) == {"daily-brief", "weekly-review", "projects-review", "sales-review", "finance-watch", "monthly-invoices"}
+    assert set(rows) == {"daily-brief", "weekly-review", "projects-review", "sales-review", "finance-watch", "monthly-invoices", "team-leads-daily"}
     assert rows["monthly-invoices"].trigger == "monthly" and rows["monthly-invoices"].trigger_monthday == 1
     assert all(w.built_in and not w.enabled for w in rows.values())
     assert rows["weekly-review"].steps[1]["use_tools"] is False      # the drafting step does not re-read company data
@@ -520,3 +520,26 @@ def test_monthly_schedule_and_finance_permissions(url, model, db):
     r = ops.patch(f"{W}/finance-watch", json={"enabled": True}, headers=ORIGIN)
     assert r.status_code == 403 and "invoices.read" in r.json()["detail"]["message"]
 
+
+
+def test_team_leads_daily_run(url, model, db):
+    from datetime import date as _date
+
+    from app.models import Agent, Task
+
+    db.execute(update(Agent).where(Agent.key == "wordpress-developer").values(status="active"))
+    t = Task(title="تنفيذ إعادة تصميم الهيدر", due_date=_date.today() - timedelta(days=2))
+    db.add(t)
+    db.commit()
+    c = client(url, model)
+    r = start(c, "team-leads-daily")
+    go(url, model)
+    assert run_of(db, r["id"]).status == "succeeded"
+    st = steps_of(db, r["id"])
+    out = st["follow_up"].output
+    assert out["assigned"] == 1 and out["attention"] is True and "Youssef" in out["report_en"] and t.code in out["report_en"]
+    assert st["tell_ceo"].status == "succeeded"
+    db.expire_all()
+    assert db.get(Task, t.id).assignee_agent_id is not None
+    db.delete(db.get(Task, t.id))
+    db.commit()

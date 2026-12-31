@@ -1458,5 +1458,18 @@ UPDATE project_milestones m SET done = s.all_done, done_at = CASE WHEN s.all_don
 
 UPDATE alembic_version SET version_num='0028' WHERE alembic_version.version_num = '0027';
 
+-- Running upgrade 0028 -> 0029
+
+ALTER TABLE departments ADD COLUMN auto_assign BOOLEAN DEFAULT true NOT NULL;
+
+ALTER TABLE departments ADD COLUMN auto_start BOOLEAN DEFAULT false NOT NULL;
+
+UPDATE departments d SET head_agent_id = a.id
+        FROM agents a, (VALUES ('executive', 'executive-assistant'), ('sales', 'sales-manager'),
+                               ('operations', 'project-manager'), ('engineering', 'wordpress-developer')) AS v(dept, agent)
+        WHERE d.key = v.dept AND a.key = v.agent AND a.department_id = d.id AND d.head_agent_id IS NULL;
+
+UPDATE alembic_version SET version_num='0029' WHERE alembic_version.version_num = '0028';
+
 COMMIT;
 

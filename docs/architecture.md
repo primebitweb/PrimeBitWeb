@@ -211,3 +211,7 @@ See [database.md](database.md). Integrity rules live in PostgreSQL itself (check
 ## Projects follow their tasks (Phase 12.2)
 
 `app/core/project_sync.py` runs after every task change (create, update, delete, an AI output approved with "close the task"): milestones with tasks follow them, a "planning" project starts when one of its tasks is worked on, and when the last task is done the people with `projects.manage` get `project.ready_to_close`. Each automatic change is audited with `automatic: true` and the task that caused it. Project progress = top-level tasks done / tasks (milestones when there are no tasks).
+
+## Team leaders (Phase 12.3)
+
+`app/core/team_leads.py` (rules, no AI): a department's tasks are those its AI employees work on, plus unassigned ones whose words point to it. `followup()` hands the unassigned ones that are overdue or due within 2 days to a team member (`pick_member`: the word rules limited to the team, else the leader), optionally queues outputs for overdue tasks with none yet (`auto_start`), and returns the lists for the report. `run_all()` does every department with a leader and builds the short EN/AR report. Used by `GET/PUT /departments/{key}/team`, `POST /departments/{key}/followup` and the workflow step `team_leads` (seeded workflow `team-leads-daily`).

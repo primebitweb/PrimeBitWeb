@@ -275,7 +275,7 @@ Messages arrive only while the PC and the system are on; when they are off, the 
 - The output is made in the background (you can leave the page). When it is ready you get a notification (with sound if you turned it on). The output shows the work itself (plan, text, message draft, checklist or code drafts), questions to answer, assumptions, next steps, and the tokens used.
 - **Approve** (optionally also marking the task done), **Ask for changes** (write what should change: the same employee makes a new version with your note), or **Reject**. Every version is kept.
 - **Tasks → Hand out overdue tasks:** lists overdue open tasks without an AI employee with the suggested employee (no AI). Untick what you don't want, then **Give them** or **Give them and start** (each started task uses the AI, one after another).
-- A task that names another task (e.g. "Implement the header (TSK-0004)") gets that task's approved output as input: that is how work is handed over until department handoffs (12.3).
+- A task that names another task (e.g. "Implement the header (TSK-0004)") gets that task's approved output as input: that is how work is handed over until department handoffs (12.4).
 - Outputs are drafts: nothing is sent to clients, published or changed on a website. Nothing starts during the emergency stop or while the AI is paused; waiting outputs start when it is lifted.
 
 ## 3v. Projects follow their tasks (from Phase 12.2)
@@ -287,6 +287,16 @@ Messages arrive only while the PC and the system are on; when they are off, the 
 - When every task and milestone is done, you get a notification and a green bar on the project with **Close the project** — the project is never closed by itself. A project marked completed with open tasks shows a warning.
 - Project page → Tasks → **Hand out to AI employees**: the project's open tasks (overdue or not) without an AI employee.
 - Automatic changes appear in the project's history as "(automatic, because of TSK-…)".
+
+## 3w. Team leaders (from Phase 12.3)
+
+- Each department's **team leader** is one of its AI employees: Nour (Executive), Laila (Sales), Karim (Operations), Youssef (Engineering). The database update sets these only where no lead was chosen. Change it on the department page.
+- Department page → **Team leader & follow-up**:
+  - what is overdue, waiting for your review, failed, being worked on, or has nobody on it (with links to the tasks);
+  - **Follow up now**: the leader gives the department's unassigned tasks that are overdue or due within 2 days to the right employee in the team (the leader takes the rest);
+  - "Hands out tasks" (on by default) and "Starts work by itself" (off by default; uses the AI/tokens, up to 3 overdue tasks per department per run; you still review every output).
+- The same follow-up runs every morning (08:40) in the **Team leaders' daily follow-up** workflow once you turn it on (Workflows page). You get one short notification only when something needs attention. No AI and no tokens unless a department starts work by itself.
+- Which department a task belongs to: the AI employee working on it, or, for a task without one, the same word rules as the hand-out (e.g. "quotation" → Sales, "implement/page" → Engineering).
 
 ## 3j. AI employees' default settings
 

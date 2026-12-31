@@ -97,6 +97,10 @@ deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge
 - `email_messages`: the email outbox — `to_address`, `subject`, `body_text`, `body_html`, `kind` (test / notification), `status` (queued / sent / failed), `attempts`, `next_attempt_at`, `error_code`, `error_message`, `sent_at`, `user_id` and `notification_id` (SET NULL).
 - `users.email_categories` (JSONB list, default `[]`: which notification categories are also emailed) and `users.notification_email` (empty = the sign-in email).
 
+### Phase 12.3 (migration 0029)
+
+- `departments.auto_assign` (default true) and `departments.auto_start` (default false): what the team leader (`departments.head_agent_id`, from Phase 2) does by itself. The migration (and the seed, on a new database) sets the default team leaders where none was chosen and the agent works in that department.
+
 ### Phase 12.2 (migration 0028)
 
 - `tasks.milestone_id` (SET NULL when the milestone is deleted). The migration links tasks added from a Project Manager plan to their milestone (from the "Milestone: … · from AGT-…" line) and sets each milestone that has tasks to done exactly when all of them are.
