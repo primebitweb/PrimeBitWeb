@@ -278,6 +278,16 @@ Messages arrive only while the PC and the system are on; when they are off, the 
 - A task that names another task (e.g. "Implement the header (TSK-0004)") gets that task's approved output as input: that is how work is handed over until department handoffs (12.3).
 - Outputs are drafts: nothing is sent to clients, published or changed on a website. Nothing starts during the emergency stop or while the AI is paused; waiting outputs start when it is lifted.
 
+## 3v. Projects follow their tasks (from Phase 12.2)
+
+- In a task's form, choose the project's **milestone** the task belongs to (tasks added from Karim's plan are linked already).
+- A milestone with tasks shows "2/3 tasks" and ticks itself when they are all done (and unticks if one reopens). Milestones without tasks are ticked by hand as before.
+- Project **progress** is the share of its tasks that are done (or of milestones when it has no tasks).
+- A project in **Planning** moves to **In progress** when work starts on one of its tasks.
+- When every task and milestone is done, you get a notification and a green bar on the project with **Close the project** — the project is never closed by itself. A project marked completed with open tasks shows a warning.
+- Project page → Tasks → **Hand out to AI employees**: the project's open tasks (overdue or not) without an AI employee.
+- Automatic changes appear in the project's history as "(automatic, because of TSK-…)".
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

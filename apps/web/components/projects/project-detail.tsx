@@ -26,6 +26,7 @@ import {
 import { formatDateTime, formatMoney } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
+import { HandoutDialog } from "@/components/tasks/handout";
 import { TaskForm, TaskMeta, TaskStatusSelect, taskStatusTone } from "@/components/tasks/task-form";
 
 const HISTORY_SHOWN = 6;
@@ -67,7 +68,14 @@ function History({ project, version }: { project: Project; version: number }) {
             return (
               <li key={e.id} className="py-2.5">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="font-semibold">{td(`act_${e.action}`, e.action)}</span>
+                  <span className="font-semibold">
+                    {td(`act_${e.action}`, e.action)}
+                    {e.details.automatic === true && (
+                      <span className="ms-2 text-xs font-normal text-muted" data-testid="history-automatic">
+                        {t("pjAutomatic", { because: String(e.details.because ?? "") })}
+                      </span>
+                    )}
+                  </span>
                   <span className="text-xs text-muted">
                     <bdi>{e.actor_label}</bdi> · <bdi>{formatDateTime(lang, e.occurred_at)}</bdi>
                   </span>
@@ -150,8 +158,15 @@ function Milestones({ project, canManage, onSaved }: { project: Project; canMana
       title={t("pjMilestones")}
       id="ms-title"
       action={
-        <span className="w-40">
+        <span className="grid w-44 gap-1">
           <ProgressBar value={project.progress} testId="project-progress" />
+          {project.progress_basis && (
+            <span className="text-end text-xs text-muted" data-testid="project-progress-basis">
+              {project.progress_basis === "tasks"
+                ? t("pjProgressTasks", { done: project.tasks_done, total: project.tasks_total })
+                : t("pjProgressMilestones", { done: project.milestones_done, total: project.milestones_total })}
+            </span>
+          )}
         </span>
       }
     >
@@ -164,7 +179,7 @@ function Milestones({ project, canManage, onSaved }: { project: Project; canMana
               <input
                 type="checkbox"
                 checked={ticking[m.id] ?? m.done}
-                disabled={!canManage || (busy && !(m.id in ticking))}
+                disabled={!canManage || m.follows_tasks || (busy && !(m.id in ticking))}
                 onChange={() => void toggle(m)}
                 aria-label={m.title}
                 className="h-4 w-4 shrink-0 accent-[#1d56f8]"
@@ -173,6 +188,11 @@ function Milestones({ project, canManage, onSaved }: { project: Project; canMana
               <span className={`min-w-0 flex-1 text-sm ${(ticking[m.id] ?? m.done) ? "text-muted line-through" : "font-semibold"}`} dir="auto">
                 {m.title}
               </span>
+              {m.follows_tasks && (
+                <span className="text-xs text-muted" data-testid="milestone-tasks">
+                  {t("pjMsTasks", { done: m.tasks_done, total: m.tasks_total })}
+                </span>
+              )}
               {m.due_date && <DueDate iso={m.due_date} overdue={m.overdue} />}
               {canManage && (
                 <span className="flex items-center gap-1">
@@ -223,17 +243,22 @@ function Milestones({ project, canManage, onSaved }: { project: Project; canMana
   );
 }
 
-function ProjectTasks({ project }: { project: Project }) {
+function ProjectTasks({ project, onChanged }: { project: Project; onChanged: () => void }) {
   const { t, td } = usePrefs();
   const session = useSession();
   const router = useRouter();
   const [items, setItems] = useState<TaskItem[] | null>(null);
   const [creating, setCreating] = useState(false);
+  const [handout, setHandout] = useState(false);
   const load = useCallback(() => {
     listTasks({ project_id: project.id, sort: "due", limit: 100 })
       .then((p) => setItems(p.items))
       .catch(() => setItems([]));
   }, [project.id]);
+  const changed = () => {
+    load();
+    onChanged(); // progress and milestones follow the tasks
+  };
   useEffect(() => {
     if (session.can("tasks.read")) load();
   }, [load, session]);
@@ -246,9 +271,14 @@ function ProjectTasks({ project }: { project: Project }) {
       action={
         canManage &&
         project.status !== "cancelled" && (
-          <Button onClick={() => setCreating(true)} data-testid="project-new-task">
-            + {t("tkNew")}
-          </Button>
+          <span className="flex flex-wrap gap-2">
+            <Button onClick={() => setHandout(true)} data-testid="project-handout">
+              {t("pjHandout")}
+            </Button>
+            <Button onClick={() => setCreating(true)} data-testid="project-new-task">
+              + {t("tkNew")}
+            </Button>
+          </span>
         )
       }
     >
@@ -268,12 +298,13 @@ function ProjectTasks({ project }: { project: Project }) {
               </span>
               <span className="flex items-center gap-3">
                 <span className="text-xs text-muted">{task.assignee?.full_name ?? t("tkUnassigned")}</span>
-                {canManage ? <TaskStatusSelect task={task} onSaved={load} /> : <Badge tone={taskStatusTone(task.status)}>{td(`tstatus_${task.status}`, task.status)}</Badge>}
+                {canManage ? <TaskStatusSelect task={task} onSaved={changed} /> : <Badge tone={taskStatusTone(task.status)}>{td(`tstatus_${task.status}`, task.status)}</Badge>}
               </span>
             </li>
           ))}
         </ul>
       )}
+      <HandoutDialog open={handout} onClose={() => setHandout(false)} onDone={changed} projectId={project.id} />
       <Dialog title={t("tkNew")} open={creating} onClose={() => setCreating(false)} testId="task-dialog" wide>
         <TaskForm
           presetProject={{ id: project.id, name: project.name }}
@@ -398,6 +429,21 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
         </div>
       )}
 
+      {p.tasks_total > 0 && p.tasks_done === p.tasks_total && openMilestones === 0 && p.status !== "completed" && p.status !== "cancelled" && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border border-accent bg-accent-soft p-3 text-sm" data-testid="project-ready">
+          <span>{t("pjReadyToClose")}</span>
+          {canManage && (
+            <Button variant="primary" disabled={busy} onClick={() => void setStatus("completed")} data-testid="project-close-now">
+              {t("pjCloseNow")}
+            </Button>
+          )}
+        </div>
+      )}
+      {p.status === "completed" && p.tasks_done < p.tasks_total && (
+        <p className="mb-6 border border-warn bg-warn-soft p-3 text-sm" role="note" data-testid="project-done-open">
+          {t("pjDoneButOpen", { n: p.tasks_total - p.tasks_done })}
+        </p>
+      )}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="grid min-w-0 content-start gap-6">
           <Card title={t("pjStatus")} id="status-title">
@@ -451,7 +497,7 @@ export function ProjectDetail({ projectId }: { projectId: string }) {
 
         <div className="grid min-w-0 content-start gap-6 lg:col-span-2">
           <Milestones project={p} canManage={canManage} onSaved={saved} />
-          <ProjectTasks project={p} />
+          <ProjectTasks project={p} onChanged={() => void getProject(p.id).then(saved).catch(() => undefined)} />
           <Card title={t("pjDescription")} id="desc-title">
             {p.description ? (
               <p className="whitespace-pre-line text-sm leading-relaxed" dir="auto" data-testid="project-description">

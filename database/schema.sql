@@ -1439,5 +1439,24 @@ CREATE TRIGGER trg_task_outputs_updated_at BEFORE UPDATE ON task_outputs FOR EAC
 
 UPDATE alembic_version SET version_num='0027' WHERE alembic_version.version_num = '0026';
 
+-- Running upgrade 0027 -> 0028
+
+ALTER TABLE tasks ADD COLUMN milestone_id UUID;
+
+CREATE INDEX ix_tasks_milestone_id ON tasks (milestone_id);
+
+ALTER TABLE tasks ADD CONSTRAINT fk_tasks_milestone_id_project_milestones FOREIGN KEY(milestone_id) REFERENCES project_milestones (id) ON DELETE SET NULL;
+
+UPDATE tasks t SET milestone_id = m.id FROM project_milestones m
+        WHERE t.milestone_id IS NULL AND t.project_id = m.project_id AND t.description IS NOT NULL
+          AND position(('Milestone: ' || m.title || ' · from ') in t.description) > 0;
+
+UPDATE project_milestones m SET done = s.all_done, done_at = CASE WHEN s.all_done THEN coalesce(m.done_at, s.last_done, now()) END
+        FROM (SELECT milestone_id, bool_and(status = 'done') AS all_done, max(completed_at) AS last_done
+              FROM tasks WHERE milestone_id IS NOT NULL GROUP BY milestone_id) s
+        WHERE m.id = s.milestone_id AND m.done <> s.all_done;
+
+UPDATE alembic_version SET version_num='0028' WHERE alembic_version.version_num = '0027';
+
 COMMIT;
 

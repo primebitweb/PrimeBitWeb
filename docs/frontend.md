@@ -214,3 +214,8 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 
 - Task page → **AI employee** card (`components/tasks/ai-work.tsx`): choose / give / take back, ask for an output (with an optional note), live status while it is made (polls every 4 s), the output (Markdown rendered safely by `components/markdown.tsx` — text only, no HTML), code drafts with Copy, questions / assumptions / next steps, checks, tokens; review buttons; versions.
 - Tasks list shows the AI employee and the output status on each task; **Hand out overdue tasks** dialog (`components/tasks/handout.tsx`).
+
+## Projects follow their tasks (Phase 12.2)
+
+- Task form: milestone select for the chosen project; tasks show "◆ milestone".
+- Project page: progress caption ("2 of 3 tasks done"), milestones with "x/y tasks · ticks itself" (checkbox locked), "ready to close" bar with **Close the project**, warning for a completed project with open tasks, **Hand out to AI employees** for the project's open tasks, "(automatic, because of TSK-…)" in the history. Changing a task's status on the project page refreshes progress and milestones.

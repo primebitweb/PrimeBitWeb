@@ -207,3 +207,7 @@ See [database.md](database.md). Integrity rules live in PostgreSQL itself (check
 ## AI employees working on tasks (Phase 12.1)
 
 `app/ai/work.py`: a task given to an AI employee gets outputs made from `task.detail` (a built-in tool) with a role text per employee and the `WorkReport` shape (summary, deliverable in Markdown, code drafts, assumptions, questions, next steps, risks, missing data). Outputs are queued (`task_outputs`) and made one at a time per employee by a background thread started when one is requested (`kick`); the workflow worker's tick also kicks the queue after a restart. Review creates the next version for "changes". Suggestions come from fixed word rules (`RULES`), not the AI.
+
+## Projects follow their tasks (Phase 12.2)
+
+`app/core/project_sync.py` runs after every task change (create, update, delete, an AI output approved with "close the task"): milestones with tasks follow them, a "planning" project starts when one of its tasks is worked on, and when the last task is done the people with `projects.manage` get `project.ready_to_close`. Each automatic change is audited with `automatic: true` and the task that caused it. Project progress = top-level tasks done / tasks (milestones when there are no tasks).

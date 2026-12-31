@@ -4,6 +4,7 @@ import { type FormEvent, useEffect, useId, useState } from "react";
 import { DueDate, priorityTone } from "@/components/projects/project-form";
 import { Badge, Button, Field, inputClass, useApiErrorText } from "@/components/ui";
 import {
+  getProject,
   ApiError,
   createTask,
   listProjects,
@@ -78,6 +79,7 @@ export function TaskMeta({ task }: { task: TaskItem }) {
       )}
       {(task.priority === "urgent" || task.priority === "high") && <Badge tone={priorityTone(task.priority)}>{td(`ppriority_${task.priority}`, task.priority)}</Badge>}
       {task.due_date && <DueDate iso={task.due_date} overdue={task.overdue} />}
+      {task.milestone && <span dir="auto">· ◆ {task.milestone.name}</span>}
       {task.ai_agent && (
         <span className="inline-flex items-center gap-1" data-testid="task-ai">
           · 🤖 {(lang === "ar" && task.ai_agent.name_ar) || task.ai_agent.name}
@@ -195,6 +197,7 @@ export function TaskForm({
     priority: (initial?.priority ?? "normal") as ProjectPriority,
     due_date: initial?.due_date ?? "",
     assignee_user_id: initial?.assignee?.id ?? "",
+    milestone_id: initial?.milestone?.id ?? "",
   });
   const [project, setProject] = useState<{ id: string; name: string } | null>(initial ? initial.project : presetProject ?? null);
   const [users, setUsers] = useState<UserItem[] | null>(null);
@@ -205,6 +208,20 @@ export function TaskForm({
   useEffect(() => {
     listUsers().then(setUsers).catch(() => setUsers([]));
   }, []);
+  // Phase 12.2: the chosen project's milestones
+  const [milestones, setMilestones] = useState<{ pid: string; items: { id: string; title: string }[] } | null>(null);
+  const pid = isSubtask ? null : project?.id ?? null;
+  useEffect(() => {
+    if (!pid) return;
+    let alive = true;
+    getProject(pid)
+      .then((p) => alive && setMilestones({ pid, items: p.milestones.map((m) => ({ id: m.id, title: m.title })) }))
+      .catch(() => alive && setMilestones({ pid, items: [] }));
+    return () => {
+      alive = false;
+    };
+  }, [pid]);
+  const msOptions = pid && milestones?.pid === pid ? milestones.items : [];
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [k]: e.target.value }));
     setError(null);
@@ -222,7 +239,10 @@ export function TaskForm({
       due_date: form.due_date || null,
       assignee_user_id: form.assignee_user_id || null,
     };
-    if (!isSubtask) body.project_id = project?.id ?? null;
+    if (!isSubtask) {
+      body.project_id = project?.id ?? null;
+      body.milestone_id = project && msOptions.some((m) => m.id === form.milestone_id) ? form.milestone_id : null;
+    }
     try {
       onSaved(initial ? await updateTask(initial.id, body) : await createTask(body));
     } catch (err) {
@@ -248,10 +268,23 @@ export function TaskForm({
             value={project}
             onChange={(p) => {
               setProject(p);
+              setForm((f) => ({ ...f, milestone_id: "" }));
               setError(null);
             }}
           />
         </div>
+      )}
+      {!isSubtask && msOptions.length > 0 && (
+        <Field label={t("tkMilestone")}>
+          <select name="milestone_id" value={form.milestone_id} onChange={set("milestone_id")} className={inputClass + (error?.field === "milestone_id" ? " !border-danger" : "")} data-testid="task-milestone">
+            <option value="">{t("tkNoMilestone")}</option>
+            {msOptions.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.title}
+              </option>
+            ))}
+          </select>
+        </Field>
       )}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={t("tkAssignee")}>

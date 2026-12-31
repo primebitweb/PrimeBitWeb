@@ -322,7 +322,9 @@ def apply_plan(key: str, task_id: str, body: ApplyPlanBody, request: Request, au
     added_milestones, added_tasks = [], []
     for i in chosen:
         m = plan[i]
-        db.add(ProjectMilestone(project_id=project.id, title=str(m.get("title"))[:200], due_date=day(m.get("due")), position=position))
+        milestone = ProjectMilestone(project_id=project.id, title=str(m.get("title"))[:200], due_date=day(m.get("due")), position=position)
+        db.add(milestone)
+        db.flush()
         position += 1
         added_milestones.append(str(m.get("title"))[:200])
         for pt in m.get("tasks") or []:
@@ -330,7 +332,7 @@ def apply_plan(key: str, task_id: str, body: ApplyPlanBody, request: Request, au
             desc = "\n\n".join(x for x in (pt.get("acceptance"), f"Milestone: {m.get('title')} · from {t.code} ({a.name})") if x)
             task = Task(title=str(pt.get("title"))[:200], description=desc[:5000], project_id=project.id,
                         assignee_user_id=owner.id if owner else None, status="todo", priority=pt.get("priority") or "normal",
-                        due_date=day(pt.get("due")), created_by_user_id=auth.user.id)
+                        due_date=day(pt.get("due")), created_by_user_id=auth.user.id, milestone_id=milestone.id)
             db.add(task)
             db.flush()
             db.refresh(task)
