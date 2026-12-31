@@ -310,6 +310,22 @@ Messages arrive only while the PC and the system are on; when they are off, the 
 - On the last stage, approving can also mark the task done (ticked by default). Task lists show "stage 2/5 · Operations".
 - The templates live in `ai/stages/templates.json` (each stage: department, optional AI employee, title, what it delivers). A department with no active AI employee cannot be in a new task's stages.
 
+## 3y. New AI employees (from Phase 12.5)
+
+Three AI employees join the empty departments. A database update adds them as **drafts**, so they use no tokens until you activate them (employee page → Status → Active):
+
+| Employee | Department | Reads | Works on |
+|---|---|---|---|
+| Mariam (مريم), Marketing Specialist | Marketing | services and prices, projects | social posts, content calendars, campaigns, website copy, articles, case studies |
+| Hassan (حسن), Customer Support Specialist | Support | projects, tasks, client counts | understanding and sorting client requests, reply drafts, troubleshooting checklists, help articles |
+| Mona (منى), Finance & Admin Assistant | Finance/HR/Admin | unpaid invoices, sent quotations, payments of the last 30 days (no contact details) | payment reminder drafts, what is owed, contract / onboarding / hiring / admin checklists |
+
+- Each one is its department's team leader. A draft employee leads nobody until it is activated.
+- Tasks with their words are suggested to them: invoices or contracts → Mona; posts, content or campaigns → Mariam; enquiries or complaints → Hassan.
+- You can ask them questions on their page, and give them tasks.
+- They draft only. Publishing, contacting a client, sending or paying would each need a permission they don't have, and always the CEO's approval.
+- New stage template **Client support request**: Support (understand and sort) → Engineering (fix) → Engineering (test) → Support (reply to the client).
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

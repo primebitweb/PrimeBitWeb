@@ -102,7 +102,7 @@ def test_downgrade_and_upgrade_again():
 
 def test_seed_counts(db):
     assert db.scalar(select(text("count(*)")).select_from(Department)) == 7
-    assert db.scalar(select(text("count(*)")).select_from(Agent)) == 5
+    assert db.scalar(select(text("count(*)")).select_from(Agent)) == 8
 
 
 def test_seed_is_idempotent(db):
@@ -117,6 +117,9 @@ def test_seed_agents_departments_and_safe_defaults(db):
         "sales-manager": "sales",
         "project-manager": "operations",
         "wordpress-developer": "engineering",
+        "marketing-specialist": "marketing",           # Phase 12.5
+        "support-specialist": "support",
+        "finance-admin": "finance-hr-admin",
     }
     for a in rows.values():
         assert a.status == "draft"
@@ -141,8 +144,10 @@ def test_seed_agents_departments_and_safe_defaults(db):
             assert a.tools == ["projects.overview", "tasks.overview", "project.detail", "team.workload"]
             assert a.permissions == ["company.read", "drafts.create"]
             assert a.memory_config == {"enabled": True, "recent_reports": 3}
-        else:
-            assert a.tools == [] and a.permissions == []
+        elif a.key == "finance-admin":  # Phase 12.5: reads invoices, quotations and payments; never pays or sends
+            assert a.tools == ["finance.overview"] and a.permissions == ["company.read", "finance.read", "drafts.create"]
+        else:  # Phase 12.5: marketing and support read company data; publishing / contacting would need approval
+            assert a.key in ("marketing-specialist", "support-specialist") and a.permissions == ["company.read", "drafts.create"]
         assert "Never claim that you executed code" in a.system_instructions
         assert "CEO approval is required" in a.system_instructions
         assert len(a.responsibilities) >= 5
@@ -270,7 +275,7 @@ def test_upgrade_existing_phase2_database_keeps_data():
         with eng.connect() as c:  # noqa: SIM117
             assert c.scalar(text("SELECT version_num FROM alembic_version")) == head_revision()
             assert c.scalar(text("SELECT count(*) FROM departments")) == 7
-            assert c.scalar(text("SELECT count(*) FROM agents")) == 5
+            assert c.scalar(text("SELECT count(*) FROM agents")) == 8
             row = c.execute(text("SELECT failed_login_attempts, locked_until FROM users WHERE email = 'old@primebitweb.com'")).one()
             assert row.failed_login_attempts == 0 and row.locked_until is None
         eng.dispose()

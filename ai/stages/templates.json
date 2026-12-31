@@ -113,5 +113,46 @@
         "deliver": "If the client accepts: the kickoff plan, the first milestones and what to ask the client for."
       }
     ]
+  },
+  {
+    "key": "client-support-request",
+    "name": "Client support request",
+    "name_ar": "طلب دعم من عميل",
+    "description": "Support understands and sorts the request, Engineering fixes and tests it, Support drafts the reply.",
+    "description_ar": "الدعم بيفهم الطلب ويصنّفه، التطوير بيصلّح ويختبر، والدعم بيكتب الرد على العميل.",
+    "stages": [
+      {
+        "key": "triage",
+        "department": "support",
+        "agent": "support-specialist",
+        "title": "Understand and sort",
+        "title_ar": "فهم الطلب وتصنيفه",
+        "deliver": "The client's request restated clearly with its urgency, its type (question / change / bug / new paid work), what is missing to act on it, and a troubleshooting checklist when it is a problem."
+      },
+      {
+        "key": "fix",
+        "department": "engineering",
+        "agent": "wordpress-developer",
+        "title": "Fix",
+        "title_ar": "الإصلاح",
+        "deliver": "The fix for the sorted request: the steps and the code drafts with where each goes and how to test it. Drafts only; nothing is applied to the live website."
+      },
+      {
+        "key": "test",
+        "department": "engineering",
+        "agent": "wordpress-developer",
+        "title": "Test",
+        "title_ar": "الاختبار",
+        "deliver": "A short test checklist for the fix: what to check, on which browsers and devices, and what could break."
+      },
+      {
+        "key": "reply",
+        "department": "support",
+        "agent": "support-specialist",
+        "title": "Reply to the client",
+        "title_ar": "الرد على العميل",
+        "deliver": "A polite draft reply to the client in their language: what was done, what they should check, and any question left. A draft only; nothing is sent."
+      }
+    ]
   }
 ]

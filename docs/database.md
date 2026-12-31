@@ -69,7 +69,7 @@ Relationships: `User.roles`, `Role.users`, `Role.permissions`, `Permission.roles
 | `database/seeds/departments.json` | 7 departments (English + Arabic) |
 | `ai/workflows/workflows.json` | 4 built-in workflows (daily brief, weekly review, weekly projects review, weekly sales review), inserted switched off |
 | `database/seeds/roles.json` | 33 permissions; roles `ceo` (all) and `viewer` (read-only). Running `db-init` on an existing database adds any new permission and its role links |
-| `ai/employees/employees.json` | 5 AI employees and their departments |
+| `ai/employees/employees.json` | 8 AI employees and their departments (3 added in Phase 12.5) |
 | `ai/prompts/*.md` | Role instructions; `_shared-rules.md` (honesty + CEO approval rules) is appended to every employee |
 
 | Employee | Department |

@@ -1054,6 +1054,21 @@ def _sm_tools(kind: str, one_lead: bool) -> set[str]:
     return {"leads.pipeline", "leads.overview"} | ({"services.catalog"} if kind == "question" else set())
 
 
+# Phase 12.5: employees who work on the company's tasks (outputs, app/ai/work.py) and answer the CEO's questions.
+# Their questions use the executive report shape (answer, summary, priorities, deadlines, escalations).
+TEAM_QUESTION_TEXT = {
+    "question": (
+        "Answer the CEO's question below as {role}, using only DATA and MEMORY. Put the direct answer in `answer` "
+        "(drafts such as posts, replies or reminders go there in full), a one or two sentence `summary`, and only the "
+        "priorities, deadlines or escalations that relate to the question."
+    ),
+}
+
+
+def _team_texts(role: str) -> dict[str, str]:
+    return {k: v.replace("{role}", role) for k, v in TEAM_QUESTION_TEXT.items()}
+
+
 PROFILES: dict[str, Profile] = {
     "executive-assistant": Profile(ExecutiveReport, TASK_TEXT, lambda kind, one: None),
     "project-manager": Profile(ProjectReport, PM_TASK_TEXT, _pm_tools,
@@ -1065,6 +1080,9 @@ PROFILES: dict[str, Profile] = {
     "wordpress-developer": Profile(DevReport, WD_TASK_TEXT, _wd_tools,
                                    project_kinds=("site_audit", "implementation_plan", "question"),
                                    needs_project=("site_audit", "implementation_plan"), needs_text=("implementation_plan",)),
+    "marketing-specialist": Profile(ExecutiveReport, _team_texts("PrimeBitWeb's marketing specialist"), lambda kind, one: None),
+    "support-specialist": Profile(ExecutiveReport, _team_texts("PrimeBitWeb's customer support specialist"), lambda kind, one: None),
+    "finance-admin": Profile(ExecutiveReport, _team_texts("PrimeBitWeb's finance and admin assistant"), lambda kind, one: None),
 }
 RUNTIMES = set(PROFILES)                     # employees whose runtime is built
 

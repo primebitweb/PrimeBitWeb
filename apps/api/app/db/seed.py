@@ -70,7 +70,9 @@ def _seed_workflows(session: Session, agent_keys: set[str]) -> int:
 
 # Phase 12.3: the default team leader of each department (only where none is set and the employee works there)
 DEFAULT_LEADERS = {"executive": "executive-assistant", "sales": "sales-manager", "operations": "project-manager",
-                   "engineering": "wordpress-developer"}
+                   "engineering": "wordpress-developer",
+                   # Phase 12.5: the first employee of each department leads it (a draft employee leads nobody until activated)
+                   "marketing": "marketing-specialist", "support": "support-specialist", "finance-hr-admin": "finance-admin"}
 
 
 def _default_team_leaders(session: Session) -> int:

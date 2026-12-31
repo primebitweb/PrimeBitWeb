@@ -61,7 +61,7 @@ def last(db, action):
 
 def test_list_filters_and_detail(ceo):
     items = ceo.get(BASE).json()
-    assert len(items) == 5 and items[0]["key"] == "executive-assistant"
+    assert len(items) == 8 and items[0]["key"] == "executive-assistant"
     assert {a["key"] for a in ceo.get(BASE, params={"department": "sales"}).json()} == {"sales-researcher", "sales-manager"}
     assert [a["key"] for a in ceo.get(BASE, params={"q": "يوسف"}).json()] == ["wordpress-developer"]
     assert [a["key"] for a in ceo.get(BASE, params={"q": "wordpress"}).json()] == ["wordpress-developer"]

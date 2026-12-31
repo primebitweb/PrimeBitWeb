@@ -133,10 +133,39 @@ ROLES = {
                         "marking what is a fact and what is your assessment.",
     "executive-assistant": "you are the CEO's executive assistant. Give summaries, checklists, notes, messages and "
                            "follow-up lists.",
+    # Phase 12.5
+    "marketing-specialist": "you are PrimeBitWeb's marketing specialist. Give social media posts (Arabic and English when "
+                            "useful: hook, message, call to action, hashtags), content calendars, campaign plans, website and "
+                            "landing page copy, article outlines and drafts with SEO titles, and case studies from real "
+                            "project data. Services and prices only from services_catalog. Nothing is published.",
+    "support-specialist": "you are PrimeBitWeb's customer support specialist. Restate the client's request and its urgency, "
+                          "sort it (question / change request / bug / new paid work) and say which department should take "
+                          "it, give a troubleshooting checklist when it is a problem, and draft a polite reply to the client "
+                          "in their language without promising dates, prices or fixes DATA does not support. Nothing is sent.",
+    "finance-admin": "you are PrimeBitWeb's finance and admin assistant. Use finance_overview for real invoices, quotations "
+                     "and payments (exact codes, amounts and currencies). Give follow-up lists, payment reminder drafts "
+                     "(polite, with the invoice code, amount left and due date), summaries of what is owed and what came "
+                     "in, and checklists for contracts, onboarding, hiring and admin. Never invent amounts, dates or bank "
+                     "details. Nothing is sent and no payment is made.",
+}
+
+# Phase 12.5: besides task.detail, the tools an employee also reads for its task outputs (when assigned to it)
+WORK_TOOLS: dict[str, set[str]] = {
+    "marketing-specialist": {"services.catalog"},
+    "finance-admin": {"finance.overview"},
 }
 
 # Which AI employee fits a task, from its words (no AI, no tokens). The CEO can always choose another.
 RULES: list[tuple[str, tuple[str, ...]]] = [
+    # Phase 12.5 (checked first: their words are specific; an employee that is not active is skipped)
+    ("finance-admin", ("فاتورة", "فواتير", "الفاتورة", "الفواتير", "تحصيل", "مدفوعات", "دفعة", "مستحقات", "مصروفات", "حسابات", "العقد", "عقود", "توظيف",
+                       "مرتبات", "invoice", "unpaid", "payment reminder", "expense", "accounting", "contract", "hiring",
+                       "job description", "payroll")),
+    ("marketing-specialist", ("تسويق", "بوست", "بوستات", "سوشيال", "فيسبوك", "انستجرام", "إنستجرام", "لينكدإن", "محتوى", "مقال",
+                              "مقالة", "مدونة", "حملة", "إعلان", "اعلان", "المحتوى", "التسويق", "دراسة حالة", "marketing", "social media", "facebook",
+                              "instagram", "linkedin", "content", "blog", "article", "campaign", "ad copy", "case study", "newsletter")),
+    ("support-specialist", ("دعم", "الدعم", "شكوى", "استفسار", "تذكرة", "رد على العميل", "رسالة العميل", "طلب العميل", "support", "ticket",
+                            "complaint", "inquiry", "enquiry", "client request", "customer request")),
     ("wordpress-developer", ("تصميم", "تطوير", "برمج", "كود", "هيدر", "فوتر", "صفحة", "صفحات", "موقع", "ووردبريس", "ووكومرس",
                              "متصفح", "اختبار", "سرعة", "استضافة", "إضافة", "قالب", "ثيم", "responsive", "mobile", "موبايل",
                              "design", "develop", "code", "header", "footer", "page", "website", "wordpress", "woocommerce",
@@ -208,7 +237,7 @@ def run_output(db: Session, out: TaskOutput, settings: Settings) -> TaskOutput:
     lang = requester.preferred_language if requester else "ar"
     ctx = ToolContext(db=db, settings=settings, agent=agent, today=now.astimezone(settings.company_tz).date(), now=now,
                       period_days=1, project_id=task.project_id, task_id=task.id)
-    tools = run_tools(ctx, only={"task.detail"})
+    tools = run_tools(ctx, only={"task.detail"} | WORK_TOOLS.get(agent.key, set()))
     at.tools = tools
     db.commit()
     data = {"tools": {t["key"]: t["data"] for t in tools if t.get("ok")},
