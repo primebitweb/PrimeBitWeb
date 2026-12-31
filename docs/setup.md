@@ -380,6 +380,25 @@ Each AI employee writes only the messages its job covers:
 - **Opt-out:** first messages and follow-ups end with an opt-out line. When the website form is online (Tailscale Funnel), a link is added; opening it adds the address to do-not-contact and stops any message waiting for it. Replies come to `COMPANY_EMAIL` (Reply-To); the system doesn't read the inbox yet.
 - **After a first message:** the lead moves to *contacted*, gets an email activity, and a follow-up date 4 days later.
 
+## 3ab. Lead reports (from Phase 13.3)
+
+**Where:** Leads → **Lead reports** (also in the sidebar). Choose the last 7, 30 or 90 days, the last 12 months, or your own dates.
+
+**What's on the page:**
+- **New leads → contacted → replied → won**, with the rates and where the leads came from.
+- **Messages:** how many were sent, how many automatically, and by which employee and kind. It also shows how many of the leads written to replied, how many messages are waiting for your approval, and how many were rejected or not sent.
+- **Today:**
+  - overdue follow-ups and follow-ups due today;
+  - high-priority leads nobody contacted yet;
+  - leads not contacted yet, and how many of them have an email;
+  - the pipeline by stage.
+- **Campaigns:** each campaign's found / contacted / replied / won, as they are today.
+- **By industry and by city:** what replies best. Rows with fewer than 5 leads are greyed out (too few to compare).
+
+**How the counting works:** new leads in the period are followed to where they are now. "Contacted" means a message was sent, or the lead's stage is contacted or later.
+
+**Weekly report workflow:** **Weekly lead generation report**. It runs every Sunday at 09:20, from when you turn it on, and sends you the week in a few lines. No AI, no tokens.
+
 ## 3j. AI employees' default settings
 
 Each AI employee is built with default tools, permissions and memory (`ai/employees/employees.json`). A database update fills them only if nobody had changed that employee yet, so an employee you edited earlier (status, tools…) can miss them — its report then says the data was unavailable.

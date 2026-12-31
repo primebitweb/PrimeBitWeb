@@ -535,6 +535,28 @@ export const mergeLead = (id: string, otherId: string) => apiPost<LeadDetail>(`$
 // Reading a website takes up to about a minute (a few pages, 10 s each at most).
 export const analyzeLead = (id: string) => apiFetch<LeadDetail>(`${leadPath(id)}/analyze`, { method: "POST" }, 120_000);
 export const findingsFromResearch = (id: string) => apiPost<{ task: string; added: number; already: number }>(`${leadPath(id)}/findings/from-research`);
+// ---------- lead generation report (Phase 13.3) ----------
+export type FunnelRow = { found: number; contacted: number; replied: number; won: number };
+export type BreakdownRow = FunnelRow & { name: string; reply_rate: number | null; ranked: boolean };
+export type LeadReport = {
+  period: { from: string; to: string };
+  totals: FunnelRow & { lost: number; contact_rate: number | null; reply_rate: number | null; win_rate: number | null };
+  by_source: Record<string, number>;
+  by_industry: BreakdownRow[];
+  by_city: BreakdownRow[];
+  messages: {
+    sent: number; automatic: number; by_kind: Record<string, number>; by_employee: { key: string; name: string; name_ar: string | null; sent: number }[];
+    not_sent: Record<string, number>; waiting_approval: number; leads_written: number; leads_replied: number; reply_rate: number | null;
+  };
+  campaigns: (FunnelRow & { id: string; code: string; name: string; goal: CampaignGoal; city: string; active: boolean; reply_rate: number | null })[];
+  by_goal: Record<string, FunnelRow>;
+  now: { pipeline: Record<string, number>; follow_ups_overdue: number; follow_ups_today: number; high_priority_new: number; not_contacted: number; not_contacted_with_email: number };
+};
+export const getLeadReport = (range: { from?: string; to?: string }) => {
+  const p = new URLSearchParams(Object.entries(range).filter(([, v]) => v) as [string, string][]);
+  return apiGet<LeadReport>(`/reports/leads${p.size ? `?${p}` : ""}`);
+};
+
 // ---------- messages by AI employees (Phase 13.2) ----------
 export type MessageKind = "outreach" | "follow_up" | "support_reply" | "payment_reminder" | "delivery";
 export type MessageStatus = "queued" | "drafting" | "draft_failed" | "pending_approval" | "sent" | "send_failed" | "rejected" | "cancelled" | "expired";
@@ -1266,7 +1288,7 @@ export type WorkflowItem = {
   last_run: WorkflowRunRef | null;
   active_run: WorkflowRunRef | null;
 };
-export type WorkflowStepDef = { key: string; type: "agent_task" | "notify" | "approval" | "announce" | "finance_check" | "monthly_invoices" | "team_leads"; title: { en: string; ar?: string | null } } & Record<string, unknown>;
+export type WorkflowStepDef = { key: string; type: "agent_task" | "notify" | "approval" | "announce" | "finance_check" | "monthly_invoices" | "team_leads" | "leads_report"; title: { en: string; ar?: string | null } } & Record<string, unknown>;
 export type WorkflowDetail = WorkflowItem & { steps: WorkflowStepDef[]; runs: WorkflowRunRef[] };
 export type WorkflowStepView = {
   key: string;

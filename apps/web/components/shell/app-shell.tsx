@@ -34,6 +34,7 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: "/leads", label: "navLeads", icon: IconTarget, permission: "leads.read" },
       { href: "/leads/campaigns", label: "navLeadCampaigns", icon: IconGlobe, permission: "leads.read" },
+      { href: "/leads/reports", label: "navLeadReports", icon: IconChart, permission: "leads.read" },
       { href: "/clients", label: "navClients", icon: IconBriefcase, permission: "clients.read" },
     ],
   },

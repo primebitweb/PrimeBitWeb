@@ -39,6 +39,9 @@ function StepOutput({ s, onOpenTask }: { s: WorkflowStepView; onOpenTask: () => 
   } else if (s.type === "finance_check") {
     const report = text(lang === "ar" ? o.report_ar : o.report_en);
     rows.push(<p key="r" className="whitespace-pre-line text-sm" dir="auto" data-testid="step-finance-report">{report || t("wfFinanceNothing")}</p>);
+  } else if (s.type === "leads_report") {
+    const report = text(lang === "ar" ? o.report_ar : o.report_en);
+    rows.push(<p key="r" className="whitespace-pre-line text-sm" dir="auto" data-testid="step-leads-report">{report || "—"}</p>);
   } else if (s.type === "team_leads") {
     const report = text(lang === "ar" ? o.report_ar : o.report_en);
     rows.push(<p key="r" className="whitespace-pre-line text-sm" dir="auto" data-testid="step-team-report">{report || t("wfTeamNothing")}</p>);

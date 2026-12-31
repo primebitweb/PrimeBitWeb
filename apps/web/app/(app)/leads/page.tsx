@@ -295,6 +295,9 @@ function LeadsPage() {
         action={
           canManage ? (
             <div className="flex flex-wrap gap-2">
+              <Link href="/leads/reports" className="inline-flex h-10 items-center border border-border px-4 text-sm font-semibold hover:bg-surface-2" data-testid="lead-reports-link">
+                {t("navLeadReports")}
+              </Link>
               <Link href="/leads/campaigns" className="inline-flex h-10 items-center border border-border px-4 text-sm font-semibold hover:bg-surface-2" data-testid="campaigns-link">
                 {t("navLeadCampaigns")}
               </Link>

@@ -335,5 +335,45 @@
         }
       }
     ]
+  },
+  {
+    "key": "leads-weekly",
+    "name": "Weekly lead generation report",
+    "name_ar": "تقرير العملاء الأسبوعي",
+    "description": "Every Sunday morning: how many new leads came in the last 7 days, how many were contacted and replied, the messages sent and waiting for you, overdue follow-ups and the best industry. Counts only, no AI and no tokens.",
+    "description_ar": "كل يوم حد الصبح: كام عميل جديد دخل في آخر 7 أيام، كام واحد اتكلّم ورد، الرسايل اللي اتبعتت واللي مستنياك، المتابعات المتأخرة، وأحسن مجال. أرقام بس، من غير ذكاء اصطناعي ولا توكنز.",
+    "trigger": "weekly",
+    "trigger_time": "09:20",
+    "trigger_weekday": 6,
+    "steps": [
+      {
+        "key": "report",
+        "type": "leads_report",
+        "title": {
+          "en": "Count the week",
+          "ar": "عدّ الأسبوع"
+        },
+        "days": 7
+      },
+      {
+        "key": "tell_ceo",
+        "type": "notify",
+        "title": {
+          "en": "Tell the CEO",
+          "ar": "بلّغ المدير التنفيذي"
+        },
+        "to": "owner",
+        "when": {
+          "step": "report",
+          "field": "attention",
+          "op": "eq",
+          "value": true
+        },
+        "message": {
+          "en": "Leads this week:\n\n{{steps.report.report_en}}\n\nFull report: Leads → Reports",
+          "ar": "العملاء الأسبوع ده:\n\n{{steps.report.report_ar}}\n\nالتقرير كامل: العملاء المحتملون ← التقارير"
+        }
+      }
+    ]
   }
 ]
