@@ -185,3 +185,21 @@ def test_omar_research_saved_as_ai_assessment(ceo, db):
     assert pay["source_url"] == "https://honey.example/shop" and (pay["agent"] is not None) == (omar is not None)
     assert ceo.post(f"{BASE}/{lead['id']}/findings/from-research", headers=ORIGIN).json() == {"task": r["task"], "added": 0, "already": 3}
     _ = AIRun  # the report is read from the database: no AI call, no tokens
+
+
+def test_retry_right_away_when_the_site_did_not_open_or_the_address_changed(ceo, db, site):
+    lead = ceo.post(BASE, json={"name": "Down for a while", "website": "https://down.example"}, headers=ORIGIN).json()
+    db.execute(update(Lead).where(Lead.id == lead["id"]).values(website="http://127.0.0.1:9/"))   # nothing listens there
+    db.commit()
+    first = ceo.post(f"{BASE}/{lead['id']}/analyze", headers=ORIGIN).json()
+    assert first["analysis"]["summary"]["reachable"] is False
+    # The site did not open: trying again at once is allowed (here it still does not open).
+    assert ceo.post(f"{BASE}/{lead['id']}/analyze", headers=ORIGIN).status_code == 200
+    # The address is corrected: analysed at once, and now the site opens.
+    db.execute(update(Lead).where(Lead.id == lead["id"]).values(website=site + "/"))
+    db.commit()
+    fixed = ceo.post(f"{BASE}/{lead['id']}/analyze", headers=ORIGIN).json()
+    assert fixed["analysis"]["summary"]["reachable"] is True and fixed["analysis"]["website"] == site + "/"
+    assert db.scalar(select(LeadFinding).where(LeadFinding.lead_id == lead["id"], LeadFinding.check_key == "site.reachable")) is None
+    # A site that was read: the 10-minute wait applies again.
+    assert ceo.post(f"{BASE}/{lead['id']}/analyze", headers=ORIGIN).json()["detail"]["code"] == "too_soon"

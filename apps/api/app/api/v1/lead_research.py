@@ -208,7 +208,11 @@ def analyze_website(lead_id: str, request: Request, auth: AuthContext = Depends(
     if lead.domain and db.scalar(select(DoNotContact).where(DoNotContact.kind == "domain", DoNotContact.value == lead.domain)):
         raise problem(409, "do_not_contact", "This website is on the do-not-contact list")
     now = datetime.now(timezone.utc)
-    if lead.analyzed_at and now - lead.analyzed_at < ANALYZE_EVERY:
+    # The 10-minute wait protects a site we could read. It does not apply when the last try did not open the site
+    # (it may be back now) or when the website address was changed since.
+    last = lead.analysis or {}
+    worked = bool((last.get("summary") or {}).get("reachable")) and last.get("website") == lead.website
+    if worked and lead.analyzed_at and now - lead.analyzed_at < ANALYZE_EVERY:
         exc = problem(409, "too_soon", "This website was analysed a few minutes ago; try again later")
         exc.detail["retry_after_seconds"] = int((ANALYZE_EVERY - (now - lead.analyzed_at)).total_seconds()) + 1
         raise exc
@@ -219,7 +223,7 @@ def analyze_website(lead_id: str, request: Request, auth: AuthContext = Depends(
     for f in result["findings"]:
         db.add(LeadFinding(lead_id=lead.id, area=f["area"], basis=f["basis"], statement=f["statement"][:2000],
                            source_url=f["source_url"][:500], collected_at=now, created_by_user_id=auth.user.id, check_key=f["check_key"]))
-    lead.analysis = {"summary": result["summary"], "suggested": result["suggested"]}
+    lead.analysis = {"summary": result["summary"], "suggested": result["suggested"], "website": lead.website}
     lead.analyzed_at = now
     audit.record(db, "lead.analyzed", request=request, user=auth.user, entity_type="lead", entity_id=lead.id,
                  details={"name": lead.name, "website": lead.website, "reachable": result["summary"]["reachable"],
