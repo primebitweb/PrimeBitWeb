@@ -164,7 +164,7 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 
 - `/reports` (sidebar "Financial reports", `finance.reports`): period presets (this month, last 3 months, this year, last 12 months, dates — an end before the start is explained on the page), a currency switch when there is more than one currency, four tiles (collected, invoiced, still owed today, overdue today), collected per month as thin bars with a hover tooltip (collected and invoiced) and a "Show as a table" view, who owes the most (overdue first), quotations written in the period with win rate and accepted value, services sold (accepted quotations), how clients paid.
 - **Print / PDF** prints the report only, on white even in dark mode.
-- Dashboard "coming": Phase 10 is done; it lists 11 (integrations), 11b (lead generation center) and 12 (more AI employees).
+- Dashboard "coming" (updated 2026-12-31): 12 (AI workforce: tasks, team leaders, handoffs), 13 (Lead Generation Center, continued) and 14 (final QA).
 
 ## Finance automations (Phase 11.1)
 

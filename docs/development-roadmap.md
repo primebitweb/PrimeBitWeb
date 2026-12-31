@@ -15,11 +15,22 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | 7 | First AI employee: Executive Assistant | ✅ Approved 2026-12-28 (3 real tasks with FreeLLMAPI on the CEO PC, all succeeded) |
 | 8 | Workflow engine | ✅ Approved 2026-12-28 (real weekly review run WFR-0001 on the CEO PC) |
 | 9 | Remaining four AI employees (one at a time) | ✅ Approved 2026-12-29 — 9.1 Project Manager, 9.2 Sales Manager, 9.3 Sales Researcher, 9.4 WordPress Developer, each tested on the CEO PC |
-| 10 | Remaining business modules (one at a time: 10.1 services catalog, 10.2 quotations, 10.3 invoices and payments, 10.4 financial reports) | Done — 10.1 Services & packages catalog, 10.2 Quotations, 10.3 Invoices & payments, 10.4 Financial reports (10.4 waiting for approval) |
-| 11 | Integrations and automation (one at a time: 11.1 finance automations, 11.2 email, 11.3 quotations and invoices by email, 11.4 external connections) | In progress — 11.1 Finance automations done; 11.2 Email done; 11.3 Quotations and invoices by email done; 11.4 Outside access (Tailscale) and website form → leads done, waiting for approval |
-| 11b | AI Lead Generation & Growth Center — Egypt and KSA first ([vision](vision/lead-generation-center.md)), one part at a time: 11b.1 foundation (+ notifications with sound, CEO request), 11b.2 website analysis, 11b.3 finding leads from permitted sources (provider chosen with the CEO), 11b.4 Laila: outreach drafts and follow-ups through approvals, 11b.5 reports | In progress — 11b.1 done (with push notifications); 11b.2 website analysis done, waiting for approval |
-| 12 | Expansion to 25 AI employees | Not started |
-| 13 | Final quality assurance | Not started |
+| 10 | Business modules: 10.1 services catalog, 10.2 quotations, 10.3 invoices and payments, 10.4 financial reports | ✅ Approved 2026-12-30 |
+| 11 | Integrations: 11.1 finance automations, 11.2 email, 11.3 quotations and invoices by email, 11.4 outside access (Tailscale) and website form → leads | ✅ Approved 2026-12-30 (email and phone access tested on the CEO's PC and iPhone) |
+| 11b | Lead Generation Center, first part: 11b.1 foundation (stages, priority, score with reasons, findings with basis, no duplicates + merge, do-not-contact) + notifications with sound (CEO request); 11b.2 website analysis (+ retry fix, PR #39) | ✅ 11b.1 approved 2026-12-30 · 11b.2 done 2026-12-31 |
+| **12** | **AI workforce — employees take on the company's tasks** (CEO request 2026-12-31; was "more AI employees"), one part at a time: | **Next — starting now** |
+| 12.1 | Give a task to an AI employee (or "hand out the overdue ones"); the employee delivers an output on the task; the CEO approves, asks for changes (with a note, the employee redoes it) or rejects; every version kept; notification with sound when an output is ready | Next |
+| 12.2 | A team leader per department (Sales: Laila, Operations: Karim, Engineering: Youssef, Executive: Nour) hands out the department's tasks, follows up overdue ones daily and reports to the CEO | Planned |
+| 12.3 | Handoffs between departments: task stage templates (e.g. Sales → Operations → Engineering → Review → Delivery); approving a stage's output moves the task to the next department, whose leader assigns it | Planned |
+| 12.4 | New AI employees for the empty departments (Marketing, Support, Finance/HR/Admin), chosen from the real tasks, one at a time, toward the 25 planned | Planned |
+| **13** | **Lead Generation Center, continued** ([vision](vision/lead-generation-center.md)) — was 11b.3–11b.5 | Planned |
+| 13.1 | Finding new leads from permitted public sources by country, city and industry, with campaigns and limits (the data provider is researched and chosen with the CEO first) | Planned |
+| 13.2 | Laila: outreach drafts and follow-ups, sent only after CEO approval | Planned |
+| 13.3 | Lead generation reports | Planned |
+| **14** | **Final quality assurance** | Planned |
+| Later | Ideas mentioned, not scheduled: PDF attachments for quotations/invoices, automatic monthly/yearly plans, Nour reading finance data, email digest, client payment reminders (with approval), moving to a server + domain | — |
+
+Numbering note: phases that are done keep their numbers (they appear in reports, PRs and migrations). Only the plan ahead was renumbered on 2026-12-31: the old "11b.3–11b.5" are now 13.1–13.3, and final QA moved from 13 to 14.
 
 After every approved phase the app must run locally on Windows (PowerShell commands, local URLs, a test checklist, and a clear list of what works and what does not yet).
 
