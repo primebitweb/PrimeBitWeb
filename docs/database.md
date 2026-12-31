@@ -97,6 +97,11 @@ deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge
 - `email_messages`: the email outbox — `to_address`, `subject`, `body_text`, `body_html`, `kind` (test / notification), `status` (queued / sent / failed), `attempts`, `next_attempt_at`, `error_code`, `error_message`, `sent_at`, `user_id` and `notification_id` (SET NULL).
 - `users.email_categories` (JSONB list, default `[]`: which notification categories are also emailed) and `users.notification_email` (empty = the sign-in email).
 
+### Phase 12.4 (migration 0030)
+
+- `task_stages`: a task's stages copied from a template (position, key, department, title / title_ar, what it delivers, the template's preferred AI employee, the AI employee who took it, status waiting / active / done / skipped, started / finished). One active stage per task (partial unique index); deleted with the task.
+- `task_outputs.stage_id` (SET NULL): the stage a version was made for. `tasks.stage_template`: the template the task follows.
+
 ### Phase 12.3 (migration 0029)
 
 - `departments.auto_assign` (default true) and `departments.auto_start` (default false): what the team leader (`departments.head_agent_id`, from Phase 2) does by itself. The migration (and the seed, on a new database) sets the default team leaders where none was chosen and the agent works in that department.

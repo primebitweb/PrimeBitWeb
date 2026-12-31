@@ -114,7 +114,10 @@ COMMON = (
     "itself in `deliverable`, complete and usable (not a description of what you would do). Build on related_tasks and "
     "their approved_outputs (work already handed over) and on earlier_versions: when the CEO wrote a note there or in "
     "the REQUIREMENT below, follow it. Where DATA does not say something, write a clearly marked assumption or a question "
-    "instead of inventing facts, names, prices or dates. Everything is a draft: nothing is sent, published or applied."
+    "instead of inventing facts, names, prices or dates. When DATA has `stage`, the task moves between departments: "
+    "deliver only that stage's part (stage.deliver), building on previous_stages and their approved_output (what the "
+    "earlier departments handed over), and make it ready for next_stage. Everything is a draft: nothing is sent, "
+    "published or applied."
 )
 ROLES = {
     "wordpress-developer": "you are PrimeBitWeb's WordPress / WooCommerce engineer. For building work give the steps and "

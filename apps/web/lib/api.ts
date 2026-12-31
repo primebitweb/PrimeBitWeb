@@ -651,7 +651,41 @@ export type TaskItem = {
   ai_agent: { id: string; name: string; name_ar: string | null } | null;
   ai_output: OutputStatus | null;
   milestone: { id: string; name: string } | null;
+  stage: TaskStageBrief | null;
 };
+
+// ---------- handoffs between departments (Phase 12.4) ----------
+export type DeptRef = { key: string; name: string; name_ar: string | null };
+export type TaskStageBrief = { number: number | null; of: number; title: string | null; title_ar: string | null; department: DeptRef | null };
+export type StageStatus = "waiting" | "active" | "done" | "skipped";
+export type TaskStageRow = {
+  id: string;
+  key: string;
+  position: number;
+  title: string;
+  title_ar: string | null;
+  deliver: string | null;
+  status: StageStatus;
+  department: DeptRef | null;
+  agent: AgentBrief | null;
+  started_at: string | null;
+  finished_at: string | null;
+};
+export type TaskStagesView = { template: { key: string; name: string; name_ar: string | null }; current: number | null; finished: boolean; stages: TaskStageRow[] };
+export type StageTemplate = {
+  key: string;
+  name: string;
+  name_ar: string | null;
+  description: string;
+  description_ar: string | null;
+  ready: boolean;
+  stages: { key: string; title: string; title_ar: string | null; department: DeptRef | null; ready: boolean }[];
+};
+export const getStageTemplates = () => apiGet<StageTemplate[]>("/task-stage-templates");
+export const setTaskStages = (id: string, template: string, start: boolean) =>
+  apiFetch<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/stages`, { method: "PUT", body: JSON.stringify({ template, start }) });
+export const skipTaskStage = (id: string, start: boolean) => apiPost<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/stages/skip`, { start });
+export const removeTaskStages = (id: string) => apiFetch<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/stages`, { method: "DELETE" });
 
 // ---------- AI employees on tasks (Phase 12.1) ----------
 export type OutputStatus = "queued" | "running" | "ready" | "failed" | "approved" | "changes_requested" | "rejected";
@@ -672,6 +706,7 @@ export type TaskOutputVersion = {
   version: number;
   status: OutputStatus;
   agent: AgentBrief | null;
+  stage: { id: string; position: number; title: string; title_ar: string | null } | null;
   instructions: string | null;
   review_note: string | null;
   reviewed_by: UserRef | null;
@@ -691,6 +726,7 @@ export type TaskOutputsView = {
   suggestion: { agent: AgentBrief; because: string | null } | null;
   available: AgentBrief[];
   outputs: TaskOutputVersion[];
+  stages: TaskStagesView | null;
 };
 export type TeamPerson = { id?: string; key: string; name: string; name_ar: string | null };
 export type TeamTaskRow = { id: string; code: string; title: string; due_date: string | null; agent: TeamPerson | null; days_overdue?: number };
@@ -723,7 +759,7 @@ export const getTaskOutputs = (id: string) => apiGet<TaskOutputsView>(`/tasks/${
 export const setTaskAgent = (id: string, agentId: string | null) =>
   apiFetch<TaskDetail>(`/tasks/${encodeURIComponent(id)}/agent`, { method: "PUT", body: JSON.stringify({ agent_id: agentId }) });
 export const requestTaskOutput = (id: string, instructions?: string) => apiPost<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/outputs`, { instructions: instructions || null });
-export const reviewTaskOutput = (id: string, outputId: string, body: { decision: "approve" | "changes" | "reject"; note?: string | null; close_task?: boolean }) =>
+export const reviewTaskOutput = (id: string, outputId: string, body: { decision: "approve" | "changes" | "reject"; note?: string | null; close_task?: boolean; start_next?: boolean }) =>
   apiPost<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/outputs/${encodeURIComponent(outputId)}/review`, body);
 export const handoutOverdue = (body: { apply?: boolean; run?: boolean; task_ids?: string[]; project_id?: string }) => apiPost<{ tasks: HandoutRow[] }>("/tasks/handout-overdue", body);
 

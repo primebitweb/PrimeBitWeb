@@ -80,6 +80,11 @@ export function TaskMeta({ task }: { task: TaskItem }) {
       {(task.priority === "urgent" || task.priority === "high") && <Badge tone={priorityTone(task.priority)}>{td(`ppriority_${task.priority}`, task.priority)}</Badge>}
       {task.due_date && <DueDate iso={task.due_date} overdue={task.overdue} />}
       {task.milestone && <span dir="auto">· ◆ {task.milestone.name}</span>}
+      {task.stage?.number != null && (
+        <span className="inline-flex items-center gap-1" data-testid="task-stage">
+          · <Badge tone="primary">{t("stBadge", { n: task.stage.number, of: task.stage.of, dept: (lang === "ar" && task.stage.department?.name_ar) || task.stage.department?.name || "" })}</Badge>
+        </span>
+      )}
       {task.ai_agent && (
         <span className="inline-flex items-center gap-1" data-testid="task-ai">
           · 🤖 {(lang === "ar" && task.ai_agent.name_ar) || task.ai_agent.name}

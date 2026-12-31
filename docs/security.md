@@ -291,3 +291,9 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 
 - The follow-up only assigns tasks to AI employees of the same department and only when the department allows it. Starting work is off by default, needs `agents.run` to trigger from the page, is capped (3 per department per run), and does nothing during the emergency stop or while the AI is paused. Nothing is sent outside the company; outputs still wait for the CEO's review.
 - Permissions: viewing needs `tasks.read`; choosing the leader and its settings needs `departments.manage`; "Follow up now" needs `tasks.manage`; the workflow step needs the workflow owner to have `tasks.manage`. Each assignment is audited as the team leader (`actor_type: agent`, `by_team_lead`), and settings changes and follow-ups are audited on the department.
+
+## Handoffs between departments (Phase 12.4)
+
+- Moving a task between departments never uses the AI and never contacts anyone. A stage's output is made only when the CEO asks (start on setup, on approval or by hand), and outputs stay drafts for review.
+- Permissions: setting, skipping or removing stages needs `tasks.manage`; starting an output needs `agents.run`; approving (which hands the task on) needs `approvals.decide`. Each handoff is audited: `task.stages_set`, `task.stage_started` (as the receiving team leader), `task.stage_done`, `task.stage_skipped`, `task.stages_removed`.
+- Stages are copied onto the task when set, so editing a template never moves a task that is under way. Only one stage can be active per task (database constraint).

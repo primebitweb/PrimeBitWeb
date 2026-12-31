@@ -257,11 +257,14 @@ def project_detail(ctx: ToolContext) -> dict[str, Any]:
     return out
 
 
-def _output_brief(db: Session, task_id: uuid.UUID, statuses: tuple[str, ...], limit: int, size: int) -> list[dict[str, Any]]:
+def _output_brief(db: Session, task_id: uuid.UUID, statuses: tuple[str, ...], limit: int, size: int,
+                  stage_id: uuid.UUID | None = None) -> list[dict[str, Any]]:
     from app.models import TaskOutput
 
-    rows = list(db.scalars(select(TaskOutput).where(TaskOutput.task_id == task_id, TaskOutput.status.in_(statuses))
-                           .order_by(TaskOutput.version.desc()).limit(limit)))
+    q = select(TaskOutput).where(TaskOutput.task_id == task_id, TaskOutput.status.in_(statuses))
+    if stage_id is not None:
+        q = q.where(TaskOutput.stage_id == stage_id)
+    rows = list(db.scalars(q.order_by(TaskOutput.version.desc()).limit(limit)))
     reports = {t.id: t.report for t in db.scalars(select(AgentTask).where(AgentTask.id.in_([r.agent_task_id for r in rows if r.agent_task_id])))}
     out = []
     for r in rows:
@@ -295,8 +298,24 @@ def task_detail(ctx: ToolContext) -> dict[str, Any]:
         "subtasks": [{"code": x.code, "title": x.title, "status": x.status, "assignee": names.get(x.assignee_user_id)} for x in subtasks],
         "related_tasks": [{"code": r.code, "title": r.title, "status": r.status, "description": (r.description or "")[:800],
                            "approved_outputs": _output_brief(db, r.id, ("approved",), 1, 3000)} for r in related],
-        "earlier_versions": _output_brief(db, t.id, ("ready", "approved", "changes_requested", "rejected"), 2, 2500),
     }
+    # Phase 12.4: a task with stages — this stage's part only, built on what earlier stages handed over
+    from app.models import Department, TaskStage
+
+    stages = list(db.scalars(select(TaskStage).where(TaskStage.task_id == t.id).order_by(TaskStage.position)))
+    current = next((x for x in stages if x.status == "active"), None)
+    out["earlier_versions"] = _output_brief(db, t.id, ("ready", "approved", "changes_requested", "rejected"), 2, 2500,
+                                            current.id if current else None)
+    if current is not None:
+        depts = {d.id: d.name_en for d in db.scalars(select(Department).where(Department.id.in_({x.department_id for x in stages if x.department_id})))}
+        out["stage"] = {"number": current.position + 1, "of": len(stages), "title": current.title,
+                        "department": depts.get(current.department_id), "deliver": current.deliver or current.title}
+        out["previous_stages"] = [
+            {"number": x.position + 1, "title": x.title, "department": depts.get(x.department_id), "status": x.status,
+             "approved_output": (_output_brief(db, t.id, ("approved",), 1, 4000, x.id) or [None])[0]}
+            for x in stages if x.position < current.position]
+        out["next_stage"] = next(({"title": x.title, "department": depts.get(x.department_id)} for x in stages
+                                  if x.position > current.position and x.status == "waiting"), None)
     if t.status != "done" and t.due_date and t.due_date < today:
         out["days_overdue"] = (today - t.due_date).days
     if p is not None:
