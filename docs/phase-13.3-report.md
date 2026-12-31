@@ -44,7 +44,7 @@ No migration, no new dependency.
 |---|---|
 | Backend `pytest` | 457 passed (new `test_lead_report.py`: 2) |
 | Browser 13.3 (14 checks) | 14/14 |
-| Upgrade check: copy at 0032 → `db-init.ps1` + `test.ps1` | see the PR |
+| Upgrade check: copy at 0032 → `db-init.ps1` (weekly workflow added) + `test.ps1` | "All checks passed" |
 | `tsc`, `eslint`, `next build` | clean |
 
 The unit tests check, with known data:
