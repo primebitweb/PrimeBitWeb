@@ -209,3 +209,8 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
 ## Website analysis (Phase 11b.2)
 
 - Lead page → **Website analysis** card: run / run again (up to a minute; "try later" within 10 minutes), the last result at a glance (HTTPS, platform, speed, phones, SEO, footer year, public contact) and the suggested score. **Score and priority** gets *Fill from the website analysis*. **What we know** marks automatic findings and has *Save Omar's opinions from his latest research*.
+
+## AI employees on tasks (Phase 12.1)
+
+- Task page → **AI employee** card (`components/tasks/ai-work.tsx`): choose / give / take back, ask for an output (with an optional note), live status while it is made (polls every 4 s), the output (Markdown rendered safely by `components/markdown.tsx` — text only, no HTML), code drafts with Copy, questions / assumptions / next steps, checks, tokens; review buttons; versions.
+- Tasks list shows the AI employee and the output status on each task; **Hand out overdue tasks** dialog (`components/tasks/handout.tsx`).

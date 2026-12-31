@@ -203,3 +203,7 @@ See [database.md](database.md). Integrity rules live in PostgreSQL itself (check
 | Phase | Adds |
 |---|---|
 | 9 | The remaining four AI employees, one at a time (each can then take part in workflows) |
+
+## AI employees working on tasks (Phase 12.1)
+
+`app/ai/work.py`: a task given to an AI employee gets outputs made from `task.detail` (a built-in tool) with a role text per employee and the `WorkReport` shape (summary, deliverable in Markdown, code drafts, assumptions, questions, next steps, risks, missing data). Outputs are queued (`task_outputs`) and made one at a time per employee by a background thread started when one is requested (`kick`); the workflow worker's tick also kicks the queue after a restart. Review creates the next version for "changes". Suggestions come from fixed word rules (`RULES`), not the AI.

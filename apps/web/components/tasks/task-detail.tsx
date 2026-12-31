@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { AiWorkCard } from "@/components/tasks/ai-work";
 import { IconChevron } from "@/components/icons";
 import { DueDate } from "@/components/projects/project-form";
 import { TaskForm, taskStatusTone } from "@/components/tasks/task-form";
@@ -352,6 +353,7 @@ export function TaskDetail({ taskId }: { taskId: string }) {
               <p className="text-sm text-muted">—</p>
             )}
           </Card>
+          <AiWorkCard task={task} onTaskChanged={(n) => (n ? saved(n) : refetch())} />
           {!task.parent && <Subtasks task={task} canManage={canManage} onChanged={refetch} />}
         </div>
       </div>

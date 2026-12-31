@@ -642,7 +642,57 @@ export type TaskItem = {
   subtasks_total: number;
   subtasks_done: number;
   updated_at: string;
+  ai_agent: { id: string; name: string; name_ar: string | null } | null;
+  ai_output: OutputStatus | null;
 };
+
+// ---------- AI employees on tasks (Phase 12.1) ----------
+export type OutputStatus = "queued" | "running" | "ready" | "failed" | "approved" | "changes_requested" | "rejected";
+export type AgentBrief = { id: string; key: string; name: string; name_ar: string | null };
+export type WorkReport = {
+  summary: string;
+  deliverable_type: "plan" | "code" | "content" | "message_draft" | "checklist" | "test_plan" | "report" | "other";
+  deliverable: string;
+  code_drafts: { title: string; language: string; where: string | null; code: string; how_to_test: string | null }[];
+  assumptions: string[];
+  questions: string[];
+  next_steps: string[];
+  risks: string[];
+  missing_data: string[];
+};
+export type TaskOutputVersion = {
+  id: string;
+  version: number;
+  status: OutputStatus;
+  agent: AgentBrief | null;
+  instructions: string | null;
+  review_note: string | null;
+  reviewed_by: UserRef | null;
+  reviewed_at: string | null;
+  requested_by: UserRef | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  error_code: string | null;
+  error_message: string | null;
+  report: WorkReport | null;
+  checks: { unknown_refs: string[]; risky_code: { draft: number; title: string; patterns: string[] }[]; tools_unavailable: unknown[] } | null;
+  run: { code: string; model: string | null; tokens: number | null; seconds: number | null } | null;
+};
+export type TaskOutputsView = {
+  agent: AgentBrief | null;
+  suggestion: { agent: AgentBrief; because: string | null } | null;
+  available: AgentBrief[];
+  outputs: TaskOutputVersion[];
+};
+export type HandoutRow = { task: { id: string; code: string; title: string; due_date: string | null }; agent: AgentBrief | null; because: string | null; assigned: boolean; started: boolean };
+export const getTaskOutputs = (id: string) => apiGet<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/outputs`);
+export const setTaskAgent = (id: string, agentId: string | null) =>
+  apiFetch<TaskDetail>(`/tasks/${encodeURIComponent(id)}/agent`, { method: "PUT", body: JSON.stringify({ agent_id: agentId }) });
+export const requestTaskOutput = (id: string, instructions?: string) => apiPost<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/outputs`, { instructions: instructions || null });
+export const reviewTaskOutput = (id: string, outputId: string, body: { decision: "approve" | "changes" | "reject"; note?: string | null; close_task?: boolean }) =>
+  apiPost<TaskOutputsView>(`/tasks/${encodeURIComponent(id)}/outputs/${encodeURIComponent(outputId)}/review`, body);
+export const handoutOverdue = (body: { apply?: boolean; run?: boolean; task_ids?: string[] }) => apiPost<{ tasks: HandoutRow[] }>("/tasks/handout-overdue", body);
 
 export type Subtask = { id: string; code: string; title: string; status: TaskStatus; assignee: UserRef | null; due_date: string | null; overdue: boolean };
 

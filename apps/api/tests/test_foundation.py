@@ -51,6 +51,8 @@ def test_only_real_routes_are_exposed():
         "/api/v1/leads/{lead_id}/findings", "/api/v1/leads/{lead_id}/findings/{finding_id}", "/api/v1/leads/{lead_id}/score",
         "/api/v1/leads/{lead_id}/merge", "/api/v1/do-not-contact", "/api/v1/do-not-contact/{dnc_id}",
         "/api/v1/leads/{lead_id}/analyze", "/api/v1/leads/{lead_id}/findings/from-research",
+        "/api/v1/tasks/{task_id}/outputs", "/api/v1/tasks/{task_id}/agent", "/api/v1/tasks/{task_id}/outputs/{output_id}/review",
+        "/api/v1/tasks/handout-overdue",
         "/api/v1/push/config", "/api/v1/push/subscriptions", "/api/v1/push/unsubscribe", "/api/v1/push/subscriptions/{sub_id}", "/api/v1/push/test",
         "/api/v1/leads", "/api/v1/leads/summary", "/api/v1/leads/{lead_id}", "/api/v1/leads/{lead_id}/activities",
         "/api/v1/leads/{lead_id}/activities/{activity_id}", "/api/v1/leads/{lead_id}/convert",

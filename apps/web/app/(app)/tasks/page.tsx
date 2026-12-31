@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Guard } from "@/components/shell/app-shell";
 import { TaskForm, TaskMeta, TaskStatusSelect, taskStatusTone } from "@/components/tasks/task-form";
 import { Badge, Button, Card, Dialog, ErrorBox, PageHeader, Skeleton, useErrorMessage } from "@/components/ui";
+import { HandoutDialog } from "@/components/tasks/handout";
 import { useApi } from "@/hooks/use-api";
 import { listTasks, PROJECT_PRIORITIES, TASK_STATUSES, type TaskItem, type TaskPage, type TaskQuery } from "@/lib/api";
 import { formatNumber } from "@/lib/i18n";
@@ -44,6 +45,7 @@ function TasksPage() {
   const n = (v: number) => formatNumber(lang, v);
   const filtered = Boolean(query.q || (query.status && query.status !== "open") || query.priority || query.due || query.project_id);
   const refresh = () => void reload();
+  const [handout, setHandout] = useState(false);
 
   const emptyText = filtered ? t("tkNoResults") : scope === "mine" ? t("tkEmptyMine") : t("tkEmpty");
 
@@ -71,9 +73,14 @@ function TasksPage() {
         subtitle={t("tkSubtitle")}
         action={
           canManage ? (
-            <Button variant="primary" onClick={() => setCreating(true)} data-testid="task-new">
-              + {t("tkNew")}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button onClick={() => setHandout(true)} data-testid="handout-open">
+                {t("hoButton")}
+              </Button>
+              <Button variant="primary" onClick={() => setCreating(true)} data-testid="task-new">
+                + {t("tkNew")}
+              </Button>
+            </div>
           ) : (
             <Badge>{t("readOnly")}</Badge>
           )
@@ -215,6 +222,7 @@ function TasksPage() {
           }}
         />
       </Dialog>
+      <HandoutDialog open={handout} onClose={() => setHandout(false)} onDone={refresh} />
     </>
   );
 }

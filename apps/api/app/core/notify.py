@@ -44,6 +44,7 @@ TYPES: dict[str, tuple[str, str]] = {
     "task.overdue": ("tasks", "warning"),
     "lead.follow_up_due": ("leads", "info"),
     "lead.received": ("leads", "info"),
+    "task.output_ready": ("tasks", "info"),   # Phase 12.1: an AI employee delivered an output to review
     "system.emergency_stop_on": ("system", "error"),
     "system.emergency_stop_off": ("system", "success"),
     "system.ai_paused": ("system", "warning"),

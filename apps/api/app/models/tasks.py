@@ -2,13 +2,14 @@
 
 A task may belong to a project (deleted with it) or stand alone. Subtasks are one level deep:
 a subtask belongs to a parent task, always in the parent's project, and cannot have subtasks.
-Assignees are people for now; AI employees get tasks once they can work (Phase 7+).
+Assignees are people. From Phase 12.1 a task can also be given to an AI employee, who delivers an output on it
+(TaskOutput, one row per version) that the CEO approves, sends back with a note, or rejects.
 """
 
 import uuid
 from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Integer, Sequence, String, Text, Uuid, text
+from sqlalchemy import CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, Sequence, String, Text, UniqueConstraint, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, Timestamps, UUIDPrimaryKey
@@ -45,6 +46,8 @@ class Task(UUIDPrimaryKey, Timestamps, Base):
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     position: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+    # Phase 12.1: the AI employee who works on it (the person in assignee_user_id stays responsible)
+    assignee_agent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="SET NULL"), index=True)
 
     project: Mapped[Project | None] = relationship(foreign_keys=[project_id])
     assignee: Mapped[User | None] = relationship(foreign_keys=[assignee_user_id])
@@ -54,3 +57,39 @@ class Task(UUIDPrimaryKey, Timestamps, Base):
     @property
     def code(self) -> str:
         return f"TSK-{self.number:04d}"
+
+
+OUTPUT_STATUSES = ("queued", "running", "ready", "failed", "approved", "changes_requested", "rejected")
+OPEN_OUTPUT_STATUSES = ("queued", "running")
+
+
+class TaskOutput(UUIDPrimaryKey, Timestamps, Base):
+    """One version of an AI employee's output on a task (Phase 12.1). The content is the AI task's report
+    (agent_tasks.report), so what the model saw and returned stays checkable in one place."""
+
+    __tablename__ = "task_outputs"
+    __table_args__ = (
+        CheckConstraint(_in("status", OUTPUT_STATUSES), name="status_valid"),
+        CheckConstraint("version >= 1", name="version_positive"),
+        CheckConstraint("status <> 'failed' OR error_code IS NOT NULL", name="failure_has_code"),
+        CheckConstraint("status NOT IN ('approved', 'changes_requested', 'rejected') OR reviewed_at IS NOT NULL", name="review_has_date"),
+        CheckConstraint("status <> 'changes_requested' OR length(trim(coalesce(review_note, ''))) > 0", name="changes_have_note"),
+        UniqueConstraint("task_id", "version", name="uq_task_outputs_task_version"),
+        # one waiting or running output per task
+        Index("uq_task_outputs_one_open", "task_id", unique=True, postgresql_where=text("status IN ('queued', 'running')")),
+    )
+
+    task_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("tasks.id", ondelete="CASCADE"), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    agent_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("agents.id", ondelete="SET NULL"), index=True)
+    agent_task_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("agent_tasks.id", ondelete="SET NULL"))
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="queued", index=True)
+    instructions: Mapped[str | None] = mapped_column(Text)        # what the CEO added for this version (e.g. the change note)
+    review_note: Mapped[str | None] = mapped_column(Text)         # the CEO's note when reviewing this version
+    requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+    reviewed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    error_code: Mapped[str | None] = mapped_column(String(50))
+    error_message: Mapped[str | None] = mapped_column(String(500))

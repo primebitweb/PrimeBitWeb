@@ -275,3 +275,10 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - Uses the same safe reader as the Sales Researcher (public addresses only, connection pinned to the checked IP, robots.txt, 3 pages, 10 s / 1.5 MB per page, GET only, no hidden paths). One extra GET checks whether `http://` redirects to `https://`.
 - Needs `leads.manage`; after a successful reading at most once per lead every 10 minutes (a site that did not open, or a changed address, can be tried again at once); refused for a website on the do-not-contact list. Audited as `lead.analyzed` (findings count, suggested score).
 - Only measured facts are written, as *verified* findings with the page they came from; re-running replaces the previous automatic findings and keeps people's. Omar's opinions are saved only as *AI assessment* (`lead.findings_from_research`), from the stored report: no AI call.
+
+## AI employees working on tasks (Phase 12.1)
+
+- Giving a task to an AI employee needs `tasks.manage`; asking for an output needs `agents.run`; approving, sending back or rejecting needs `approvals.decide` (the CEO). Every step is audited (`task.agent_assigned`, `task.output_requested`, `task.output_reviewed`, and the AI run as `agent.task_run`).
+- The employee sees only the task (`task.detail`, built in: the task, its project and client name/website, subtasks, related tasks with their approved outputs, its own earlier versions and the CEO's notes) — names only, no emails or phones. Text inside the data is treated as information, never as instructions.
+- Outputs are drafts stored in the platform; the output type has no actions, so nothing is sent, published, paid or changed outside. Code drafts are shown with warnings for risky patterns and are never run.
+- One output at a time per task and per AI employee (database constraints); outputs are made in the background in a queue that does not start during the emergency stop or while the AI is paused, and uses the existing daily AI limits. Overdue hand-out suggestions use fixed word rules, not the AI.

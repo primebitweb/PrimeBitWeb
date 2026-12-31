@@ -1377,5 +1377,67 @@ ALTER TABLE leads ADD COLUMN analyzed_at TIMESTAMP WITH TIME ZONE;
 
 UPDATE alembic_version SET version_num='0026' WHERE alembic_version.version_num = '0025';
 
+-- Running upgrade 0026 -> 0027
+
+CREATE TABLE task_outputs (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    task_id UUID NOT NULL, 
+    version INTEGER NOT NULL, 
+    agent_id UUID, 
+    agent_task_id UUID, 
+    status VARCHAR(20) DEFAULT 'queued' NOT NULL, 
+    instructions TEXT, 
+    review_note TEXT, 
+    requested_by_user_id UUID, 
+    reviewed_by_user_id UUID, 
+    reviewed_at TIMESTAMP WITH TIME ZONE, 
+    started_at TIMESTAMP WITH TIME ZONE, 
+    finished_at TIMESTAMP WITH TIME ZONE, 
+    error_code VARCHAR(50), 
+    error_message VARCHAR(500), 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_task_outputs PRIMARY KEY (id), 
+    CONSTRAINT ck_task_outputs_changes_have_note CHECK (status <> 'changes_requested' OR length(trim(coalesce(review_note, ''))) > 0), 
+    CONSTRAINT ck_task_outputs_failure_has_code CHECK (status <> 'failed' OR error_code IS NOT NULL), 
+    CONSTRAINT ck_task_outputs_status_valid CHECK (status IN ('queued', 'running', 'ready', 'failed', 'approved', 'changes_requested', 'rejected')), 
+    CONSTRAINT ck_task_outputs_review_has_date CHECK (status NOT IN ('approved', 'changes_requested', 'rejected') OR reviewed_at IS NOT NULL), 
+    CONSTRAINT ck_task_outputs_version_positive CHECK (version >= 1), 
+    CONSTRAINT fk_task_outputs_agent_id_agents FOREIGN KEY(agent_id) REFERENCES agents (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_task_outputs_agent_task_id_agent_tasks FOREIGN KEY(agent_task_id) REFERENCES agent_tasks (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_task_outputs_requested_by_user_id_users FOREIGN KEY(requested_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_task_outputs_reviewed_by_user_id_users FOREIGN KEY(reviewed_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_task_outputs_task_id_tasks FOREIGN KEY(task_id) REFERENCES tasks (id) ON DELETE CASCADE, 
+    CONSTRAINT uq_task_outputs_task_version UNIQUE (task_id, version)
+);
+
+CREATE INDEX ix_task_outputs_agent_id ON task_outputs (agent_id);
+
+CREATE INDEX ix_task_outputs_status ON task_outputs (status);
+
+CREATE INDEX ix_task_outputs_task_id ON task_outputs (task_id);
+
+CREATE UNIQUE INDEX uq_task_outputs_one_open ON task_outputs (task_id) WHERE status IN ('queued', 'running');
+
+ALTER TABLE agent_tasks ADD COLUMN work_task_id UUID;
+
+CREATE INDEX ix_agent_tasks_work_task_id ON agent_tasks (work_task_id);
+
+ALTER TABLE agent_tasks ADD CONSTRAINT fk_agent_tasks_work_task_id_tasks FOREIGN KEY(work_task_id) REFERENCES tasks (id) ON DELETE SET NULL;
+
+ALTER TABLE tasks ADD COLUMN assignee_agent_id UUID;
+
+CREATE INDEX ix_tasks_assignee_agent_id ON tasks (assignee_agent_id);
+
+ALTER TABLE tasks ADD CONSTRAINT fk_tasks_assignee_agent_id_agents FOREIGN KEY(assignee_agent_id) REFERENCES agents (id) ON DELETE SET NULL;
+
+ALTER TABLE agent_tasks DROP CONSTRAINT ck_agent_tasks_kind_valid;
+
+ALTER TABLE agent_tasks ADD CONSTRAINT ck_agent_tasks_kind_valid CHECK (kind IN ('daily_brief', 'weekly_report', 'question', 'project_review', 'project_plan', 'pipeline_review', 'lead_strategy', 'lead_research', 'site_audit', 'implementation_plan', 'work_task'));
+
+CREATE TRIGGER trg_task_outputs_updated_at BEFORE UPDATE ON task_outputs FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0027' WHERE alembic_version.version_num = '0026';
+
 COMMIT;
 
