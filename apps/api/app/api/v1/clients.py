@@ -28,7 +28,7 @@ READ = require_permission("clients.read")
 MANAGE = require_permission("clients.manage")
 
 Status = Literal["active", "on_hold", "former"]
-Source = Literal["referral", "website", "social_media", "freelance_platform", "outreach", "event", "other"]
+Source = Literal["referral", "website", "social_media", "freelance_platform", "outreach", "event", "public_data", "other"]   # public_data: Phase 13.1
 Language = Literal["ar", "en"]
 
 HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")

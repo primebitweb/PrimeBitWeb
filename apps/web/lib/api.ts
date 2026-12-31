@@ -302,9 +302,9 @@ export const deleteAgent = (key: string) => apiFetch<void>(agentPath(key), { met
 // ---------- Clients (Phase 5.3) ----------
 
 export type ClientStatus = "active" | "on_hold" | "former";
-export type ClientSource = "referral" | "website" | "social_media" | "freelance_platform" | "outreach" | "event" | "other";
+export type ClientSource = "referral" | "website" | "social_media" | "freelance_platform" | "outreach" | "event" | "public_data" | "other";
 export const CLIENT_STATUSES: ClientStatus[] = ["active", "on_hold", "former"];
-export const CLIENT_SOURCES: ClientSource[] = ["referral", "website", "social_media", "freelance_platform", "outreach", "event", "other"];
+export const CLIENT_SOURCES: ClientSource[] = ["referral", "website", "social_media", "freelance_platform", "outreach", "event", "public_data", "other"];
 
 type UserRef = { id: string; full_name: string; email: string };
 
