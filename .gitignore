@@ -25,3 +25,6 @@ scripts/env-report.txt
 Thumbs.db
 .vscode/
 .idea/
+
+# Finding new leads (Phase 13.1): places read from public data, kept per city
+/data/

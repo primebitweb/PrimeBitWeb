@@ -535,6 +535,51 @@ export const mergeLead = (id: string, otherId: string) => apiPost<LeadDetail>(`$
 // Reading a website takes up to about a minute (a few pages, 10 s each at most).
 export const analyzeLead = (id: string) => apiFetch<LeadDetail>(`${leadPath(id)}/analyze`, { method: "POST" }, 120_000);
 export const findingsFromResearch = (id: string) => apiPost<{ task: string; added: number; already: number }>(`${leadPath(id)}/findings/from-research`);
+// ---------- lead campaigns (Phase 13.1) ----------
+export type CampaignGoal = "no_website" | "improve_website" | "partners";
+export type CampaignJob = "idle" | "scanning" | "previewing" | "importing" | "failed";
+export type CampaignGroup = { key: string; name: string; name_ar: string };
+export type CampaignOptions = {
+  cities: { key: string; country: "EG" | "SA"; name: string; name_ar: string; area: number[] }[];
+  goals: CampaignGoal[];
+  industries: CampaignGroup[];
+  partners: CampaignGroup[];
+  daily_limit: number;
+  imported_today: number;
+  source: { name: string; release: string | null; local: boolean };
+};
+export type ScanCounts = { total: number; without_website: number; with_website: number; reachable: number };
+export type CampaignPlace = {
+  ref: string; name: string; industry: string; category: string | null; website: string | null; social: string | null; phone: string | null;
+  email: string | null; address: string | null; confidence: number; score: number; priority: "low" | "normal" | "high";
+};
+export type LeadCampaign = {
+  id: string; code: string; name: string; goal: CampaignGoal; country: "EG" | "SA"; city: string; city_name: string; city_name_ar: string;
+  area: number[]; industries: string[]; require_contact: boolean; analyze_websites: boolean; min_confidence: number; per_run_limit: number;
+  total_limit: number; is_active: boolean; imported_count: number; job: CampaignJob; job_error: string | null; release: string | null;
+  scanned_at: string | null; previewed_at: string | null; last_import_at: string | null; created_at: string; updated_at: string;
+};
+export type LeadCampaignDetail = LeadCampaign & {
+  scan: { places: number; industries: Record<string, ScanCounts>; partners: Record<string, ScanCounts>; other_categories: { category: string; count: number }[]; release: string } | null;
+  preview: { eligible: number; places: CampaignPlace[]; skipped: { known: number; duplicate: number; do_not_contact: number }; limits: { run: number; campaign_left: number; today_left: number } } | null;
+  last_import: { added: number; eligible: number; analyzed: number; skipped: { known: number; duplicate: number; do_not_contact: number } } | null;
+  room: { run: number; campaign_left: number; today_left: number };
+  created_by: UserRef | null;
+  leads: { id: string; name: string; score: number | null; priority: string; stage: string; website: string | null; phone: string | null; industry: string | null; analyzed: boolean }[];
+};
+export type CampaignInput = {
+  name: string; goal: CampaignGoal; city: string; industries: string[]; require_contact?: boolean; analyze_websites?: boolean;
+  min_confidence?: number; per_run_limit?: number; total_limit?: number;
+};
+export const getCampaignOptions = () => apiGet<CampaignOptions>("/lead-campaigns/options");
+export const listCampaigns = () => apiGet<LeadCampaign[]>("/lead-campaigns");
+export const getCampaign = (id: string) => apiGet<LeadCampaignDetail>(`/lead-campaigns/${encodeURIComponent(id)}`);
+export const createCampaign = (body: CampaignInput) => apiPost<LeadCampaignDetail>("/lead-campaigns", body);
+export const updateCampaign = (id: string, body: Partial<CampaignInput> & { is_active?: boolean }) =>
+  apiFetch<LeadCampaignDetail>(`/lead-campaigns/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(body) });
+export const deleteCampaign = (id: string) => apiFetch<void>(`/lead-campaigns/${encodeURIComponent(id)}`, { method: "DELETE" });
+export const runCampaign = (id: string, kind: "scan" | "preview" | "import") => apiPost<LeadCampaignDetail>(`/lead-campaigns/${encodeURIComponent(id)}/${kind}`, {});
+
 export const listDoNotContact = (q?: string) => apiGet<DncEntry[]>(`/do-not-contact${q ? `?q=${encodeURIComponent(q)}` : ""}`);
 export const addDoNotContact = (body: { kind: DncKind; value: string; reason?: string | null }) => apiPost<DncEntry>("/do-not-contact", body);
 export const removeDoNotContact = (id: string) => apiFetch<void>(`/do-not-contact/${encodeURIComponent(id)}`, { method: "DELETE" });

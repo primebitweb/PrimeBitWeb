@@ -45,7 +45,8 @@ TYPES: dict[str, tuple[str, str]] = {
     "lead.follow_up_due": ("leads", "info"),
     "lead.received": ("leads", "info"),
     "task.output_ready": ("tasks", "info"),
-    "project.ready_to_close": ("tasks", "info"),   # Phase 12.2: every task of a project is done   # Phase 12.1: an AI employee delivered an output to review
+    "project.ready_to_close": ("tasks", "info"),   # Phase 12.2: every task of a project is done
+    "leads.campaign_done": ("leads", "info"),      # Phase 13.1: a lead campaign finished scanning or importing
     "system.emergency_stop_on": ("system", "error"),
     "system.emergency_stop_off": ("system", "success"),
     "system.ai_paused": ("system", "warning"),

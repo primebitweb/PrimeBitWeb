@@ -21,3 +21,27 @@ Maximum 90 (capped at 100). A site that does not open gets no suggestion, only t
 Not in the score: anything not measured (budget, decision maker, timing). Those come from Omar's research as *AI assessment* findings, or from the person, with their own basis.
 
 Limits of the reading: a few pages (home + up to 2 shop/about/contact pages), robots.txt respected, 10 seconds and 1.5 MB per page, public addresses only, once per lead every 10 minutes after a successful reading (right away again when the site did not open or its address was changed), and never for a website on the do-not-contact list.
+
+
+# Lead campaigns — the score of a lead found in public data (Phase 13.1)
+
+Leads added by a campaign get a score from Overture Maps' data. The reasons, all *verified* from that data:
+
+| Reason | Points | Goal |
+|---|---|---|
+| No website of its own | 40 | no website |
+| No website, social page only | 35 | no website |
+| Has a website to check and improve | 10 | improve website (replaced by the website analysis when the site opens) |
+| Possible partner company | 30 | partners |
+| Has its own website (established) | 15 | partners |
+| Phone listed | 15 | all |
+| Email listed | 10 | all |
+| Social media page | 10 (5 for improve website) | all |
+| Business in a target industry | 10 | no website, improve website |
+
+Priority:
+- **high** at 60 or more;
+- **normal** at 40 or more;
+- **low** below that.
+
+For "improve website" campaigns, when the site can be read, the score becomes the analysis' reasons (table above) plus the phone, email and industry reasons.

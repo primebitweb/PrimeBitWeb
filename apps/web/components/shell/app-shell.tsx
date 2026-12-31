@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import {
-  IconActivity, IconBot, IconFileText,
+  IconActivity, IconBot, IconFileText, IconGlobe,
   IconReceipt,
   IconChart,
   IconChevron,
@@ -33,6 +33,7 @@ const NAV_GROUPS: NavGroup[] = [
     label: "navGroupSales",
     items: [
       { href: "/leads", label: "navLeads", icon: IconTarget, permission: "leads.read" },
+      { href: "/leads/campaigns", label: "navLeadCampaigns", icon: IconGlobe, permission: "leads.read" },
       { href: "/clients", label: "navClients", icon: IconBriefcase, permission: "clients.read" },
     ],
   },
@@ -89,7 +90,10 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePathname();
   // A group is open when you opened it, or (until you choose) when it holds the page you are on.
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
-  const isActive = (href: string) => (href === "/" ? path === "/" : path.startsWith(href));
+  // the most specific item wins (/leads/campaigns, not /leads, on a campaign's page)
+  const hrefs = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
+  const isActive = (href: string) =>
+    href === "/" ? path === "/" : path.startsWith(href) && !hrefs.some((h) => h.length > href.length && h.startsWith(href) && path.startsWith(h));
   const link = (item: NavItem, nested = false) => {
     if (item.permission && !session.can(item.permission)) return null;
     const active = isActive(item.href);

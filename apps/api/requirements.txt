@@ -21,3 +21,6 @@ langchain-core==1.9.7
 # Push notifications with sound (Phase 11b): encrypts each message for the device and signs it with the
 # server's VAPID key, as Apple's and Google's push services require (Web Push standard).
 pywebpush==2.5.0
+# Finding new leads (Phase 13.1): reads the needed rows of Overture Maps' open places data (public GeoParquet files,
+# CDLA Permissive 2.0) for one city at a time, without downloading the whole dataset.
+duckdb==2.0.1

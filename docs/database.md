@@ -97,6 +97,11 @@ deals, proposals, workflows, workflow_runs, agent_runs, agent_memory,  knowledge
 - `email_messages`: the email outbox — `to_address`, `subject`, `body_text`, `body_html`, `kind` (test / notification), `status` (queued / sent / failed), `attempts`, `next_attempt_at`, `error_code`, `error_message`, `sent_at`, `user_id` and `notification_id` (SET NULL).
 - `users.email_categories` (JSONB list, default `[]`: which notification categories are also emailed) and `users.notification_email` (empty = the sign-in email).
 
+### Phase 13.1 (migration 0031)
+
+- `lead_campaigns`: code LCP-, name, goal (no_website / improve_website / partners), country (EG / SA), city and its box, industries, filters (contact required, minimum confidence, read websites), limits (per run 1–200, total 1–2000), active, imported count, the background job (idle / scanning / previewing / importing / failed, with its error), the Overture release used, and the last scan / preview / import results (JSONB).
+- `leads.campaign_id` (SET NULL) and `leads.external_ref` (e.g. `overture:<id>`, unique when set). `public_data` joins the client and lead sources.
+
 ### Phase 12.4 (migration 0030)
 
 - `task_stages`: a task's stages copied from a template (position, key, department, title / title_ar, what it delivers, the template's preferred AI employee, the AI employee who took it, status waiting / active / done / skipped, started / finished). One active stage per task (partial unique index); deleted with the task.
