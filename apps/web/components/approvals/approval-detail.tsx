@@ -12,8 +12,9 @@ import { formatDateTime, formatMoney } from "@/lib/i18n";
 import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
 
-const RELATED_PATH: Record<string, string> = { lead: "/leads/", client: "/clients/", project: "/projects/", task: "/tasks/" };
-const RELATED_LABEL: Record<string, "apRelatedLead" | "apRelatedClient" | "apRelatedProject" | "apRelatedTask"> = {
+const RELATED_PATH: Record<string, string> = { lead: "/leads/", client: "/clients/", project: "/projects/", task: "/tasks/", message: "/messages/" };
+const RELATED_LABEL: Record<string, "apRelatedLead" | "apRelatedClient" | "apRelatedProject" | "apRelatedTask" | "apRelatedMessage"> = {
+  message: "apRelatedMessage",
   lead: "apRelatedLead",
   client: "apRelatedClient",
   project: "apRelatedProject",

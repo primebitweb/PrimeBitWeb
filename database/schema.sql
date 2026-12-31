@@ -1591,5 +1591,95 @@ ALTER TABLE leads ADD CONSTRAINT ck_leads_source_valid CHECK (source IN ('referr
 
 UPDATE alembic_version SET version_num='0031' WHERE alembic_version.version_num = '0030';
 
+-- Running upgrade 0031 -> 0032
+
+CREATE SEQUENCE outbound_message_number_seq START 1;
+
+CREATE TABLE outbound_messages (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    number INTEGER DEFAULT nextval('outbound_message_number_seq') NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    status VARCHAR(20) DEFAULT 'queued' NOT NULL, 
+    agent_id UUID, 
+    lead_id UUID, 
+    client_id UUID, 
+    invoice_id UUID, 
+    project_id UUID, 
+    to_email VARCHAR(254) NOT NULL, 
+    to_name VARCHAR(200), 
+    language VARCHAR(2) DEFAULT 'ar' NOT NULL, 
+    instructions TEXT, 
+    subject VARCHAR(200), 
+    body TEXT, 
+    notes JSONB, 
+    agent_task_id UUID, 
+    approval_id UUID, 
+    auto BOOLEAN DEFAULT false NOT NULL, 
+    email_message_id UUID, 
+    unsubscribe_token VARCHAR(64), 
+    requested_by_user_id UUID, 
+    decided_by_user_id UUID, 
+    drafted_at TIMESTAMP WITH TIME ZONE, 
+    sent_at TIMESTAMP WITH TIME ZONE, 
+    error_code VARCHAR(50), 
+    error_message VARCHAR(500), 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_outbound_messages PRIMARY KEY (id), 
+    CONSTRAINT ck_outbound_messages_kind_valid CHECK (kind IN ('outreach', 'follow_up', 'support_reply', 'payment_reminder', 'delivery')), 
+    CONSTRAINT ck_outbound_messages_language_valid CHECK (language IN ('ar', 'en')), 
+    CONSTRAINT ck_outbound_messages_to_has_at CHECK (position('@' in to_email) > 1), 
+    CONSTRAINT ck_outbound_messages_sent_has_date CHECK (status <> 'sent' OR sent_at IS NOT NULL), 
+    CONSTRAINT ck_outbound_messages_status_valid CHECK (status IN ('queued', 'drafting', 'draft_failed', 'pending_approval', 'sent', 'send_failed', 'rejected', 'cancelled', 'expired')), 
+    CONSTRAINT ck_outbound_messages_failure_has_code CHECK (status NOT IN ('draft_failed', 'send_failed') OR error_code IS NOT NULL), 
+    CONSTRAINT ck_outbound_messages_one_recipient_record CHECK (num_nonnulls(lead_id, client_id, invoice_id, project_id) = 1), 
+    CONSTRAINT fk_outbound_messages_agent_id_agents FOREIGN KEY(agent_id) REFERENCES agents (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_outbound_messages_agent_task_id_agent_tasks FOREIGN KEY(agent_task_id) REFERENCES agent_tasks (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_outbound_messages_approval_id_approval_requests FOREIGN KEY(approval_id) REFERENCES approval_requests (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_outbound_messages_client_id_clients FOREIGN KEY(client_id) REFERENCES clients (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_outbound_messages_decided_by_user_id_users FOREIGN KEY(decided_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_outbound_messages_email_message_id_email_messages FOREIGN KEY(email_message_id) REFERENCES email_messages (id) ON DELETE SET NULL, 
+    CONSTRAINT fk_outbound_messages_invoice_id_invoices FOREIGN KEY(invoice_id) REFERENCES invoices (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_outbound_messages_lead_id_leads FOREIGN KEY(lead_id) REFERENCES leads (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_outbound_messages_project_id_projects FOREIGN KEY(project_id) REFERENCES projects (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_outbound_messages_requested_by_user_id_users FOREIGN KEY(requested_by_user_id) REFERENCES users (id) ON DELETE SET NULL, 
+    CONSTRAINT uq_outbound_messages_number UNIQUE (number), 
+    CONSTRAINT uq_outbound_messages_unsubscribe_token UNIQUE (unsubscribe_token)
+);
+
+CREATE INDEX ix_outbound_messages_agent_id ON outbound_messages (agent_id);
+
+CREATE INDEX ix_outbound_messages_agent_sent ON outbound_messages (agent_id, sent_at);
+
+CREATE INDEX ix_outbound_messages_approval_id ON outbound_messages (approval_id);
+
+CREATE INDEX ix_outbound_messages_client_id ON outbound_messages (client_id);
+
+CREATE INDEX ix_outbound_messages_invoice_id ON outbound_messages (invoice_id);
+
+CREATE INDEX ix_outbound_messages_lead_id ON outbound_messages (lead_id);
+
+CREATE INDEX ix_outbound_messages_project_id ON outbound_messages (project_id);
+
+CREATE INDEX ix_outbound_messages_status ON outbound_messages (status);
+
+ALTER TABLE agents ADD COLUMN messaging JSONB;
+
+CREATE TRIGGER trg_outbound_messages_updated_at BEFORE UPDATE ON outbound_messages FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+ALTER TABLE agent_tasks DROP CONSTRAINT ck_agent_tasks_kind_valid;
+
+ALTER TABLE agent_tasks ADD CONSTRAINT ck_agent_tasks_kind_valid CHECK (kind IN ('daily_brief', 'weekly_report', 'question', 'project_review', 'project_plan', 'pipeline_review', 'lead_strategy', 'lead_research', 'site_audit', 'implementation_plan', 'work_task', 'message'));
+
+ALTER TABLE email_messages DROP CONSTRAINT ck_email_messages_kind_valid;
+
+ALTER TABLE email_messages ADD CONSTRAINT ck_email_messages_kind_valid CHECK (kind IN ('test', 'notification', 'quotation', 'invoice', 'message'));
+
+ALTER TABLE approval_requests DROP CONSTRAINT ck_approval_requests_related_type_valid;
+
+ALTER TABLE approval_requests ADD CONSTRAINT ck_approval_requests_related_type_valid CHECK (related_type IS NULL OR related_type IN ('lead', 'client', 'project', 'task', 'message'));
+
+UPDATE alembic_version SET version_num='0032' WHERE alembic_version.version_num = '0031';
+
 COMMIT;
 

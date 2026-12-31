@@ -87,6 +87,23 @@ def ping(request: Request) -> dict[str, Any]:
     return {"ok": True, "enabled": request.app.state.settings.intake_enabled}
 
 
+@router.get("/unsubscribe", include_in_schema=False)
+def unsubscribe(t: str = "", db: Session = Depends(get_db)):
+    """Phase 13.2: the opt-out link in a message from PrimeBitWeb. Public (through the Funnel), so it says nothing about
+    the system; the address joins the do-not-contact list."""
+    from fastapi.responses import HTMLResponse
+
+    from app.core.messaging import unsubscribe as do_unsubscribe
+
+    ok = bool(t) and len(t) <= 64 and do_unsubscribe(db, t) is not None
+    text = ("تم. مش هتوصلك رسايل تانية مننا. — Done: you won't get any more emails from us." if ok
+            else "الرابط ده مش صالح. — This link is not valid.")
+    page = (f"<!doctype html><html lang='ar' dir='rtl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+            f"<title>PrimeBitWeb</title></head><body style='font-family:system-ui;max-width:32rem;margin:4rem auto;padding:1rem'>"
+            f"<h1>PrimeBitWeb</h1><p>{text}</p></body></html>")
+    return HTMLResponse(page, status_code=200 if ok else 404)
+
+
 @router.post("/website")
 async def website_form(request: Request, db: Session = Depends(get_db)) -> JSONResponse:
     settings = request.app.state.settings

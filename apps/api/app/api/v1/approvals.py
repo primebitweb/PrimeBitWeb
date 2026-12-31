@@ -18,7 +18,7 @@ from app.ai.policy import ACTION_RISK, APPROVAL_ACTIONS, WORKFLOW_ACTIONS
 from app.api.v1.clients import UserRef, problem, user_ref
 from app.core.approvals import ApprovalError, cancel, create_request, decide, emergency_state, expire_due, set_emergency_stop
 from app.core.deps import AuthContext, get_auth, get_db, require_permission
-from app.models import Agent, ApprovalRequest, Client, Lead, Project, Task, User
+from app.models import Agent, ApprovalRequest, Client, Lead, OutboundMessage, Project, Task, User
 
 router = APIRouter(tags=["approvals"])
 
@@ -29,9 +29,18 @@ CONTROL = require_permission("agents.control")
 
 Action = Literal["email.send", "client.contact", "social.publish", "proposal.send", "payment.make", "website.modify", "data.delete", "team.announce"]
 RelatedType = Literal["lead", "client", "project", "task"]
-RELATED_MODELS = {"lead": (Lead, "name"), "client": (Client, "name"), "project": (Project, "name"), "task": (Task, "title")}
+RELATED_MODELS = {"lead": (Lead, "name"), "client": (Client, "name"), "project": (Project, "name"), "task": (Task, "title"),
+                  "message": (OutboundMessage, "subject")}   # message: Phase 13.2 (not chosen by people)
 MONEY_ACTIONS = ("payment.make", "proposal.send")
 assert set(Action.__args__) == set(APPROVAL_ACTIONS)
+
+
+def _after_message(db: Session, r, request: Request, auth: AuthContext) -> None:
+    """Phase 13.2: an approved message is sent right away; a rejected or withdrawn one stops."""
+    if r.related_type == "message":
+        from app.core.messaging import on_decided
+
+        on_decided(db, request.app.state.settings, r, auth.user)
 
 
 def raise_api(e: ApprovalError):
@@ -283,6 +292,7 @@ def approve(approval_id: str, body: DecisionBody, request: Request, auth: AuthCo
         db.commit()  # keep any expiry that was just recorded
         raise_api(e)
     db.commit()
+    _after_message(db, r, request, auth)
     db.refresh(r)
     return detail(db, r)
 
@@ -296,6 +306,7 @@ def reject(approval_id: str, body: DecisionBody, request: Request, auth: AuthCon
         db.commit()
         raise_api(e)
     db.commit()
+    _after_message(db, r, request, auth)
     db.refresh(r)
     return detail(db, r)
 
@@ -311,6 +322,7 @@ def cancel_request(approval_id: str, body: DecisionBody, request: Request, auth:
         db.commit()
         raise_api(e)
     db.commit()
+    _after_message(db, r, request, auth)
     db.refresh(r)
     return detail(db, r)
 

@@ -244,3 +244,13 @@ The AI employee page (`components/agents/agent-detail.tsx` + `agent-work.tsx`):
   - pause and delete.
 
 The sidebar has "Find leads" under Sales, and the most specific nav item is the one highlighted.
+
+## Messages by AI employees (Phase 13.2)
+
+`components/messages/messages.tsx`:
+- **MessageCard:** status, editable subject and text, the writer's notes, approve and send, reject with a reason; it polls while the message is being written.
+- **RecordMessages:** on the lead, client, invoice (issued and unpaid) and project pages: write buttons by employee, and that record's messages.
+- **MessagesPage** (`/messages`, with filters) and **MessagePage** (`/messages/[id]`, linked from approvals).
+- **MessagingCard:** on an employee's page: off / with approval / auto, with the daily limit and an explicit confirmation.
+
+The campaign page has "write first messages" for its leads, and the sidebar has a "Messages" link under AI & Automation.

@@ -1,5 +1,6 @@
 "use client";
 
+import { MessagingCard } from "@/components/messages/messages";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -379,6 +380,7 @@ export function AgentDetail({ agentKey }: { agentKey: string }) {
         <div className="grid min-w-0 content-start gap-6 lg:col-span-2">
           {runtime?.available && canRun && <AgentWork agent={a} runtime={runtime} onRan={() => setRuntimeVersion((v) => v + 1)} />}
           {runtime?.available && canRun && <AgentMemoryCard agent={a} onChanged={(x) => changed(x)} />}
+          <MessagingCard agentKey={a.key} />
           <Card title={t("agResponsibilities")} id="resp-title">
             {a.responsibilities.length === 0 ? (
               <p className="text-sm text-muted">{t("agNoResponsibilities")}</p>

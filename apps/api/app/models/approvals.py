@@ -21,7 +21,7 @@ from app.models.clients import _in
 
 APPROVAL_STATUSES = ("pending", "approved", "rejected", "cancelled", "expired", "executed")
 RISK_LEVELS = ("low", "medium", "high")
-RELATED_TYPES = ("lead", "client", "project", "task")
+RELATED_TYPES = ("lead", "client", "project", "task", "message")   # message: Phase 13.2
 
 approval_number_seq = Sequence("approval_number_seq", metadata=Base.metadata)
 

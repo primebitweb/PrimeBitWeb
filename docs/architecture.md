@@ -235,3 +235,15 @@ Rules, no AI:
 - `import_places()` creates the leads; for "improve_website" campaigns, `analyze_leads()` runs the Phase 11b.2 analysis and rescores.
 
 Jobs run one at a time in a thread (`run_job`); failures are saved on the campaign. A job older than 30 minutes counts as stopped. The API is in `app/api/v1/lead_campaigns.py`, and `python -m app.cli leads-pilot` is the dry run.
+
+## Messages by AI employees (Phase 13.2)
+
+`app/core/messaging.py`:
+- `KINDS` maps each message kind to its employee and its recipient record.
+- `queue()` checks the recipient (`resolve()`: email, do-not-contact, lead stage, unpaid invoice, project client, no open duplicate) and adds an `outbound_messages` row.
+- A background queue (`process_queue` / `kick`, also from the workflow worker tick) runs `draft()`, which uses the AI with the `MessageDraft` schema.
+- `ask_approval()` creates the `email.send` approval request, and auto-approves it in "auto" mode within the limit.
+- `deliver()` uses the approval, sends through `app/core/email.send`, logs to `email_messages` (kind `message`), and updates the lead (stage, activity, follow-up).
+- When an approval about a message is approved, rejected or withdrawn on the approvals page, `on_decided()` acts on it.
+
+API: `app/api/v1/messages.py`. The unsubscribe link is `GET /api/v1/intake/unsubscribe`.

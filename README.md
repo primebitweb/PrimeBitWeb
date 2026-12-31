@@ -2,7 +2,7 @@
 
 A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI employees that work under human supervision. Built phase by phase; each phase is tested and approved before the next one starts.
 
-**Current state (2026-12-31): Phases 0–11, the first part of the Lead Generation Center (11b.1, 11b.2), 12.1 (AI employees take on tasks), 12.2 (projects follow their tasks), 12.3 (a team leader per department), 12.4 (handoffs between departments) 12.5 (new AI employees for Marketing, Support and Finance) and 13.1 (finding new leads in public data) are done. Next: 13.2 — messages to leads and clients, with approval.** The full plan and status are in [docs/development-roadmap.md](docs/development-roadmap.md).
+**Current state (2026-12-31): Phases 0–11, the first part of the Lead Generation Center (11b.1, 11b.2), 12.1 (AI employees take on tasks), 12.2 (projects follow their tasks), 12.3 (a team leader per department), 12.4 (handoffs between departments) 12.5 (new AI employees for Marketing, Support and Finance) 13.1 (finding new leads in public data) and 13.2 (messages by AI employees, with approval or automatic within limits) are done. Next: 13.3 — lead generation reports.** The full plan and status are in [docs/development-roadmap.md](docs/development-roadmap.md).
 
 ## What works today
 
@@ -22,6 +22,7 @@ A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI e
 - **Outside access without a domain:** open the system privately from your phone through Tailscale; your website's contact form turns messages into leads.
 - **Notifications with sound** on the phone (Home Screen app) and on the computer (Chrome or Edge), plus a chime inside the app.
 - **Finding new leads:** campaigns by city, industry and goal (no website, website to improve, partner companies) in Overture Maps' open business data; scan, preview, then add.
+- **Messages by AI employees:** Laila writes to leads, Hassan replies to clients, Mona sends payment reminders, Karim delivery messages. Each one is sent after the CEO's approval, or automatically within a daily limit for an employee he allows; there's an opt-out link and do-not-contact is always respected.
 - **Lead Generation Center, first part:**
   - lead stages and priority;
   - a score built from stated reasons;

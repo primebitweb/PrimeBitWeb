@@ -1,5 +1,6 @@
 "use client";
 
+import { RecordMessages } from "@/components/messages/messages";
 import { QuotationsCard } from "@/components/quotations/quotations-card";
 import { InvoicesCard } from "@/components/invoices/invoices-card";
 import Link from "next/link";
@@ -677,6 +678,10 @@ export function LeadDetail({ leadId }: { leadId: string }) {
           <FindingsCard key={l.analyzed_at ?? "none"} lead={l} canManage={canManage} onChanged={bump} />
           <Activities lead={l} canManage={canManage} onChanged={bump} />
         </div>
+      </div>
+
+      <div className="mt-6">
+        <RecordMessages target={{ lead_id: l.id }} kinds={["outreach", "follow_up", "support_reply"]} testId="lead-messages" />
       </div>
 
       <div className="mt-6">
