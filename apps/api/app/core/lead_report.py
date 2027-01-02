@@ -73,6 +73,9 @@ def build(db: Session, settings: Settings, start: date, end: date, now: datetime
                                .where(c_in, OutboundMessage.status.in_(("rejected", "send_failed", "draft_failed", "expired", "cancelled")))
                                .group_by(OutboundMessage.status)).all())
     waiting = db.scalar(select(func.count()).select_from(OutboundMessage).where(OutboundMessage.status == "pending_approval")) or 0
+    wa_ready = db.scalar(select(func.count()).select_from(OutboundMessage).where(OutboundMessage.status == "ready")) or 0   # Phase 15.1
+    by_channel = {"email": 0, "whatsapp": 0} | _counts(db.execute(select(OutboundMessage.channel, func.count())
+                                                                  .where(OutboundMessage.status == "sent", m_in).group_by(OutboundMessage.channel)).all())
     # leads written to in the period: how many replied since
     written = select(OutboundMessage.lead_id).where(OutboundMessage.status == "sent", m_in, OutboundMessage.kind.in_(("outreach", "follow_up"))).distinct().subquery()
     w_total, w_replied = db.execute(select(func.count(), func.count().filter(replied)).where(Lead.id.in_(select(written.c.lead_id)))).one()
@@ -111,7 +114,7 @@ def build(db: Session, settings: Settings, start: date, end: date, now: datetime
             "sent": sum(n for _, n, _ in sent), "automatic": sum(a for _, _, a in sent),
             "by_kind": {k: n for k, n, _ in sent},
             "by_employee": [{"key": k, "name": n, "name_ar": na, "sent": c} for k, n, na, c in sorted(by_agent, key=lambda r: -r[3])],
-            "not_sent": other, "waiting_approval": waiting,
+            "not_sent": other, "waiting_approval": waiting, "by_channel": by_channel, "whatsapp_to_send": wa_ready,
             "leads_written": w_total, "leads_replied": w_replied, "reply_rate": _rate(w_replied, w_total),
         },
         "campaigns": camps, "by_goal": by_goal,
@@ -125,7 +128,8 @@ def summary_lines(r: dict[str, Any], lang: str) -> list[str]:
     t, m, n = r["totals"], r["messages"], r["now"]
     if lang == "ar":
         out = [f"عملاء جداد: {t['found']} · اتواصلنا مع {t['contacted']} · ردّوا {t['replied']} · اتقفل {t['won']}",
-               f"رسايل اتبعتت: {m['sent']} (منها {m['automatic']} تلقائي) · مستنية موافقتك: {m['waiting_approval']}"]
+               f"رسايل اتبعتت: {m['sent']} (منها {m['automatic']} تلقائي، {m['by_channel']['whatsapp']} واتساب) · مستنية موافقتك: {m['waiting_approval']}"
+               + (f" · واتساب مستني تبعته: {m['whatsapp_to_send']}" if m["whatsapp_to_send"] else "")]
         if m["leads_written"]:
             out.append(f"من اللي كتبنالهم: {m['leads_replied']} من {m['leads_written']} ردّوا")
         if n["follow_ups_overdue"]:
@@ -137,7 +141,8 @@ def summary_lines(r: dict[str, Any], lang: str) -> list[str]:
             out.append(f"أحسن مجال في الردود: {best['name']} ({best['reply_rate']}%)")
         return out
     out = [f"New leads: {t['found']} · contacted {t['contacted']} · replied {t['replied']} · won {t['won']}",
-           f"Messages sent: {m['sent']} ({m['automatic']} automatic) · waiting for your approval: {m['waiting_approval']}"]
+           f"Messages sent: {m['sent']} ({m['automatic']} automatic, {m['by_channel']['whatsapp']} on WhatsApp) · waiting for your approval: {m['waiting_approval']}"
+           + (f" · WhatsApp waiting for you to send: {m['whatsapp_to_send']}" if m["whatsapp_to_send"] else "")]
     if m["leads_written"]:
         out.append(f"Of the leads written to: {m['leads_replied']} of {m['leads_written']} replied")
     if n["follow_ups_overdue"]:

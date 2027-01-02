@@ -6,6 +6,7 @@
   POST  /messages/bulk                  first messages to several leads (a campaign's, say)               agents.run + leads.manage
   POST  /messages/{id}/send             approve (with your edits, if any) and send now                    approvals.decide
   POST  /messages/{id}/reject           reject with a reason                                              approvals.decide
+  POST  /messages/{id}/whatsapp-sent    Phase 15.1: I sent this WhatsApp message myself (with my edits)   approvals.decide
   GET   /agents/{key}/messaging         what this employee may send, and how                              agents.read
   PUT   /agents/{key}/messaging         off / with my approval / automatically within a daily limit       agents.manage (+ approvals.decide for auto)
 """
@@ -44,7 +45,7 @@ def _fail(e: mg.MessageError):
     return problem(e.status, e.code, e.message)
 
 
-def out(db: Session, m: OutboundMessage, cache: dict | None = None) -> dict[str, Any]:
+def out(db: Session, m: OutboundMessage, cache: dict | None = None, settings=None) -> dict[str, Any]:
     cache = cache if cache is not None else {}
 
     def get(model, i):
@@ -70,7 +71,9 @@ def out(db: Session, m: OutboundMessage, cache: dict | None = None) -> dict[str,
     return {
         "id": str(m.id), "code": m.code, "kind": m.kind, "status": m.status, "auto": m.auto,
         "agent": {"key": a.key, "name": a.name, "name_ar": a.name_ar} if a else None, "target": target,
-        "to_email": m.to_email, "to_name": m.to_name, "language": m.language, "instructions": m.instructions,
+        "channel": m.channel, "to_email": m.to_email, "to_phone": m.to_phone, "to_name": m.to_name,
+        "whatsapp_url": mg.whatsapp_link(settings, m) if settings is not None and m.status == "ready" else None,
+        "whatsapp_footer": mg.footer(settings, m) if settings is not None and m.channel == "whatsapp" else None, "language": m.language, "instructions": m.instructions,
         "subject": m.subject, "body": m.body, "notes": m.notes, "error_code": m.error_code, "error_message": m.error_message,
         "approval": {"id": str(r.id), "code": r.code, "status": r.status, "expires_at": r.expires_at, "note": r.decision_note} if r else None,
         "decided_by": user_ref(decider).model_dump() if decider else None,
@@ -81,7 +84,8 @@ def out(db: Session, m: OutboundMessage, cache: dict | None = None) -> dict[str,
 @router.get("/messages", summary="Messages written by AI employees")
 def list_messages(status: str | None = Query(None, max_length=20), kind: str | None = Query(None, max_length=20),
                   lead_id: uuid.UUID | None = None, client_id: uuid.UUID | None = None, invoice_id: uuid.UUID | None = None,
-                  project_id: uuid.UUID | None = None, limit: int = Query(100, ge=1, le=200),
+                  project_id: uuid.UUID | None = None, channel: Literal["email", "whatsapp"] | None = None,
+                  limit: int = Query(100, ge=1, le=200), *, request: Request,
                   _: AuthContext = Depends(READ), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     expire_due(db)
     mg.sync_expired(db)
@@ -93,11 +97,14 @@ def list_messages(status: str | None = Query(None, max_length=20), kind: str | N
         q = q.where(OutboundMessage.status == status)
     if kind:
         q = q.where(OutboundMessage.kind == kind)
+    if channel:
+        q = q.where(OutboundMessage.channel == channel)
     for col, v in (("lead_id", lead_id), ("client_id", client_id), ("invoice_id", invoice_id), ("project_id", project_id)):
         if v:
             q = q.where(getattr(OutboundMessage, col) == v)
     cache: dict = {}
-    return [out(db, m, cache) for m in db.scalars(q.order_by(OutboundMessage.created_at.desc()).limit(limit))]
+    s = request.app.state.settings
+    return [out(db, m, cache, s) for m in db.scalars(q.order_by(OutboundMessage.created_at.desc()).limit(limit))]
 
 
 def _get(db: Session, mid: uuid.UUID) -> OutboundMessage:
@@ -108,11 +115,11 @@ def _get(db: Session, mid: uuid.UUID) -> OutboundMessage:
 
 
 @router.get("/messages/{mid}", summary="One message")
-def get_message(mid: uuid.UUID, _: AuthContext = Depends(READ), db: Session = Depends(get_db)) -> dict[str, Any]:
+def get_message(mid: uuid.UUID, request: Request, _: AuthContext = Depends(READ), db: Session = Depends(get_db)) -> dict[str, Any]:
     expire_due(db)
     mg.sync_expired(db)
     db.commit()
-    return out(db, _get(db, mid))
+    return out(db, _get(db, mid), settings=request.app.state.settings)
 
 
 class MessageIn(BaseModel):
@@ -122,6 +129,7 @@ class MessageIn(BaseModel):
     invoice_id: uuid.UUID | None = None
     project_id: uuid.UUID | None = None
     instructions: str | None = Field(None, max_length=3000)
+    channel: Literal["email", "whatsapp"] = "email"
 
     _s = field_validator("instructions", mode="before")(lambda cls, v: (v.strip() or None) if isinstance(v, str) else v)
 
@@ -139,18 +147,19 @@ def create_message(body: MessageIn, request: Request, auth: AuthContext = Depend
     _check_ai(request)
     try:
         m = mg.queue(db, request.app.state.settings, body.kind, auth.user, instructions=body.instructions, request=request,
-                     lead_id=body.lead_id, client_id=body.client_id, invoice_id=body.invoice_id, project_id=body.project_id)
+                     channel=body.channel, lead_id=body.lead_id, client_id=body.client_id, invoice_id=body.invoice_id, project_id=body.project_id)
     except mg.MessageError as e:
         db.rollback()
         raise _fail(e) from None
     db.commit()
     mg.kick(_engine(request), request.app.state.settings)
-    return out(db, m)
+    return out(db, m, settings=request.app.state.settings)
 
 
 class BulkIn(BaseModel):
     lead_ids: list[uuid.UUID] = Field(min_length=1, max_length=MAX_BULK)
     kind: Literal["outreach", "follow_up"] = "outreach"
+    channel: Literal["email", "whatsapp"] = "email"
 
 
 @router.post("/messages/bulk", status_code=202, summary="First messages (or follow-ups) to several leads")
@@ -163,7 +172,7 @@ def bulk(body: BulkIn, request: Request, auth: AuthContext = Depends(RUN), db: S
     for lid in dict.fromkeys(body.lead_ids):
         try:
             with db.begin_nested():
-                m = mg.queue(db, s, body.kind, auth.user, request=request, lead_id=lid)
+                m = mg.queue(db, s, body.kind, auth.user, request=request, channel=body.channel, lead_id=lid)
             queued.append(m.code)
         except mg.MessageError as e:
             if e.code in ("agent_not_available", "agent_cannot_send"):
@@ -187,7 +196,7 @@ def send_now(mid: uuid.UUID, body: SendIn, request: Request, auth: AuthContext =
     m = _get(db, mid)
     expire_due(db)
     mg.sync_expired(db)
-    if m.status not in ("pending_approval", "send_failed"):
+    if m.channel != "email" or m.status not in ("pending_approval", "send_failed"):
         raise problem(409, "message_not_waiting", "This message is not waiting to be sent")
     r = db.get(ApprovalRequest, m.approval_id) if m.approval_id else None
     edited = (body.subject is not None and body.subject.strip() != m.subject) or (body.body is not None and body.body.strip() != m.body)
@@ -217,7 +226,7 @@ def send_now(mid: uuid.UUID, body: SendIn, request: Request, auth: AuthContext =
     db.refresh(m)
     if m.status == "send_failed":
         raise problem(502, m.error_code or "send_failed", m.error_message or "The email was not sent")
-    return out(db, m)
+    return out(db, m, settings=s)
 
 
 class RejectIn(BaseModel):
@@ -227,7 +236,7 @@ class RejectIn(BaseModel):
 @router.post("/messages/{mid}/reject", summary="Reject with a reason")
 def reject(mid: uuid.UUID, body: RejectIn, request: Request, auth: AuthContext = Depends(DECIDE), db: Session = Depends(get_db)) -> dict[str, Any]:
     m = _get(db, mid)
-    if m.status not in ("pending_approval", "send_failed", "draft_failed", "queued"):
+    if m.status not in ("pending_approval", "ready", "send_failed", "draft_failed", "queued"):
         raise problem(409, "message_not_waiting", "This message is not waiting")
     r = db.get(ApprovalRequest, m.approval_id) if m.approval_id else None
     try:
@@ -244,7 +253,22 @@ def reject(mid: uuid.UUID, body: RejectIn, request: Request, auth: AuthContext =
     audit.record(db, "message.rejected", request=request, user=auth.user, entity_type="message", entity_id=m.id,
                  details={"code": m.code, "note": body.note})
     db.commit()
-    return out(db, m)
+    return out(db, m, settings=request.app.state.settings)
+
+
+class WhatsAppSentIn(BaseModel):
+    body: str | None = Field(None, min_length=20, max_length=2000)
+
+
+@router.post("/messages/{mid}/whatsapp-sent", summary="I sent this WhatsApp message myself (with my edits, if any)")
+def whatsapp_sent(mid: uuid.UUID, body: WhatsAppSentIn, request: Request, auth: AuthContext = Depends(DECIDE),
+                  db: Session = Depends(get_db)) -> dict[str, Any]:
+    m = _get(db, mid)
+    try:
+        mg.mark_whatsapp_sent(db, request.app.state.settings, m, auth.user, body=body.body, request=request)
+    except mg.MessageError as e:
+        raise _fail(e) from None
+    return out(db, m, settings=request.app.state.settings)
 
 
 # ---------- what an employee may send ----------

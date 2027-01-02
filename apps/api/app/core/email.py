@@ -141,7 +141,7 @@ AR_LABEL = {
     "lead.follow_up_due": "ميعاد متابعة عميل محتمل", "lead.received": "رسالة جديدة من الموقع", "leads.campaign_done": "حملة البحث عن عملاء خلصت", "task.output_ready": "ناتج جاهز للمراجعة", "project.ready_to_close": "مشروع جاهز يتقفل", "system.emergency_stop_on": "الإيقاف الطارئ اشتغل",
     "system.emergency_stop_off": "الإيقاف الطارئ اتشال", "system.ai_paused": "الذكاء الاصطناعي اتوقف مؤقتًا",
     "system.ai_resumed": "الذكاء الاصطناعي رجع يشتغل", "workflow.notice": "تنبيه من سير العمل", "workflow.failed": "سير عمل ما كملش",
-    "team.announcement": "إعلان للفريق",
+    "team.announcement": "إعلان للفريق", "message.ready": "رسالة واتساب جاهزة تبعتها",
 }
 CATEGORY_AR = {"approvals": "الموافقات", "tasks": "المهام", "leads": "العملاء المحتملين", "workflows": "سير العمل", "system": "النظام"}
 

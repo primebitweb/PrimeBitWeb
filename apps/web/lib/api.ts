@@ -546,7 +546,7 @@ export type LeadReport = {
   by_city: BreakdownRow[];
   messages: {
     sent: number; automatic: number; by_kind: Record<string, number>; by_employee: { key: string; name: string; name_ar: string | null; sent: number }[];
-    not_sent: Record<string, number>; waiting_approval: number; leads_written: number; leads_replied: number; reply_rate: number | null;
+    not_sent: Record<string, number>; waiting_approval: number; by_channel: { email: number; whatsapp: number }; whatsapp_to_send: number; leads_written: number; leads_replied: number; reply_rate: number | null;
   };
   campaigns: (FunnelRow & { id: string; code: string; name: string; goal: CampaignGoal; city: string; active: boolean; reply_rate: number | null })[];
   by_goal: Record<string, FunnelRow>;
@@ -559,12 +559,14 @@ export const getLeadReport = (range: { from?: string; to?: string }) => {
 
 // ---------- messages by AI employees (Phase 13.2) ----------
 export type MessageKind = "outreach" | "follow_up" | "support_reply" | "payment_reminder" | "delivery";
-export type MessageStatus = "queued" | "drafting" | "draft_failed" | "pending_approval" | "sent" | "send_failed" | "rejected" | "cancelled" | "expired";
+export type MessageStatus = "queued" | "drafting" | "draft_failed" | "pending_approval" | "ready" | "sent" | "send_failed" | "rejected" | "cancelled" | "expired";
+export type MessageChannel = "email" | "whatsapp";
 export type OutMessage = {
   id: string; code: string; kind: MessageKind; status: MessageStatus; auto: boolean;
   agent: { key: string; name: string; name_ar: string | null } | null;
   target: { type: "lead" | "client" | "invoice" | "project"; id: string; name: string; link: string } | null;
-  to_email: string; to_name: string | null; language: "ar" | "en"; instructions: string | null; subject: string | null; body: string | null;
+  channel: MessageChannel; to_email: string | null; to_phone: string | null; whatsapp_url: string | null; whatsapp_footer: string | null;
+  to_name: string | null; language: "ar" | "en"; instructions: string | null; subject: string | null; body: string | null;
   notes: { assumptions: string[]; questions: string[] } | null; error_code: string | null; error_message: string | null;
   approval: { id: string; code: string; status: string; expires_at: string; note: string | null } | null;
   decided_by: UserRef | null; created_at: string; drafted_at: string | null; sent_at: string | null;
@@ -574,14 +576,18 @@ export type MessagingMode = "off" | "approval" | "auto";
 export type AgentMessaging = {
   mode: MessagingMode; daily_limit: number; auto_by: UserRef | null; auto_at: string | null; kinds: MessageKind[]; sent_auto_today: number; email_configured: boolean;
 };
-export const listMessages = (q: MessageTarget & { status?: string } = {}) => {
+export const listMessages = (q: MessageTarget & { status?: string; channel?: MessageChannel } = {}) => {
   const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]);
   return apiGet<OutMessage[]>(`/messages${p.size ? `?${p}` : ""}`);
 };
 export const getMessage = (id: string) => apiGet<OutMessage>(`/messages/${encodeURIComponent(id)}`);
-export const writeMessage = (body: MessageTarget & { kind: MessageKind; instructions?: string | null }) => apiPost<OutMessage>("/messages", body);
-export const writeMessages = (lead_ids: string[], kind: "outreach" | "follow_up" = "outreach") =>
-  apiPost<{ queued: number; codes: string[]; skipped: { lead_id: string; name: string | null; reason: string }[] }>("/messages/bulk", { lead_ids, kind });
+export const writeMessage = (body: MessageTarget & { kind: MessageKind; instructions?: string | null; channel?: MessageChannel }) => apiPost<OutMessage>("/messages", body);
+export const writeMessages = (lead_ids: string[], kind: "outreach" | "follow_up" = "outreach", channel: MessageChannel = "email") =>
+  apiPost<{ queued: number; codes: string[]; skipped: { lead_id: string; name: string | null; reason: string }[] }>("/messages/bulk", { lead_ids, kind, channel });
+export const markWhatsappSent = (id: string, body?: string) =>
+  apiPost<OutMessage>(`/messages/${encodeURIComponent(id)}/whatsapp-sent`, body ? { body } : {});
+/** WhatsApp on this number with the text typed in (the app on a phone, WhatsApp Web on a computer). */
+export const whatsappUrl = (phone: string, text: string) => `https://wa.me/${phone.replace(/^\+/, "")}?text=${encodeURIComponent(text)}`;
 export const sendMessage = (id: string, body: { subject?: string; body?: string }) => apiFetch<OutMessage>(`/messages/${encodeURIComponent(id)}/send`, { method: "POST", body: JSON.stringify(body) }, 30000);
 export const rejectMessage = (id: string, note: string) => apiPost<OutMessage>(`/messages/${encodeURIComponent(id)}/reject`, { note });
 export const getAgentMessaging = (key: string) => apiGet<AgentMessaging>(`/agents/${encodeURIComponent(key)}/messaging`);

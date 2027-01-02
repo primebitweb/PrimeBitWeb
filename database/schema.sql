@@ -1681,5 +1681,27 @@ ALTER TABLE approval_requests ADD CONSTRAINT ck_approval_requests_related_type_v
 
 UPDATE alembic_version SET version_num='0032' WHERE alembic_version.version_num = '0031';
 
+-- Running upgrade 0032 -> 0033
+
+ALTER TABLE outbound_messages ADD COLUMN channel VARCHAR(10) DEFAULT 'email' NOT NULL;
+
+ALTER TABLE outbound_messages ADD COLUMN to_phone VARCHAR(20);
+
+ALTER TABLE outbound_messages ALTER COLUMN to_email DROP NOT NULL;
+
+ALTER TABLE outbound_messages DROP CONSTRAINT ck_outbound_messages_to_has_at;
+
+ALTER TABLE outbound_messages ADD CONSTRAINT ck_outbound_messages_channel_valid CHECK (channel IN ('email', 'whatsapp'));
+
+ALTER TABLE outbound_messages ADD CONSTRAINT ck_outbound_messages_has_address CHECK ((channel = 'email' AND position('@' in coalesce(to_email, '')) > 1) OR (channel = 'whatsapp' AND to_phone IS NOT NULL));
+
+ALTER TABLE outbound_messages ADD CONSTRAINT ck_outbound_messages_ready_is_whatsapp CHECK (status <> 'ready' OR channel = 'whatsapp');
+
+ALTER TABLE outbound_messages DROP CONSTRAINT ck_outbound_messages_status_valid;
+
+ALTER TABLE outbound_messages ADD CONSTRAINT ck_outbound_messages_status_valid CHECK (status IN ('queued', 'drafting', 'draft_failed', 'pending_approval', 'ready', 'sent', 'send_failed', 'rejected', 'cancelled', 'expired'));
+
+UPDATE alembic_version SET version_num='0033' WHERE alembic_version.version_num = '0032';
+
 COMMIT;
 

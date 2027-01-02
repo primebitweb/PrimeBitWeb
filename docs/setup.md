@@ -380,6 +380,20 @@ Each AI employee writes only the messages its job covers:
 - **Opt-out:** first messages and follow-ups end with an opt-out line. When the website form is online (Tailscale Funnel), a link is added; opening it adds the address to do-not-contact and stops any message waiting for it. Replies come to `COMPANY_EMAIL` (Reply-To); the system doesn't read the inbox yet.
 - **After a first message:** the lead moves to *contacted*, gets an email activity, and a follow-up date 4 days later.
 
+## 3ac. WhatsApp messages (from Phase 15.1)
+
+The same employees can write a message for WhatsApp instead of email. **The system never sends anything on WhatsApp: you send it yourself.**
+
+1. On a lead, client, invoice or project page → **Messages from AI employees** → choose **Send by: WhatsApp** → the employee's button. On a campaign's page: **Laila: write WhatsApp messages to n leads** (the ones with a phone; up to 50).
+2. When it is written you get a notification with sound. On the message (or **Messages → WhatsApp to send**) you can change the text.
+3. Press **Open in WhatsApp**: WhatsApp opens on that number with the message typed in (the app on the phone, WhatsApp Web on the computer). Press send there.
+4. Back in the system, press **I sent it ✓**. The lead moves to *contacted*, gets a WhatsApp activity, and a follow-up date 4 days later. Or **Reject** if you won't send it.
+
+- Works without turning on "Sending messages" for the employee (that setting is for email), because you are the one who sends.
+- Only mobile numbers: landlines (e.g. `+20 50 …`) are refused or skipped, with the reason. Numbers without a country code are read as Egyptian.
+- First messages and follow-ups end with a line: *reply «إلغاء» if you don't want more messages*. When someone replies that, add their number to the lead's **do-not-contact** list; waiting messages to that number can't be marked sent.
+- Use the WhatsApp Business app on your phone, so the messages come from the company number.
+
 ## 3ab. Lead reports (from Phase 13.3)
 
 **Where:** Leads → **Lead reports** (also in the sidebar). Choose the last 7, 30 or 90 days, the last 12 months, or your own dates.

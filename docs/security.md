@@ -336,6 +336,12 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - Writing uses the AI with the record's facts only: no contact details of others, and bank details only from `COMPANY_PAYMENT_INFO` for reminders.
 - Every step is audited (`message.*`, `agent.messaging_changed`, `approval.*`).
 
+## WhatsApp messages (Phase 15.1)
+
+- The system never sends WhatsApp messages and holds no WhatsApp account or key. An employee only writes the text; the CEO opens it in his own WhatsApp (a `https://wa.me/<number>?text=…` link), sends it himself, and records it with **I sent it** (`approvals.decide`). So there is no approval request and no automatic mode for WhatsApp, and the employee's email-sending setting does not apply.
+- The number is checked when the message is asked for and again when it is written: it must be a valid mobile number (landlines refused) and not on the do-not-contact list; a number added to the list later blocks "I sent it" and cancels the message.
+- Recorded in the audit log: `message.requested` (with the channel), `message.sent` (`sent_by: ceo_from_whatsapp`, and whether he edited the text).
+
 ## Lead reports (Phase 13.3)
 
 - The report is read-only and needs `leads.read`. It shows counts, plus campaign, industry and city names; it shows no email addresses or phone numbers.

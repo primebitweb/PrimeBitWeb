@@ -1,6 +1,7 @@
 "use client";
 
-/** Phase 13.2: messages to leads and clients written by AI employees, by their job; sent only with an approval. */
+/** Phase 13.2: messages to leads and clients written by AI employees, by their job; sent only with an approval.
+ *  Phase 15.1: or on WhatsApp: the employee writes it, the CEO opens it in WhatsApp, sends it himself and marks it sent. */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, ErrorBox, Field, inputClass, PageHeader, Skeleton, useApiErrorText, useErrorMessage } from "@/components/ui";
@@ -10,6 +11,8 @@ import {
   getAgentMessaging,
   getMessage,
   listMessages,
+  markWhatsappSent,
+  type MessageChannel,
   type MessageKind,
   type MessageStatus,
   type MessageTarget,
@@ -18,6 +21,7 @@ import {
   rejectMessage,
   sendMessage,
   setAgentMessaging,
+  whatsappUrl,
   writeMessage,
 } from "@/lib/api";
 import { formatDateTime } from "@/lib/i18n";
@@ -25,7 +29,7 @@ import { usePrefs } from "@/lib/prefs";
 import { useSession } from "@/lib/session";
 
 const tone = (s: MessageStatus) =>
-  (s === "sent" ? "accent" : s === "pending_approval" ? "primary" : s.endsWith("failed") || s === "rejected" ? "danger" : "neutral") as
+  (s === "sent" ? "accent" : s === "pending_approval" || s === "ready" ? "primary" : s.endsWith("failed") || s === "rejected" ? "danger" : "neutral") as
     "accent" | "primary" | "danger" | "neutral";
 const working = (s: MessageStatus) => s === "queued" || s === "drafting";
 
@@ -47,6 +51,7 @@ export function MessageCard({ initial, onChanged }: { initial: OutMessage; onCha
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [opened, setOpened] = useState(false);
   const [seen, setSeen] = useState(initial);
   if (initial !== seen) {   // a newer copy from the parent
     setSeen(initial);
@@ -83,8 +88,11 @@ export function MessageCard({ initial, onChanged }: { initial: OutMessage; onCha
     }
   }
 
+  const wa = m.channel === "whatsapp";
   const waiting = m.status === "pending_approval" || m.status === "send_failed";
   const editable = waiting && canDecide;
+  const waReady = wa && m.status === "ready" && canDecide;
+  const waText = body.trim() + (m.whatsapp_footer ?? "");
   const agentName = m.agent ? (lang === "ar" && m.agent.name_ar) || m.agent.name : "";
   return (
     <div className="grid gap-3 border border-border p-3" data-testid="message-card" data-status={m.status}>
@@ -92,9 +100,10 @@ export function MessageCard({ initial, onChanged }: { initial: OutMessage; onCha
         <span className="flex flex-wrap items-center gap-2">
           <MessageStatusBadge status={m.status} />
           {m.auto && <Badge>{t("msgAuto")}</Badge>}
+          {wa && <Badge tone="accent">{t("msgChannel_whatsapp")}</Badge>}
           <span className="font-semibold">{t(`msgKind_${m.kind}`)}</span>
           <span className="text-muted">
-            · 🤖 {agentName} · <bdi dir="ltr">{m.to_email}</bdi>
+            · 🤖 {agentName} · <bdi dir="ltr" data-testid="message-to">{wa ? m.to_phone : m.to_email}</bdi>
             {m.target && <> · <Link href={m.target.link} className="text-primary hover:underline" dir="auto">{m.target.name}</Link></>}
           </span>
         </span>
@@ -128,6 +137,14 @@ export function MessageCard({ initial, onChanged }: { initial: OutMessage; onCha
           <p className="whitespace-pre-line text-sm" dir="auto" data-testid="message-text">{m.body}</p>
         </div>
       ))}
+      {wa && m.body && (waReady ? (
+        <Field label={t("msgBody")}>
+          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={6} maxLength={2000} dir="auto" className={`${inputClass} !h-auto py-2`} data-testid="message-body" />
+        </Field>
+      ) : (
+        <p className="whitespace-pre-line text-sm" dir="auto" data-testid="message-text">{m.body}</p>
+      ))}
+      {waReady && m.whatsapp_footer && <p className="whitespace-pre-line text-xs text-muted" dir="auto">{t("msgWaFooter")} {m.whatsapp_footer.trim()}</p>}
       {m.notes && (m.notes.questions.length > 0 || m.notes.assumptions.length > 0) && (
         <ul className="list-disc ps-5 text-xs text-muted" dir="auto">
           {[...m.notes.questions, ...m.notes.assumptions].map((x, i) => <li key={i}>{x}</li>)}
@@ -142,6 +159,24 @@ export function MessageCard({ initial, onChanged }: { initial: OutMessage; onCha
           </Button>
           <Button className="text-danger" disabled={busy} onClick={() => setRejecting(true)} data-testid="message-reject">{t("msgReject")}</Button>
           <span className="text-xs text-muted">{t("msgSendHint")}</span>
+        </div>
+      )}
+      {waReady && !rejecting && (
+        <div className="grid gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <a href={whatsappUrl(m.to_phone ?? "", waText)} target="_blank" rel="noopener noreferrer" onClick={() => setOpened(true)}
+              aria-disabled={body.trim().length < 20}
+              className={`inline-flex h-10 items-center gap-2 px-4 text-sm font-semibold text-white ${body.trim().length < 20 ? "pointer-events-none bg-[#25D366]/50" : "bg-[#1DA851] hover:bg-[#178A43]"}`}
+              data-testid="message-open-whatsapp">
+              {t("msgOpenWhatsapp")}
+            </a>
+            <Button variant={opened ? "primary" : undefined} disabled={busy || body.trim().length < 20}
+              onClick={() => void act(() => markWhatsappSent(m.id, body.trim() !== m.body ? body.trim() : undefined))} data-testid="message-wa-sent">
+              {t("msgWaSent")}
+            </Button>
+            <Button className="text-danger" disabled={busy} onClick={() => setRejecting(true)} data-testid="message-reject">{t("msgReject")}</Button>
+          </div>
+          <p className="text-xs text-muted">{t(opened ? "msgWaHintOpened" : "msgWaHint")}</p>
         </div>
       )}
       {rejecting && (
@@ -167,6 +202,7 @@ export function RecordMessages({ target, kinds, testId }: { target: MessageTarge
   const load = useCallback(() => listMessages(JSON.parse(key) as MessageTarget), [key]);
   const { state, reload } = useApi(load);
   const [kind, setKind] = useState<MessageKind | null>(null);
+  const [channel, setChannel] = useState<MessageChannel>("email");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -178,7 +214,7 @@ export function RecordMessages({ target, kinds, testId }: { target: MessageTarge
     setBusy(true);
     setError(null);
     try {
-      await writeMessage({ ...target, kind: k, instructions: text.trim() || null });
+      await writeMessage({ ...target, kind: k, instructions: text.trim() || null, channel });
       setKind(null);
       setText("");
       await reload();
@@ -194,6 +230,15 @@ export function RecordMessages({ target, kinds, testId }: { target: MessageTarge
       <div className="grid gap-3" data-testid={testId ?? "record-messages"}>
         {canWrite && (
           <div className="grid gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-sm" role="radiogroup" aria-label={t("msgChannel")}>
+              <span className="label">{t("msgChannel")}</span>
+              {(["email", "whatsapp"] as const).map((c) => (
+                <label key={c} className={`flex cursor-pointer items-center gap-1.5 border px-2 py-1 ${channel === c ? "border-primary font-semibold" : "border-border"}`}>
+                  <input type="radio" name={`channel-${key}`} checked={channel === c} onChange={() => setChannel(c)} data-testid={`channel-${c}`} />
+                  {t(`msgChannel_${c}`)}
+                </label>
+              ))}
+            </div>
             <div className="flex flex-wrap gap-2">
               {kinds.map((k) => (
                 <Button key={k} variant={kind === k ? "primary" : undefined} disabled={busy} onClick={() => (k === "support_reply" ? setKind(k) : void write(k))} data-testid={`write-${k}`}>
@@ -211,7 +256,7 @@ export function RecordMessages({ target, kinds, testId }: { target: MessageTarge
                 </div>
               </div>
             )}
-            <p className="text-xs text-muted">{t("msgWriteHint")}</p>
+            <p className="text-xs text-muted">{t(channel === "whatsapp" ? "msgWriteHintWa" : "msgWriteHint")}</p>
           </div>
         )}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
@@ -223,7 +268,7 @@ export function RecordMessages({ target, kinds, testId }: { target: MessageTarge
   );
 }
 
-const FILTERS = ["open", "pending_approval", "sent", ""] as const;
+const FILTERS = ["open", "ready", "pending_approval", "sent", ""] as const;
 
 export function MessagesPage() {
   const { t } = usePrefs();
