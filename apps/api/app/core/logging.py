@@ -47,6 +47,12 @@ class RequestLogMiddleware(BaseHTTPMiddleware):
             ms = (time.perf_counter() - start) * 1000
             logger.info("%s %s -> %s (%.1f ms) id=%s", request.method, request.url.path, status, ms, request_id)
         response.headers["X-Request-ID"] = request_id
+        # Phase 14: safe defaults on every answer — never sniffed, never framed, no referrer, private data not cached
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        if request.url.path.startswith("/api/v1/"):
+            response.headers.setdefault("Cache-Control", "no-store")
         return response
 
 

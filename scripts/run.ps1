@@ -40,6 +40,12 @@ if ($Build -or -not (Test-Path (Join-Path $web '.next\BUILD_ID')) -or ($commit -
   if ($commit) { Set-Content -Path $stamp -Value $commit -Encoding ascii }
 }
 
+# Phase 14: a backup of the database at most once a day, by itself (backups\). A problem here never stops the start.
+try {
+  & (Join-Path $PSScriptRoot 'backup.ps1') -IfOlderThanHours 20 -Quiet
+  if ($LASTEXITCODE -ne 0) { Write-Host 'The daily backup did not work (see above). The system starts anyway; run scripts\backup.ps1 to see why.' -ForegroundColor Yellow }
+} catch { Write-Host "The daily backup did not work: $($_.Exception.Message)" -ForegroundColor Yellow }
+
 $cmd = "`$host.UI.RawUI.WindowTitle='PrimeBitWeb API :8000'; Set-Location '$api'; .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000"
 Start-Process powershell -ArgumentList '-NoExit', '-Command', $cmd
 $cmd = "`$host.UI.RawUI.WindowTitle='PrimeBitWeb Web :3000'; Set-Location '$web'; npx next start -H 127.0.0.1 -p 3000"
