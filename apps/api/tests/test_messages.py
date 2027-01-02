@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, delete, select, update
+from sqlalchemy import create_engine, delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.cli import create_user
@@ -351,3 +351,89 @@ def test_whatsapp_numbers_and_do_not_contact(env):
     run(env)
     p = c.get(f"{M}/{p['id']}").json()
     assert p["status"] == "ready" and "%C2%AB" not in p["whatsapp_url"]          # no opt-out line on a payment reminder
+
+
+# ---------- Phase 15.3: scheduled follow-ups ----------
+
+from datetime import datetime, timezone  # noqa: E402
+from zoneinfo import ZoneInfo  # noqa: E402
+
+from app.models import Notification  # noqa: E402
+
+SUNDAY_10 = datetime(2027, 1, 3, 10, 0, tzinfo=ZoneInfo("Africa/Cairo"))
+FRIDAY_10 = datetime(2027, 1, 8, 10, 0, tzinfo=ZoneInfo("Africa/Cairo"))
+
+
+def contacted(db, name, *, email=None, phone=None, channel="email", follow_ups=0, with_message=True, stage="contacted"):
+    x = Lead(name=name, email=email, phone=phone, source="public_data", stage=stage, next_follow_up_at=datetime(2027, 1, 1, tzinfo=timezone.utc))
+    db.add(x)
+    db.flush()
+    agent = db.scalar(select(Agent).where(Agent.key == "sales-manager"))
+    if with_message:
+        for i, kind in enumerate(["outreach"] + ["follow_up"] * follow_ups):
+            db.add(OutboundMessage(kind=kind, channel=channel, status="sent", to_email=email if channel == "email" else None,
+                                   to_phone=phone if channel == "whatsapp" else None, lead_id=x.id, agent_id=agent.id, body="أهلاً",
+                                   sent_at=datetime(2026, 12, 20 + i, tzinfo=timezone.utc)))
+    db.commit()
+    return x
+
+
+def test_scheduled_follow_ups(env):
+    db, s = env["db"], env["s"]
+    c = client(s)
+    assert client(s, VIEWER).put("/api/v1/agents/sales-manager/follow-ups", json={"on": True}, headers=ORIGIN).status_code == 403
+    assert c.put("/api/v1/agents/finance-admin/follow-ups", json={"on": True}, headers=ORIGIN).json()["detail"]["code"] == "agent_has_no_follow_ups"
+    # off by default: nothing is asked for
+    a = contacted(db, "بريد", email="a@mail.example")
+    assert mg.schedule_follow_ups(db, s, SUNDAY_10)["queued"] == []
+    c.put("/api/v1/agents/sales-manager/messaging", json={"mode": "approval"}, headers=ORIGIN)
+    r = c.put("/api/v1/agents/sales-manager/follow-ups", json={"on": True, "after_days": 3, "max": 2}, headers=ORIGIN).json()
+    assert r["mode"] == "approval" and r["follow_ups"]["on"] and r["follow_ups"]["after_days"] == 3 and r["follow_ups"]["due_now"] == 1
+    # turning email sending off and on keeps the follow-up setting
+    c.put("/api/v1/agents/sales-manager/messaging", json={"mode": "off"}, headers=ORIGIN)
+    assert c.get("/api/v1/agents/sales-manager/messaging").json()["follow_ups"]["on"] is True
+    wa = contacted(db, "واتساب", phone="+201001234567", channel="whatsapp")
+    by_hand = contacted(db, "بالتليفون", email="h@mail.example", with_message=False)
+    replied = contacted(db, "ردّ", email="r@mail.example", stage="responded")
+    done = contacted(db, "خلاص", email="d@mail.example", follow_ups=2)
+    # email sending is off: the email one waits; WhatsApp is written; the one with 2 follow-ups goes to the CEO
+    out = mg.schedule_follow_ups(db, s, SUNDAY_10)
+    assert len(out["queued"]) == 1 and out["skipped"] == {"agent_cannot_send": 1} and out["no_reply"] == 1
+    m = db.scalar(select(OutboundMessage).where(OutboundMessage.lead_id == wa.id, OutboundMessage.kind == "follow_up"))
+    assert m.scheduled and m.channel == "whatsapp" and m.status == "queued"
+    assert db.get(Lead, done.id).next_follow_up_at == SUNDAY_10 and "اتصل" in db.get(Lead, done.id).next_follow_up_note
+    n = db.scalar(select(Notification).where(Notification.type == "lead.no_reply"))
+    assert n.link == f"/leads/{done.id}"
+    for x in (by_hand, replied):
+        assert db.scalar(select(OutboundMessage).where(OutboundMessage.lead_id == x.id, OutboundMessage.kind == "follow_up")) is None
+    # email on: the email follow-up is asked for; nothing twice; nothing on Friday
+    c.put("/api/v1/agents/sales-manager/messaging", json={"mode": "approval"}, headers=ORIGIN)
+    assert mg.schedule_follow_ups(db, s, FRIDAY_10)["queued"] == []
+    out = mg.schedule_follow_ups(db, s, SUNDAY_10)
+    assert len(out["queued"]) == 1 and out["no_reply"] == 0
+    assert mg.schedule_follow_ups(db, s, SUNDAY_10)["queued"] == []
+    assert db.scalar(select(func.count()).select_from(Notification).where(Notification.type == "lead.no_reply")) == 1
+    f = db.scalar(select(OutboundMessage).where(OutboundMessage.lead_id == a.id, OutboundMessage.kind == "follow_up"))
+    assert f.scheduled and f.channel == "email"
+    assert any(l.details.get("scheduled") for l in db.scalars(select(AuditLog).where(AuditLog.action == "message.requested")))
+    # it is written and sent the usual way; the next date follows the setting (3 days)
+    run(env)
+    api_m = c.get(f"{M}/{f.id}").json()
+    assert api_m["scheduled"] and api_m["status"] == "pending_approval"
+    assert c.post(f"{M}/{f.id}/send", json={}, headers=ORIGIN).json()["status"] == "sent"
+    db.expire_all()
+    lead = db.get(Lead, a.id)
+    left = lead.next_follow_up_at - datetime.now(timezone.utc)
+    assert 2.9 < left.total_seconds() / 86400 < 3.1 and "لوحدها" in lead.next_follow_up_note
+    assert c.put("/api/v1/agents/sales-manager/follow-ups", json={"on": False}, headers=ORIGIN).json()["follow_ups"]["on"] is False
+    assert db.scalar(select(AuditLog).where(AuditLog.action == "agent.follow_ups_changed")) is not None
+
+
+def test_follow_up_window_setting():
+    s = Settings(app_env="test", follow_up_days="Sun, Mon,tue,wed,thu,sat", follow_up_hours="8 - 20")
+    assert s.follow_up_window == ((6, 0, 1, 2, 3, 5), 8, 20)
+    assert mg.in_work_hours(s, datetime(2027, 1, 2, 7, 0, tzinfo=timezone.utc))          # Saturday 9:00 Cairo
+    assert not mg.in_work_hours(s, datetime(2027, 1, 8, 7, 0, tzinfo=timezone.utc))      # Friday
+    for bad in ({"follow_up_days": "someday"}, {"follow_up_hours": "18-9"}, {"follow_up_hours": "nine"}):
+        with pytest.raises(ValueError):
+            Settings(app_env="test", **bad)

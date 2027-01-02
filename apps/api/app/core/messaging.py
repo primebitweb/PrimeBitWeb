@@ -15,6 +15,11 @@ carry an opt-out line (and a link when the website form is online); the link add
 Phase 15.1, WhatsApp: the same employees write a short WhatsApp message instead, to the record's mobile number. It is
 never sent by the system: it waits as "ready", the CEO opens it in WhatsApp (a wa.me link, on his phone or WhatsApp
 Web), sends it himself, and marks it sent. So there is no approval request, and no "auto" mode for WhatsApp.
+
+Phase 15.3, scheduled follow-ups: when the CEO turns them on for Laila, a lead she wrote to who hasn't answered gets a
+follow-up by itself after N days (at most M of them), on the channel of the last message, in working hours. It goes
+the usual way: an email waits for approval (or goes out within the daily limit in auto mode); a WhatsApp message waits
+for the CEO to send it. A reply (read from the inbox, Phase 15.2) moves the lead to "responded", which stops them.
 """
 
 from __future__ import annotations
@@ -76,6 +81,9 @@ CHANNELS = ("email", "whatsapp")
 PRE_CONTACT = ("new", "researching", "qualified", "contact_prepared")
 FOLLOW_UP_AFTER = timedelta(days=4)
 DEFAULT_DAILY_LIMIT = 20
+FOLLOW_UP_DEFAULTS = {"on": False, "after_days": 4, "max": 2}
+MAX_SCHEDULED_PER_PASS = 10
+NO_REPLY_NOTE = "مفيش رد بعد المتابعات: اتصل بيه أو اقفله"
 MAX_DAILY_LIMIT = 100
 MAX_PER_PASS = 10
 
@@ -162,17 +170,33 @@ def whatsapp_number(raw: str | None) -> str:
 def setting(agent: Agent | None) -> dict[str, Any]:
     m = (agent.messaging if agent else None) or {}
     return {"mode": m.get("mode") or "off", "daily_limit": int(m.get("daily_limit") or DEFAULT_DAILY_LIMIT),
-            "auto_by": m.get("auto_by"), "auto_at": m.get("auto_at")}
+            "auto_by": m.get("auto_by"), "auto_at": m.get("auto_at"), "follow_ups": follow_ups(agent)}
+
+
+def follow_ups(agent: Agent | None) -> dict[str, Any]:
+    f = ((agent.messaging if agent else None) or {}).get("follow_ups") or {}
+    return {**FOLLOW_UP_DEFAULTS, **{k: f[k] for k in ("on", "after_days", "max", "by", "at") if k in f}}
+
+
+def set_follow_ups(db: Session, agent: Agent, on: bool, after_days: int, max_: int, user: User, request=None) -> dict[str, Any]:
+    before = follow_ups(agent)
+    agent.messaging = {**(agent.messaging or {"mode": "off"}),
+                       "follow_ups": {"on": on, "after_days": after_days, "max": max_, "by": str(user.id), "at": datetime.now(timezone.utc).isoformat()}}
+    audit.record(db, "agent.follow_ups_changed", request=request, user=user, entity_type="agent", entity_id=agent.id,
+                 details={"key": agent.key, "before": {k: before[k] for k in ("on", "after_days", "max")},
+                          "after": {"on": on, "after_days": after_days, "max": max_}})
+    return follow_ups(agent)
 
 
 def set_mode(db: Session, agent: Agent, mode: str, daily_limit: int, user: User, request=None) -> dict[str, Any]:
     """off / approval / auto. Sending needs the email.send permission, so it follows the mode."""
     before = setting(agent)
     perms = [p for p in (agent.permissions or []) if p != "email.send"]
+    keep = {"follow_ups": (agent.messaging or {})["follow_ups"]} if (agent.messaging or {}).get("follow_ups") else {}
     if mode == "off":
-        agent.messaging = None
+        agent.messaging = {"mode": "off", **keep} if keep else None
     else:
-        agent.messaging = {"mode": mode, "daily_limit": daily_limit,
+        agent.messaging = {"mode": mode, "daily_limit": daily_limit, **keep,
                            **({"auto_by": str(user.id), "auto_at": datetime.now(timezone.utc).isoformat()} if mode == "auto" else {})}
         perms.append("email.send")
     agent.permissions = perms
@@ -325,17 +349,18 @@ def writer(db: Session, kind: str, channel: str = "email") -> Agent:
 
 
 def queue(db: Session, settings: Settings, kind: str, user: User, *, instructions: str | None = None, request=None,
-          channel: str = "email", **target: Any) -> OutboundMessage:
+          channel: str = "email", scheduled: bool = False, **target: Any) -> OutboundMessage:
     agent = writer(db, kind, channel)
     r = resolve(db, settings, kind, instructions=instructions, channel=channel, **target)
     m = OutboundMessage(kind=kind, status="queued", agent_id=agent.id, channel=channel, to_email=r["to_email"], to_phone=r.get("to_phone"),
                         to_name=(r["to_name"] or "")[:200] or None, language=r["language"], instructions=(instructions or "").strip() or None,
-                        requested_by_user_id=user.id,
+                        requested_by_user_id=user.id, scheduled=scheduled,
                         unsubscribe_token=secrets.token_urlsafe(24) if KINDS[kind]["marketing"] and channel == "email" else None, **r["record"])
     db.add(m)
     db.flush()
     audit.record(db, "message.requested", request=request, user=user, entity_type="message", entity_id=m.id,
-                 details={"code": m.code, "kind": kind, "agent": agent.key, "channel": channel, "to": m.to_phone or m.to_email})
+                 details={"code": m.code, "kind": kind, "agent": agent.key, "channel": channel, "to": m.to_phone or m.to_email,
+                          **({"scheduled": True} if scheduled else {})})
     return m
 
 
@@ -548,9 +573,91 @@ def _on_lead(db: Session, m: OutboundMessage, agent: Agent | None, user: User | 
     if m.kind in ("outreach", "follow_up"):
         if lead.stage in PRE_CONTACT:
             lead.stage = "contacted"
-        lead.next_follow_up_at = now + FOLLOW_UP_AFTER
+        f = follow_ups(agent)
+        lead.next_follow_up_at = now + (timedelta(days=f["after_days"]) if f["on"] else FOLLOW_UP_AFTER)
         lead.next_follow_up_note = (("Follow up the WhatsApp message" if wa else "Follow up the email") if m.language == "en"
                                     else ("تابع رسالة الواتساب" if wa else "تابع الإيميل"))
+        if f["on"] and _follow_ups_sent(db, lead.id) < f["max"]:
+            lead.next_follow_up_note += f" — {agent.name_ar or agent.name if agent else 'ليلى'} هتكتب متابعة لوحدها" if m.language != "en" else " — an automatic follow-up will be written"
+
+
+def _follow_ups_sent(db: Session, lead_id) -> int:
+    return db.scalar(select(func.count()).select_from(OutboundMessage).where(
+        OutboundMessage.lead_id == lead_id, OutboundMessage.kind == "follow_up", OutboundMessage.status == "sent")) or 0
+
+
+def in_work_hours(settings: Settings, now: datetime) -> bool:
+    days, first, end = settings.follow_up_window   # FOLLOW_UP_DAYS / FOLLOW_UP_HOURS (Sunday–Thursday, 9–18)
+    local = now.astimezone(settings.company_tz)
+    return local.weekday() in days and first <= local.hour < end
+
+
+def schedule_follow_ups(db: Session, settings: Settings, now: datetime | None = None) -> dict[str, Any]:
+    """Ask for the follow-ups that are due (Phase 15.3). Returns {"queued": [...], "skipped": {...}, "no_reply": n}."""
+    now = now or datetime.now(timezone.utc)
+    out: dict[str, Any] = {"queued": [], "skipped": {}, "no_reply": 0}
+    agent = db.scalar(select(Agent).where(Agent.key == KINDS["follow_up"]["agent"]))
+    f = follow_ups(agent)
+    if agent is None or not f["on"] or agent.status != "active" or not in_work_hours(settings, now):
+        return out
+    user = db.get(User, f["by"]) if f.get("by") else None
+    if user is None or not user.is_active:
+        return out
+    due = db.scalars(select(Lead).where(Lead.stage == "contacted", Lead.next_follow_up_at.is_not(None), Lead.next_follow_up_at <= now)
+                     .order_by(Lead.next_follow_up_at).limit(100))
+    for lead in due:
+        if len(out["queued"]) >= MAX_SCHEDULED_PER_PASS:
+            break
+        last = db.scalar(select(OutboundMessage).where(OutboundMessage.lead_id == lead.id, OutboundMessage.status == "sent",
+                                                       OutboundMessage.kind.in_(("outreach", "follow_up")))
+                         .order_by(OutboundMessage.sent_at.desc()).limit(1))
+        if last is None:        # contacted by phone or by hand: the CEO follows up himself
+            continue
+        if db.scalar(select(OutboundMessage.id).where(OutboundMessage.lead_id == lead.id, OutboundMessage.status.in_(OPEN)).limit(1)):
+            continue
+        if _follow_ups_sent(db, lead.id) >= f["max"]:
+            # the last one got no answer either: the CEO decides (a call, or close it); asked once
+            made = notify(db, users_with_permission(db, "approvals.decide"), "lead.no_reply",
+                          title=f"{lead.name}: no reply after {f['max']} follow-ups", params={"name": lead.name, "n": f["max"]},
+                          link=f"/leads/{lead.id}", entity=("lead", lead.id), need="leads.read", dedupe_key=f"noreply:{lead.id}:{last.id}")
+            if lead.next_follow_up_note != NO_REPLY_NOTE:   # due today, for the CEO (shown on the lead and in the reports)
+                lead.next_follow_up_note, lead.next_follow_up_at = NO_REPLY_NOTE, now
+            out["no_reply"] += made > 0
+            continue
+        try:
+            with db.begin_nested():
+                m = queue(db, settings, "follow_up", user, channel=last.channel, scheduled=True, lead_id=lead.id)
+            out["queued"].append(m.code)
+        except MessageError as e:
+            out["skipped"][e.code] = out["skipped"].get(e.code, 0) + 1
+            if e.code in ("do_not_contact", "lead_closed", "no_email", "no_phone", "not_mobile"):
+                lead.next_follow_up_at = None   # nothing to follow up by message; not asked again
+    db.commit()
+    return out
+
+
+_schedule_lock = threading.Lock()
+_schedule_last: list[datetime] = []
+SCHEDULE_EVERY = timedelta(minutes=5)
+
+
+def maybe_schedule(engine: Engine, settings: Settings) -> None:
+    """Called by the worker on every tick; looks for due follow-ups every 5 minutes. Never raises."""
+    now = datetime.now(timezone.utc)
+    if _schedule_last and now - _schedule_last[-1] < SCHEDULE_EVERY:
+        return
+    if not _schedule_lock.acquire(blocking=False):
+        return
+    _schedule_last[:] = [now]
+    try:
+        with Session(engine) as db:
+            r = schedule_follow_ups(db, settings)
+        if r["queued"]:
+            kick(engine, settings)
+    except Exception:  # noqa: BLE001
+        logger.exception("Scheduling follow-ups failed")
+    finally:
+        _schedule_lock.release()
 
 
 def whatsapp_text(settings: Settings, m: OutboundMessage) -> str:

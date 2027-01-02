@@ -9,6 +9,7 @@
   POST  /messages/{id}/whatsapp-sent    Phase 15.1: I sent this WhatsApp message myself (with my edits)   approvals.decide
   GET   /agents/{key}/messaging         what this employee may send, and how                              agents.read
   PUT   /agents/{key}/messaging         off / with my approval / automatically within a daily limit       agents.manage (+ approvals.decide for auto)
+  PUT   /agents/{key}/follow-ups        Phase 15.3: automatic follow-ups (on, after how many days, how many) agents.manage
 """
 
 import uuid
@@ -69,7 +70,7 @@ def out(db: Session, m: OutboundMessage, cache: dict | None = None, settings=Non
         target = {"type": "project", "id": str(x.id), "name": x.name, "link": f"/projects/{x.id}"}
     decider = get(User, m.decided_by_user_id)
     return {
-        "id": str(m.id), "code": m.code, "kind": m.kind, "status": m.status, "auto": m.auto,
+        "id": str(m.id), "code": m.code, "kind": m.kind, "status": m.status, "auto": m.auto, "scheduled": m.scheduled,
         "agent": {"key": a.key, "name": a.name, "name_ar": a.name_ar} if a else None, "target": target,
         "channel": m.channel, "to_email": m.to_email, "to_phone": m.to_phone, "to_name": m.to_name,
         "whatsapp_url": mg.whatsapp_link(settings, m) if settings is not None and m.status == "ready" else None,
@@ -287,9 +288,24 @@ def _agent(db: Session, key: str) -> Agent:
 def messaging_out(db: Session, a: Agent, request: Request) -> dict[str, Any]:
     st = mg.setting(a)
     by = db.get(User, uuid.UUID(st["auto_by"])) if st["auto_by"] else None
+    f = st.pop("follow_ups")
+    fby = db.get(User, uuid.UUID(f["by"])) if f.get("by") else None
+    st["follow_ups"] = {"on": f["on"], "after_days": f["after_days"], "max": f["max"], "by": user_ref(fby).model_dump() if fby else None,
+                        "available": "follow_up" in mg.AGENT_KINDS.get(a.key, []),
+                        "due_now": _due_count(db) if "follow_up" in mg.AGENT_KINDS.get(a.key, []) else 0}
     return {**st, "auto_by": user_ref(by).model_dump() if by else None, "kinds": mg.AGENT_KINDS.get(a.key, []),
             "sent_auto_today": mg.sent_auto_today(db, request.app.state.settings, a),
             "email_configured": request.app.state.settings.email_configured}
+
+
+def _due_count(db: Session) -> int:
+    """Leads written to that didn't answer and whose follow-up date has come."""
+    from datetime import datetime, timezone
+
+    from sqlalchemy import exists, func
+
+    sent = exists().where(OutboundMessage.lead_id == Lead.id, OutboundMessage.status == "sent", OutboundMessage.kind.in_(("outreach", "follow_up")))
+    return db.scalar(select(func.count()).select_from(Lead).where(Lead.stage == "contacted", Lead.next_follow_up_at <= datetime.now(timezone.utc), sent)) or 0
 
 
 @router.get("/agents/{key}/messaging", summary="What this AI employee may send, and how")
@@ -315,4 +331,22 @@ def set_messaging(key: str, body: MessagingIn, request: Request, auth: AuthConte
             raise problem(422, "confirm_required", "Confirm that this employee may send without asking you each time", "confirm_auto")
     mg.set_mode(db, a, body.mode, body.daily_limit, auth.user, request)
     db.commit()
+    return messaging_out(db, a, request)
+
+
+class FollowUpsIn(BaseModel):
+    on: bool
+    after_days: int = Field(4, ge=1, le=30)
+    max: int = Field(2, ge=1, le=3)
+
+
+@router.put("/agents/{key}/follow-ups", summary="Automatic follow-ups to leads who didn't answer")
+def set_follow_ups(key: str, body: FollowUpsIn, request: Request, auth: AuthContext = Depends(AGENTS_MANAGE),
+                   db: Session = Depends(get_db)) -> dict[str, Any]:
+    a = _agent(db, key)
+    if "follow_up" not in mg.AGENT_KINDS.get(a.key, []):
+        raise problem(422, "agent_has_no_follow_ups", "This AI employee doesn't write follow-ups")
+    mg.set_follow_ups(db, a, body.on, body.after_days, body.max, auth.user, request)
+    db.commit()
+    mg._schedule_last.clear()   # look for due follow-ups on the worker's next tick
     return messaging_out(db, a, request)

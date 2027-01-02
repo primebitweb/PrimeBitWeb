@@ -1,5 +1,6 @@
 """Application settings, read from environment variables and the root .env file."""
 
+import re
 from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pathlib import Path
@@ -14,6 +15,9 @@ from app import __version__
 
 # apps/api/app/core/config.py -> repository root
 ROOT_DIR = Path(__file__).resolve().parents[4]
+
+
+WEEKDAYS = {"mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6}
 
 
 class Settings(BaseSettings):
@@ -86,6 +90,10 @@ class Settings(BaseSettings):
     inbox_poll_minutes: int = Field(5, ge=1, le=60)
     inbox_first_days: int = Field(14, ge=1, le=90)    # the first check reads this many days back
 
+    # Scheduled follow-ups (Phase 15.3) are asked for only on these days and hours (company time).
+    follow_up_days: str = "sun,mon,tue,wed,thu"
+    follow_up_hours: str = "9-18"
+
     # Push notifications with sound (Phase 11b): the server's VAPID key pair. Make them with
     # scripts\push-keys.ps1; the private key stays in .env. VAPID_SUBJECT: a mailto: or https: address the
     # push services can reach you at (empty = COMPANY_EMAIL, the SMTP account, or COMPANY_WEBSITE).
@@ -157,6 +165,28 @@ class Settings(BaseSettings):
     @property
     def email_configured(self) -> bool:
         return bool(self.smtp_host.strip() and self.smtp_sender and "@" in self.smtp_sender)
+
+    @field_validator("follow_up_days")
+    @classmethod
+    def _days(cls, v: str) -> str:
+        days = [d.strip().lower()[:3] for d in v.split(",") if d.strip()]
+        if not days or any(d not in WEEKDAYS for d in days):
+            raise ValueError("FOLLOW_UP_DAYS: comma-separated days, e.g. sun,mon,tue,wed,thu")
+        return ",".join(days)
+
+    @field_validator("follow_up_hours")
+    @classmethod
+    def _hours(cls, v: str) -> str:
+        m = re.fullmatch(r"\s*(\d{1,2})\s*-\s*(\d{1,2})\s*", v)
+        if not m or not 0 <= int(m.group(1)) < int(m.group(2)) <= 24:
+            raise ValueError("FOLLOW_UP_HOURS: from-to in 24h hours, e.g. 9-18")
+        return f"{int(m.group(1))}-{int(m.group(2))}"
+
+    @property
+    def follow_up_window(self) -> tuple[tuple[int, ...], int, int]:
+        """(Python weekdays, first hour, end hour)."""
+        a, b = self.follow_up_hours.split("-")
+        return tuple(WEEKDAYS[d] for d in self.follow_up_days.split(",")), int(a), int(b)
 
     @property
     def imap_server(self) -> str:
