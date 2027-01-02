@@ -11,7 +11,7 @@ from app.models.services import PRICING_TYPES, SERVICE_CATEGORIES, SERVICE_CURRE
 from app.models.quotations import DISCOUNT_TYPES, QUOTATION_STATUSES, Quotation, QuotationItem
 from app.models.email import EMAIL_STATUSES, EmailMessage
 from app.models.push import PushSubscription
-from app.models.messages import MESSAGE_KINDS, MESSAGE_STATUSES, OutboundMessage
+from app.models.messages import INBOUND_KINDS, MESSAGE_KINDS, MESSAGE_STATUSES, InboundEmail, OutboundMessage
 from app.models.invoices import INVOICE_STATUSES, PAYMENT_METHODS, Invoice, InvoiceItem, Payment
 from app.models.tasks import OPEN_TASK_STATUSES, OUTPUT_STATUSES, STAGE_STATUSES, TASK_STATUSES, Task, TaskOutput, TaskStage
 from app.models.approvals import APPROVAL_STATUSES, RELATED_TYPES, ApprovalRequest, SystemControl
@@ -81,6 +81,8 @@ __all__ = [
     "TaskStage",
     "LeadCampaign",
     "OutboundMessage",
+    "InboundEmail",
+    "INBOUND_KINDS",
     "MESSAGE_KINDS",
     "MESSAGE_STATUSES",
     "STAGE_STATUSES",

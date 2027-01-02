@@ -273,6 +273,22 @@ def leads_pilot(city: str) -> int:
     return 0
 
 
+def inbox_test() -> int:
+    """scripts/inbox-test.ps1 (Phase 15.2): sign in to the inbox and count recent emails. Reads nothing else, changes nothing."""
+    from app.core.config import get_settings
+    from app.core.inbox import InboxError, test_connection
+
+    s = get_settings()
+    try:
+        r = test_connection(s)
+    except InboxError as e:
+        raise CliError(f"{e.message} ({e.code})") from None
+    print(f"Signed in to {r['server']} as {r['user']}. Folder {r['folder']}: {r['recent']} emails in the last {r['days']} days.")
+    print("Reading is " + ("ON: replies are read every %d minutes while the system runs." % s.inbox_poll_minutes if s.inbox_read
+                           else "OFF: put INBOX_READ=true in .env and restart the system to turn it on."))
+    return 0
+
+
 def backup_cmd(keep: int, if_older: float, quiet: bool) -> int:
     """scripts/backup.ps1 (Phase 14): one backup of the database in backups/."""
     from app.core.backup import BackupError, backup
@@ -342,6 +358,7 @@ def main(argv: list[str] | None = None) -> int:
     et.add_argument("--to", required=True)
     sub.add_parser("services-import", help="add the starting services and packages (database/seeds/services.json) that are missing")
     sub.add_parser("push-keys", help="make a VAPID key pair for push notifications (prints lines for .env)")
+    sub.add_parser("inbox-test", help="sign in to the inbox (IMAP) and count recent emails (changes nothing)")
     bk = sub.add_parser("backup", help="back up the database to backups/ (pg_dump)")
     bk.add_argument("--keep", type=int, default=14)
     bk.add_argument("--if-older-than-hours", type=float, default=0)
@@ -353,8 +370,10 @@ def main(argv: list[str] | None = None) -> int:
     lp.add_argument("--city", default="mansoura")
     args = parser.parse_args(argv)
 
-    if args.cmd in ("leads-pilot", "backup", "restore"):   # no session needed
+    if args.cmd in ("leads-pilot", "backup", "restore", "inbox-test"):   # no session needed
         try:
+            if args.cmd == "inbox-test":
+                return inbox_test()
             if args.cmd == "leads-pilot":
                 return leads_pilot(args.city)
             if args.cmd == "backup":

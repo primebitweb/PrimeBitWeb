@@ -163,6 +163,8 @@ def test_outreach_with_approval_edit_and_follow_up(env):
     assert x.stage == "contacted" and x.next_follow_up_at is not None
     assert db.scalar(select(LeadActivity).where(LeadActivity.lead_id == x.id, LeadActivity.kind == "email")) is not None
     assert db.scalar(select(EmailMessage).where(EmailMessage.kind == "message")).status == "sent"
+    ref = db.scalar(select(OutboundMessage).where(OutboundMessage.lead_id == x.id)).email_ref   # Phase 15.2: replies point to it
+    assert ref == mail["Message-ID"] and ref.startswith("<")
     # a second first message is refused; a follow-up is fine and goes through the approvals page
     assert c.post(M, json={"kind": "outreach", "lead_id": str(x.id)}, headers=ORIGIN).json()["detail"]["code"] == "already_contacted"
     f = c.post(M, json={"kind": "follow_up", "lead_id": str(x.id)}, headers=ORIGIN).json()

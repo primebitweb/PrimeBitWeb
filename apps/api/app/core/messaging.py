@@ -510,7 +510,7 @@ def deliver(db: Session, settings: Settings, m: OutboundMessage, *, executor: st
     db.add(row)
     db.flush()
     try:
-        send(settings, m.to_email, m.subject, text_body, None, automated=False, reply_to=settings.company_email or None)
+        ref = send(settings, m.to_email, m.subject, text_body, None, automated=False, reply_to=settings.company_email or None)
     except EmailError as e:
         db.rollback()                                   # the approval stays approved and unused
         m = db.get(OutboundMessage, m.id)
@@ -525,6 +525,7 @@ def deliver(db: Session, settings: Settings, m: OutboundMessage, *, executor: st
     now = datetime.now(timezone.utc)
     row.status, row.sent_at = "sent", now
     m.status, m.sent_at, m.email_message_id, m.error_code, m.error_message = "sent", now, row.id, None, None
+    m.email_ref = (ref or "")[:255] or None     # Phase 15.2: replies point to it
     m.decided_by_user_id = user.id if user else m.decided_by_user_id
     agent = db.get(Agent, m.agent_id) if m.agent_id else None
     _on_lead(db, m, agent, user, now)

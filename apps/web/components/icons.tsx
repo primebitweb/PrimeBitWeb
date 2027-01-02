@@ -39,4 +39,5 @@ export const IconChart = ({ className }: P) => base(<><path d="M4 20h16" /><path
 export const IconReceipt = ({ className }: P) => base(<><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6M9 16h3" /></>, className);
 export const IconFileText = ({ className }: P) => base(<><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h6" /></>, className);
 export const IconPackage = ({ className }: P) => base(<><path d="M21 8l-9-5-9 5v8l9 5 9-5z" /><path d="M3 8l9 5 9-5" /><path d="M12 13v8" /></>, className);
+export const IconInbox = ({ className }: P) => base(<><path d="M3 13l3-8h12l3 8v6H3z" /><path d="M3 13h5l1 2h6l1-2h5" /></>, className);
 export const IconMail = ({ className }: P) => base(<><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M3 7l9 6 9-6" /></>, className);

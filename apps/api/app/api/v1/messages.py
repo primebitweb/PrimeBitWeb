@@ -23,7 +23,7 @@ from app.api.v1.clients import problem, user_ref
 from app.core import messaging as mg
 from app.core.approvals import ApprovalError, cancel, create_request, decide, expire_due
 from app.core.deps import AuthContext, get_db, require_permission
-from app.models import Agent, ApprovalRequest, Client, Invoice, Lead, OutboundMessage, Project, User
+from app.models import Agent, ApprovalRequest, Client, InboundEmail, Invoice, Lead, OutboundMessage, Project, User
 
 router = APIRouter(tags=["messages"])
 READ = require_permission("approvals.read")
@@ -78,6 +78,10 @@ def out(db: Session, m: OutboundMessage, cache: dict | None = None, settings=Non
         "approval": {"id": str(r.id), "code": r.code, "status": r.status, "expires_at": r.expires_at, "note": r.decision_note} if r else None,
         "decided_by": user_ref(decider).model_dump() if decider else None,
         "created_at": m.created_at, "drafted_at": m.drafted_at, "sent_at": m.sent_at,
+        "replies": [{"id": str(r.id), "kind": r.kind, "from_email": r.from_email, "subject": r.subject, "text": (r.body_text or "")[:1500],
+                     "received_at": r.received_at}
+                    for r in db.scalars(select(InboundEmail).where(InboundEmail.outbound_message_id == m.id)
+                                        .order_by(InboundEmail.received_at.desc()).limit(3))] if m.channel == "email" and m.sent_at else [],
     }
 
 

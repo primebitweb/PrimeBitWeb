@@ -11,7 +11,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Integer, Sequence, String, Text, Uuid, text
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, DateTime, ForeignKey, Integer, Sequence, String, Text, Uuid, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -89,3 +89,8 @@ class SystemControl(Timestamps, Base):
     ai_pause_reason: Mapped[str | None] = mapped_column(String(500))
     ai_pause_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     ai_pause_changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
+    # Reading the inbox (Phase 15.2): how far it was read (IMAP UIDs are valid only with their UIDVALIDITY) and the last check.
+    inbox_uidvalidity: Mapped[int | None] = mapped_column(BigInteger)
+    inbox_last_uid: Mapped[int | None] = mapped_column(BigInteger)
+    inbox_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    inbox_error: Mapped[str | None] = mapped_column(String(300))

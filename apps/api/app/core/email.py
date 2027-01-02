@@ -59,11 +59,11 @@ def public_url(url: str) -> str | None:
 
 
 def send(settings: Settings, to: str, subject: str, text: str, html_body: str | None = None, *, automated: bool = True,
-         cc: list[str] | None = None, bcc: list[str] | None = None, reply_to: str | None = None) -> None:
+         cc: list[str] | None = None, bcc: list[str] | None = None, reply_to: str | None = None) -> str:
     """Send one email now. Raises EmailError with a code the screens can explain.
 
     Headers that mail providers expect from a well-behaved sender are always set: Date, Message-ID, From with a
-    name, and, for automatic emails, Auto-Submitted (so auto-replies don't answer them)."""
+    name, and, for automatic emails, Auto-Submitted (so auto-replies don't answer them). Returns the Message-ID."""
     if not settings.email_configured:
         raise EmailError("smtp_not_configured", "Email isn't set up: add SMTP_HOST, SMTP_USERNAME and SMTP_PASSWORD to .env")
     msg = MimeMessage()
@@ -98,6 +98,7 @@ def send(settings: Settings, to: str, subject: str, text: str, html_body: str | 
             if settings.smtp_username:
                 server.login(settings.smtp_username, settings.smtp_password)
             server.send_message(msg)
+        return str(msg["Message-ID"])
     except smtplib.SMTPAuthenticationError:
         raise EmailError("auth_failed", "The mail server refused the username or password (Gmail: use an App password, not your normal password)") from None
     except smtplib.SMTPSenderRefused:
@@ -142,6 +143,7 @@ AR_LABEL = {
     "system.emergency_stop_off": "الإيقاف الطارئ اتشال", "system.ai_paused": "الذكاء الاصطناعي اتوقف مؤقتًا",
     "system.ai_resumed": "الذكاء الاصطناعي رجع يشتغل", "workflow.notice": "تنبيه من سير العمل", "workflow.failed": "سير عمل ما كملش",
     "team.announcement": "إعلان للفريق", "message.ready": "رسالة واتساب جاهزة تبعتها",
+    "lead.replied": "عميل ردّ على الإيميل", "lead.unsubscribed": "عميل طلب منبعتلوش تاني", "message.bounced": "إيميل رجع (العنوان مش شغال)",
 }
 CATEGORY_AR = {"approvals": "الموافقات", "tasks": "المهام", "leads": "العملاء المحتملين", "workflows": "سير العمل", "system": "النظام"}
 

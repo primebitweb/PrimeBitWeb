@@ -342,6 +342,15 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - The number is checked when the message is asked for and again when it is written: it must be a valid mobile number (landlines refused) and not on the do-not-contact list; a number added to the list later blocks "I sent it" and cancels the message.
 - Recorded in the audit log: `message.requested` (with the channel), `message.sent` (`sent_by: ceo_from_whatsapp`, and whether he edited the text).
 
+## Reading the inbox (Phase 15.2)
+
+- **Off by default** (`INBOX_READ=false`). It uses the email account already in `.env`; the password never leaves `.env` and is never returned by the API or logged.
+- **Read-only:** the folder is opened with `EXAMINE` and emails are fetched with `BODY.PEEK`, so nothing is marked, moved or deleted (the test checks that no `STORE`, `COPY`, `MOVE`, `EXPUNGE` or `SELECT` is sent).
+- **Only what is ours is kept (data minimisation):** for each new email only the From / In-Reply-To / References / Content-Type / Message-ID headers are read first. Its body is downloaded (at most 1 MB) only when it answers one of our messages (the Message-ID we sent, kept in `outbound_messages.email_ref`), comes from a lead or client in the system, or is a bounce. Anything else is skipped and nothing of it is stored.
+- **What it may change:** a lead's stage (to *responded*) and follow-up date, the do-not-contact list (only for a short «إلغاء» / unsubscribe / stop answer of at most 80 characters, with the reason recorded), and cancelling messages still waiting for that lead or address. It never sends anything and starts no AI work.
+- Emails from our own address are ignored; the same email (Message-ID) is never kept twice, even if the server renumbers the folder.
+- Recorded: `inbox.reply`, `inbox.bounce`, `do_not_contact.unsubscribed`; the last check and the last problem are shown on the Replies page. `POST /inbox/check` needs `approvals.decide`; reading the list needs `approvals.read`.
+
 ## Lead reports (Phase 13.3)
 
 - The report is read-only and needs `leads.read`. It shows counts, plus campaign, industry and city names; it shows no email addresses or phone numbers.

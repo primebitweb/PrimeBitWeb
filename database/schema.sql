@@ -1703,5 +1703,57 @@ ALTER TABLE outbound_messages ADD CONSTRAINT ck_outbound_messages_status_valid C
 
 UPDATE alembic_version SET version_num='0033' WHERE alembic_version.version_num = '0032';
 
+-- Running upgrade 0033 -> 0034
+
+CREATE TABLE inbound_emails (
+    id UUID DEFAULT gen_random_uuid() NOT NULL, 
+    kind VARCHAR(20) NOT NULL, 
+    imap_uidvalidity BIGINT NOT NULL, 
+    imap_uid BIGINT NOT NULL, 
+    message_id VARCHAR(255), 
+    from_email VARCHAR(254) NOT NULL, 
+    from_name VARCHAR(200), 
+    subject VARCHAR(300), 
+    body_text TEXT, 
+    received_at TIMESTAMP WITH TIME ZONE NOT NULL, 
+    outbound_message_id UUID, 
+    lead_id UUID, 
+    client_id UUID, 
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL, 
+    CONSTRAINT pk_inbound_emails PRIMARY KEY (id), 
+    CONSTRAINT ck_inbound_emails_kind_valid CHECK (kind IN ('reply', 'unsubscribe', 'auto_reply', 'bounce')), 
+    CONSTRAINT fk_inbound_emails_client_id_clients FOREIGN KEY(client_id) REFERENCES clients (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_inbound_emails_lead_id_leads FOREIGN KEY(lead_id) REFERENCES leads (id) ON DELETE CASCADE, 
+    CONSTRAINT fk_inbound_emails_outbound_message_id_outbound_messages FOREIGN KEY(outbound_message_id) REFERENCES outbound_messages (id) ON DELETE SET NULL, 
+    CONSTRAINT imap_uid_unique UNIQUE (imap_uidvalidity, imap_uid)
+);
+
+CREATE INDEX ix_inbound_emails_client_id ON inbound_emails (client_id);
+
+CREATE INDEX ix_inbound_emails_lead_id ON inbound_emails (lead_id);
+
+CREATE INDEX ix_inbound_emails_message_id ON inbound_emails (message_id);
+
+CREATE INDEX ix_inbound_emails_outbound_message_id ON inbound_emails (outbound_message_id);
+
+CREATE INDEX ix_inbound_emails_received ON inbound_emails (received_at);
+
+ALTER TABLE outbound_messages ADD COLUMN email_ref VARCHAR(255);
+
+CREATE INDEX ix_outbound_messages_email_ref ON outbound_messages (email_ref);
+
+ALTER TABLE system_controls ADD COLUMN inbox_uidvalidity BIGINT;
+
+ALTER TABLE system_controls ADD COLUMN inbox_last_uid BIGINT;
+
+ALTER TABLE system_controls ADD COLUMN inbox_checked_at TIMESTAMP WITH TIME ZONE;
+
+ALTER TABLE system_controls ADD COLUMN inbox_error VARCHAR(300);
+
+CREATE TRIGGER trg_inbound_emails_updated_at BEFORE UPDATE ON inbound_emails FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
+UPDATE alembic_version SET version_num='0034' WHERE alembic_version.version_num = '0033';
+
 COMMIT;
 

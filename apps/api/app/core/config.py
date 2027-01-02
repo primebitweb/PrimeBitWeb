@@ -73,6 +73,19 @@ class Settings(BaseSettings):
     smtp_timeout_seconds: int = 20
     app_url: str = "http://localhost:3000"   # links in emails open this address; also allowed as a browser origin
 
+    # Reading the inbox (Phase 15.2): replies, "إلغاء" / unsubscribe answers and bounces to the AI employees' emails.
+    # Read-only over IMAP (nothing is marked, moved or deleted). Off until INBOX_READ=true. The account defaults to the
+    # SMTP one (a Gmail app password works for both); IMAP_HOST defaults to imap.gmail.com for smtp.gmail.com.
+    inbox_read: bool = False
+    imap_host: str = ""
+    imap_port: int = 993
+    imap_security: Literal["ssl", "none"] = "ssl"     # "none" only for a local test server
+    imap_username: str = ""
+    imap_password: str = ""
+    imap_folder: str = "INBOX"
+    inbox_poll_minutes: int = Field(5, ge=1, le=60)
+    inbox_first_days: int = Field(14, ge=1, le=90)    # the first check reads this many days back
+
     # Push notifications with sound (Phase 11b): the server's VAPID key pair. Make them with
     # scripts\push-keys.ps1; the private key stays in .env. VAPID_SUBJECT: a mailto: or https: address the
     # push services can reach you at (empty = COMPANY_EMAIL, the SMTP account, or COMPANY_WEBSITE).
@@ -144,6 +157,20 @@ class Settings(BaseSettings):
     @property
     def email_configured(self) -> bool:
         return bool(self.smtp_host.strip() and self.smtp_sender and "@" in self.smtp_sender)
+
+    @property
+    def imap_server(self) -> str:
+        if self.imap_host.strip():
+            return self.imap_host.strip()
+        return "imap.gmail.com" if self.smtp_host.strip().lower() == "smtp.gmail.com" else ""
+
+    @property
+    def imap_user(self) -> str:
+        return (self.imap_username or self.smtp_username).strip()
+
+    @property
+    def inbox_configured(self) -> bool:
+        return bool(self.imap_server and self.imap_user and (self.imap_password or self.smtp_password))
 
     @property
     def company_tz(self) -> ZoneInfo:

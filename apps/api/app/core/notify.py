@@ -48,6 +48,9 @@ TYPES: dict[str, tuple[str, str]] = {
     "project.ready_to_close": ("tasks", "info"),   # Phase 12.2: every task of a project is done
     "leads.campaign_done": ("leads", "info"),      # Phase 13.1: a lead campaign finished scanning or importing
     "message.ready": ("approvals", "info"),        # Phase 15.1: a WhatsApp message is written, for the CEO to send
+    "lead.replied": ("leads", "success"),          # Phase 15.2: a lead or client answered our email
+    "lead.unsubscribed": ("leads", "warning"),     # Phase 15.2: answered «إلغاء»: added to do-not-contact
+    "message.bounced": ("leads", "warning"),       # Phase 15.2: our email came back (the address doesn't work)
     "system.emergency_stop_on": ("system", "error"),
     "system.emergency_stop_off": ("system", "success"),
     "system.ai_paused": ("system", "warning"),
