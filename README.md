@@ -2,7 +2,7 @@
 
 A company operating system for PrimeBitWeb: one dashboard for the CEO, with AI employees that work under human supervision. Built phase by phase; each phase is tested and approved before the next one starts.
 
-**Current state (2026-12-31): Phases 0–11, the first part of the Lead Generation Center (11b.1, 11b.2), 12.1 (AI employees take on tasks), 12.2 (projects follow their tasks), 12.3 (a team leader per department), 12.4 (handoffs between departments) 12.5 (new AI employees for Marketing, Support and Finance) 13.1 (finding new leads in public data) 13.2 (messages by AI employees, with approval or automatic within limits) and 13.3 (lead generation reports) are done. Next: 14 — final QA.** The full plan and status are in [docs/development-roadmap.md](docs/development-roadmap.md).
+**Current state (2027-01-02): Phases 0–11, the first part of the Lead Generation Center (11b.1, 11b.2), 12.1 (AI employees take on tasks), 12.2 (projects follow their tasks), 12.3 (a team leader per department), 12.4 (handoffs between departments), 12.5 (new AI employees for Marketing, Support and Finance), 13.1 (finding new leads in public data), 13.2 (messages by AI employees, with approval or automatic within limits), 13.3 (lead generation reports) and 14 (final checks: security review, backups, operations guide) are done.** The full plan and status are in [docs/development-roadmap.md](docs/development-roadmap.md).
 
 ## What works today
 
@@ -62,6 +62,8 @@ After `git pull`, run `setup.ps1` if the update added packages (the PR or report
 
 Run the automated checks: `powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1`
 
+Day-to-day running, updating, **backups and restore**, and troubleshooting: [docs/operations.md](docs/operations.md).
+
 ## Scripts
 
 | Script | What it does |
@@ -77,6 +79,7 @@ Run the automated checks: `powershell -ExecutionPolicy Bypass -File .\scripts\te
 | `ai-test.ps1` | Test the AI provider settings |
 | `agents-defaults.ps1` | Reset AI employees' tools and permissions to their defaults |
 | `services-import.ps1` | Import the services and packages catalog |
+| `backup.ps1` / `restore.ps1` | Back up the database (also once a day by `run.ps1`) / put a backup back |
 | `test.ps1` | All automated checks |
 
 ## Repository layout
@@ -88,7 +91,8 @@ apps/
   web/        Next.js frontend: app/ (pages), components/, hooks/, lib/, public/ (icons, service worker)
 database/     Alembic migrations, seeds (JSON), schema.sql (generated)
 ai/           AI employee definitions, prompts and workflow definitions
-docs/         setup, architecture, security, database, frontend, roadmap, vision, phase reports
+docs/         setup, operations (backups), architecture, security, database, frontend, roadmap, vision, phase reports
 scripts/      Windows PowerShell scripts (see above)
+backups/      database backups (made by the scripts; not in git)
 .env.example  backend settings template (copy to .env; secrets stay only in .env)
 ```

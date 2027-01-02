@@ -340,3 +340,11 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 
 - The report is read-only and needs `leads.read`. It shows counts, plus campaign, industry and city names; it shows no email addresses or phone numbers.
 - The weekly workflow step needs its owner to have `leads.read`.
+
+## Final checks (Phase 14)
+
+- **Every route is protected, and a test keeps it so** (`tests/test_security.py`): it walks the whole API (every route in the OpenAPI schema) and checks that, signed out, each answers 401, except the public ones (health, sign-in/out, the website form and its ping, the unsubscribe link); that a `viewer` gets 403 on every change except their own account, notifications and cancelling their own requests; and that every change from another site's origin is refused with 403. A new route that forgets its permission fails the tests.
+- **Browser safety headers** on every page and API answer: the app can't be shown inside another site's frame (`X-Frame-Options: DENY`, `frame-ancestors 'none'`), files are not re-guessed as another type (`nosniff`), links don't leak the page address to other sites (`Referrer-Policy`), the camera, microphone, location and payment features are turned off (`Permissions-Policy`), and API answers are never stored in a browser or proxy cache (`Cache-Control: no-store`).
+- **Packages:** `pip-audit` (Python) and `npm audit` (web) report no known vulnerabilities in what runs.
+- **Secrets:** the whole git history was searched: no keys, passwords or `.env` files are in the repository.
+- **Backups** (`scripts/backup.ps1`, `restore.ps1`): the files hold all the company data, so `backups/` is git-ignored and stays on the PC; the database password is given to `pg_dump` through its environment, never on the command line. A restore first saves the current data and runs in one transaction. See [operations.md](operations.md).

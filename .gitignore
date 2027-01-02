@@ -28,3 +28,6 @@ Thumbs.db
 
 # Finding new leads (Phase 13.1): places read from public data, kept per city
 /data/
+
+# Database backups (Phase 14): they hold all the company data, never commit them
+/backups/

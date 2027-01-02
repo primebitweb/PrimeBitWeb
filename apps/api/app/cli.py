@@ -273,6 +273,54 @@ def leads_pilot(city: str) -> int:
     return 0
 
 
+def backup_cmd(keep: int, if_older: float, quiet: bool) -> int:
+    """scripts/backup.ps1 (Phase 14): one backup of the database in backups/."""
+    from app.core.backup import BackupError, backup
+    from app.core.config import get_settings
+
+    try:
+        f = backup(get_settings().database_url, keep=keep, if_older_than_hours=if_older)
+    except BackupError as e:
+        raise CliError(str(e)) from None
+    if f is None:
+        if not quiet:
+            print(f"A backup from the last {if_older:g} hours exists already; nothing to do.")
+        return 0
+    print(f"Backup written: {f} ({f.stat().st_size / 1024:.0f} KB). .env is not in it: keep a copy of .env somewhere safe.")
+    return 0
+
+
+def restore_cmd(file: str | None, yes: bool) -> int:
+    """scripts/restore.ps1 (Phase 14): replace the database with a backup (a safety backup is made first)."""
+    import socket
+
+    from app.core.backup import BackupError, backups, restore
+    from app.core.config import get_settings
+    from app.db.init import init_database
+
+    s = get_settings()
+    path = file or (str(next((p for p in backups() if "before-restore" not in p.name), "")) or None)
+    if not path:
+        raise CliError("No backup found in backups/. Give the file: restore.ps1 -File <path>")
+    with socket.socket() as sock:
+        sock.settimeout(0.3)
+        if sock.connect_ex(("127.0.0.1", 8000)) == 0:
+            raise CliError("The system is running (port 8000). Close the run.ps1 / dev.ps1 windows first.")
+    if not yes:
+        print(f"This REPLACES everything in the database with the backup:\n  {path}\nA backup of the current data is made first.")
+        if input('Type RESTORE to continue: ').strip() != "RESTORE":
+            print("Nothing changed.")
+            return 1
+    try:
+        safety = restore(s.database_url, path)
+    except BackupError as e:
+        raise CliError(str(e)) from None
+    print(f"Restored from {path}. The data before the restore was saved in {safety}.")
+    init_database(s.database_url, log=lambda *a: None)   # the backup may be from an older version
+    print("Database updated to this version. Start the system again with run.ps1.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description="PrimeBitWeb account administration")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -294,12 +342,30 @@ def main(argv: list[str] | None = None) -> int:
     et.add_argument("--to", required=True)
     sub.add_parser("services-import", help="add the starting services and packages (database/seeds/services.json) that are missing")
     sub.add_parser("push-keys", help="make a VAPID key pair for push notifications (prints lines for .env)")
+    bk = sub.add_parser("backup", help="back up the database to backups/ (pg_dump)")
+    bk.add_argument("--keep", type=int, default=14)
+    bk.add_argument("--if-older-than-hours", type=float, default=0)
+    bk.add_argument("--quiet", action="store_true")
+    rs = sub.add_parser("restore", help="replace the database with a backup (a safety backup is made first)")
+    rs.add_argument("--file")
+    rs.add_argument("--yes", action="store_true")
     lp = sub.add_parser("leads-pilot", help="count one city's places in Overture Maps per industry (changes nothing)")
     lp.add_argument("--city", default="mansoura")
     args = parser.parse_args(argv)
 
-    if args.cmd == "leads-pilot":  # needs no database
-        return leads_pilot(args.city)
+    if args.cmd in ("leads-pilot", "backup", "restore"):   # no session needed
+        try:
+            if args.cmd == "leads-pilot":
+                return leads_pilot(args.city)
+            if args.cmd == "backup":
+                return backup_cmd(args.keep, args.if_older_than_hours, args.quiet)
+            return restore_cmd(args.file, args.yes)
+        except CliError as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 2
+        except (EOFError, KeyboardInterrupt):
+            print("\nCancelled.", file=sys.stderr)
+            return 130
 
     if args.cmd == "push-keys":  # needs no database
         from app.core.push import generate_keys

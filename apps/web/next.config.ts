@@ -14,6 +14,21 @@ const nextConfig: NextConfig = {
     // Some API calls wait for the AI (the AI test waits up to 190 s); the forwarder must wait as long.
     proxyTimeout: 200_000,
   },
+  // Phase 14: safe defaults on every page — never framed by another site, never sniffed, no camera / mic / location.
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+        ],
+      },
+    ];
+  },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${API_INTERNAL_URL}/api/:path*` }];
   },
