@@ -156,12 +156,14 @@ function Report({ r, lang, t, td }: { r: LeadReport; lang: "ar" | "en"; t: Retur
             <p>
               <span className="text-2xl font-bold tabular-nums">{m.sent}</span> {t("lrSent")}
               {m.automatic > 0 && <span className="text-muted"> · {t("lrAutomatic", { n: m.automatic })}</span>}
+              {m.by_channel.whatsapp > 0 && <span className="text-muted" data-testid="lr-whatsapp"> · {t("lrWhatsapp", { n: m.by_channel.whatsapp })}</span>}
             </p>
             {m.leads_written > 0 && <p data-testid="lr-written">{t("lrWrittenReplied", { r: m.leads_replied, n: m.leads_written, p: pct(m.reply_rate) })}</p>}
             {m.by_employee.length > 0 && <Bars testid="lr-by-employee" rows={m.by_employee.map((e) => ({ label: empName(e), value: e.sent }))} />}
             <p className="text-xs text-muted">
               {Object.entries(m.by_kind).map(([k, v]) => `${t(`msgKind_${k as "outreach"}`)} ${v}`).join(" · ")}
               {m.waiting_approval > 0 && <> · <Link href="/messages" className="text-primary hover:underline">{t("lrWaiting", { n: m.waiting_approval })}</Link></>}
+              {m.whatsapp_to_send > 0 && <> · <Link href="/messages" className="text-primary hover:underline">{t("lrWaToSend", { n: m.whatsapp_to_send })}</Link></>}
               {Object.entries(m.not_sent).length > 0 && <> · {Object.entries(m.not_sent).map(([k, v]) => `${t(`msgStatus_${k as "rejected"}`)} ${v}`).join(" · ")}</>}
             </p>
           </div>

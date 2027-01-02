@@ -271,3 +271,81 @@ def test_bulk_first_messages(env):
     r = c.post(f"{M}/bulk", json={"lead_ids": [str(a.id), str(b.id), str(nomail.id)]}, headers=ORIGIN).json()
     assert r["queued"] == 1 and {x["reason"] for x in r["skipped"]} == {"do_not_contact", "no_email"}
     assert run(env) == 1 and c.get(M, params={"status": "pending_approval"}).json()[0]["to_email"] == "a@one.example"
+
+
+# ---------- Phase 15.1: WhatsApp, written by the employee, sent by the CEO himself ----------
+
+def wa_lead(db, phone="+201001234567", name="صيدلية النور", email=None):
+    x = Lead(name=name, contact_name="محمد", phone=phone, email=email, source="public_data", stage="new", industry="Clinics & pharmacies")
+    db.add(x)
+    db.commit()
+    return x
+
+
+def test_whatsapp_written_then_sent_by_the_ceo(env):
+    db, s = env["db"], env["s"]
+    c = client(s)
+    x = wa_lead(db)   # sales-manager's email sending is off: WhatsApp is only written, so it is allowed
+    m = c.post(M, json={"kind": "outreach", "lead_id": str(x.id), "channel": "whatsapp"}, headers=ORIGIN).json()
+    assert m["channel"] == "whatsapp" and m["to_phone"] == "+201001234567" and m["to_email"] is None and m["status"] == "queued"
+    Model.seen.clear()
+    assert run(env) == 1
+    prompt = Model.seen[-1]["messages"][-1]["content"]
+    assert "WhatsApp" in prompt and "+201001234567" in prompt
+    m = c.get(f"{M}/{m['id']}").json()
+    assert m["status"] == "ready" and m["subject"] is None and m["approval"] is None and m["body"].startswith("أهلاً")
+    assert m["whatsapp_url"].startswith("https://wa.me/201001234567?text=") and "%D8%A5%D9%84%D8%BA%D8%A7%D8%A1" in m["whatsapp_url"]  # «إلغاء»
+    assert "«إلغاء»" in m["whatsapp_footer"]
+    assert not FakeSMTP.received and db.scalar(select(ApprovalRequest)) is None          # the system sends nothing
+    from app.models import Notification
+    assert db.scalar(select(Notification).where(Notification.type == "message.ready")).link == f"/messages/{m['id']}"
+    # a second first message waits for this one; the email "send" does not apply to WhatsApp; a viewer can't mark it
+    assert c.post(M, json={"kind": "outreach", "lead_id": str(x.id), "channel": "whatsapp"}, headers=ORIGIN).json()["detail"]["code"] == "message_in_progress"
+    assert c.post(f"{M}/{m['id']}/send", json={}, headers=ORIGIN).json()["detail"]["code"] == "message_not_waiting"
+    assert client(s, VIEWER).post(f"{M}/{m['id']}/whatsapp-sent", json={}, headers=ORIGIN).status_code == 403
+    done = c.post(f"{M}/{m['id']}/whatsapp-sent", json={"body": "أهلاً أستاذ محمد، معاك ليلى من PrimeBitWeb. نقدر نساعدكم في موقع؟"},
+                  headers=ORIGIN).json()
+    assert done["status"] == "sent" and done["sent_at"] and done["whatsapp_url"] is None and done["body"].startswith("أهلاً أستاذ محمد")
+    db.expire_all()
+    x = db.get(Lead, x.id)
+    assert x.stage == "contacted" and x.next_follow_up_note == "تابع رسالة الواتساب"
+    assert db.scalar(select(LeadActivity).where(LeadActivity.lead_id == x.id, LeadActivity.kind == "whatsapp")) is not None
+    log = db.scalar(select(AuditLog).where(AuditLog.action == "message.sent").order_by(AuditLog.occurred_at.desc()).limit(1))
+    assert log.details["channel"] == "whatsapp" and log.details["edited"] is True
+    assert c.post(f"{M}/{m['id']}/whatsapp-sent", json={}, headers=ORIGIN).json()["detail"]["code"] == "message_not_waiting"
+    rep = c.get("/api/v1/reports/leads").json()["messages"]
+    assert rep["by_channel"]["whatsapp"] == 1 and rep["whatsapp_to_send"] == 0
+    # the next one is a follow-up, and it reads the earlier message
+    f = c.post(M, json={"kind": "follow_up", "lead_id": str(x.id), "channel": "whatsapp"}, headers=ORIGIN).json()
+    run(env)
+    assert "أهلاً أستاذ محمد" in Model.seen[-1]["messages"][-1]["content"]
+    assert c.get("/api/v1/reports/leads").json()["messages"]["whatsapp_to_send"] == 1
+    assert c.post(f"{M}/{f['id']}/reject", json={"note": "مش دلوقتي"}, headers=ORIGIN).json()["status"] == "rejected"
+
+
+def test_whatsapp_numbers_and_do_not_contact(env):
+    db, s = env["db"], env["s"]
+    c = client(s)
+    land, none_, dnc, ok = wa_lead(db, "+20502345678", "أرضي"), wa_lead(db, None, "من غير رقم"), wa_lead(db, "+201112223334", "ممنوع"), wa_lead(db, "+966501234567", "سعودي")
+    db.add(DoNotContact(kind="phone", value="+201112223334", reason="asked"))
+    db.commit()
+    r = c.post(f"{M}/bulk", json={"lead_ids": [str(i.id) for i in (land, none_, dnc, ok)], "channel": "whatsapp"}, headers=ORIGIN).json()
+    assert r["queued"] == 1 and {x["name"]: x["reason"] for x in r["skipped"]} == {"أرضي": "not_mobile", "من غير رقم": "no_phone", "ممنوع": "do_not_contact"}
+    run(env)
+    m = c.get(M, params={"status": "ready", "channel": "whatsapp"}).json()
+    assert len(m) == 1 and m[0]["to_phone"] == "+966501234567"
+    # added to do-not-contact after it was written: marking it sent is refused and it is cancelled
+    db.add(DoNotContact(kind="phone", value="+966501234567", reason="replied stop"))
+    db.commit()
+    assert c.post(f"{M}/{m[0]['id']}/whatsapp-sent", json={}, headers=ORIGIN).json()["detail"]["code"] == "do_not_contact"
+    assert c.get(f"{M}/{m[0]['id']}").json()["status"] == "cancelled"
+    # an invoice reminder on WhatsApp goes to the customer's mobile
+    inv = Invoice(title="موقع", customer_name="النور", customer_phone="+201001234567", currency="EGP", issue_date=date.today() - timedelta(days=20),
+                  due_date=date.today() - timedelta(days=5), status="issued", total=Decimal("1000"), subtotal=Decimal("1000"))
+    db.add(inv)
+    db.commit()
+    p = c.post(M, json={"kind": "payment_reminder", "invoice_id": str(inv.id), "channel": "whatsapp"}, headers=ORIGIN).json()
+    assert p["to_phone"] == "+201001234567" and p["agent"]["key"] == "finance-admin"
+    run(env)
+    p = c.get(f"{M}/{p['id']}").json()
+    assert p["status"] == "ready" and "%C2%AB" not in p["whatsapp_url"]          # no opt-out line on a payment reminder

@@ -3,7 +3,10 @@
 Each employee writes only the kinds of message its job covers (Laila: outreach and follow-ups to leads; Hassan:
 support replies; Mona: payment reminders; Karim: delivery messages). A message is sent only with an approval: the
 CEO's, given on the message, or a standing one the CEO turned on for that employee ("auto", within a daily limit).
-Every sent message has its approval request and its row in the email outbox.
+Every sent email has its approval request and its row in the email outbox.
+
+Phase 15.1: WhatsApp. The employee only writes the message ("ready"); the CEO opens it in WhatsApp on his phone, sends
+it himself, and marks it sent. Nothing is ever sent to WhatsApp by the system, so there is no approval request.
 """
 
 import uuid
@@ -17,7 +20,9 @@ from app.models.base import Base, Timestamps, UUIDPrimaryKey
 from app.models.clients import _in
 
 MESSAGE_KINDS = ("outreach", "follow_up", "support_reply", "payment_reminder", "delivery")
-MESSAGE_STATUSES = ("queued", "drafting", "draft_failed", "pending_approval", "sent", "send_failed", "rejected", "cancelled", "expired")
+MESSAGE_STATUSES = ("queued", "drafting", "draft_failed", "pending_approval", "ready", "sent", "send_failed", "rejected", "cancelled",
+                    "expired")
+MESSAGE_CHANNELS = ("email", "whatsapp")
 message_number_seq = Sequence("outbound_message_number_seq", start=1)
 
 
@@ -26,7 +31,10 @@ class OutboundMessage(UUIDPrimaryKey, Timestamps, Base):
     __table_args__ = (
         CheckConstraint(_in("kind", MESSAGE_KINDS), name="kind_valid"),
         CheckConstraint(_in("status", MESSAGE_STATUSES), name="status_valid"),
-        CheckConstraint("position('@' in to_email) > 1", name="to_has_at"),
+        CheckConstraint(_in("channel", MESSAGE_CHANNELS), name="channel_valid"),
+        CheckConstraint("(channel = 'email' AND position('@' in coalesce(to_email, '')) > 1) OR (channel = 'whatsapp' AND to_phone IS NOT NULL)",
+                        name="has_address"),
+        CheckConstraint("status <> 'ready' OR channel = 'whatsapp'", name="ready_is_whatsapp"),
         CheckConstraint("language IN ('ar', 'en')", name="language_valid"),
         CheckConstraint("num_nonnulls(lead_id, client_id, invoice_id, project_id) = 1", name="one_recipient_record"),
         CheckConstraint("status <> 'sent' OR sent_at IS NOT NULL", name="sent_has_date"),
@@ -43,7 +51,9 @@ class OutboundMessage(UUIDPrimaryKey, Timestamps, Base):
     client_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("clients.id", ondelete="CASCADE"), index=True)
     invoice_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("invoices.id", ondelete="CASCADE"), index=True)
     project_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("projects.id", ondelete="CASCADE"), index=True)
-    to_email: Mapped[str] = mapped_column(String(254), nullable=False)
+    channel: Mapped[str] = mapped_column(String(10), nullable=False, server_default="email")
+    to_email: Mapped[str | None] = mapped_column(String(254))
+    to_phone: Mapped[str | None] = mapped_column(String(20))         # E.164, WhatsApp messages
     to_name: Mapped[str | None] = mapped_column(String(200))
     language: Mapped[str] = mapped_column(String(2), nullable=False, server_default="ar")
     instructions: Mapped[str | None] = mapped_column(Text)            # what the CEO asked for (e.g. the client's question)

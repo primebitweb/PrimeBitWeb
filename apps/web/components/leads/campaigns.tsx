@@ -273,7 +273,9 @@ export function CampaignDetail({ id }: { id: string }) {
   const chosen = c.industries.length ? groups.filter((g) => c.industries.includes(g.key)) : groups;
   const run = (kind: "scan" | "preview" | "import") => void act(async () => setData(await runCampaign(c.id, kind)));
   const [code, ...rest] = (c.job_error ?? "").split(": ");
-  const writable = c.leads.filter((l) => l.email && ["new", "researching", "qualified", "contact_prepared"].includes(l.stage));
+  const fresh = c.leads.filter((l) => ["new", "researching", "qualified", "contact_prepared"].includes(l.stage));
+  const writable = fresh.filter((l) => l.email);
+  const phones = fresh.filter((l) => l.phone);   // Phase 15.1: WhatsApp (landlines are skipped by the server)
 
   return (
     <>
@@ -384,18 +386,30 @@ export function CampaignDetail({ id }: { id: string }) {
 
         {c.leads.length > 0 && (
           <Card title={t("lcLeads", { n: c.imported_count })} id="leads-title">
-            {canWrite && writable.length > 0 && (
+            {canWrite && (writable.length > 0 || phones.length > 0) && (
               <div className="mb-3 grid gap-1 border-b border-border pb-3">
-                <div>
-                  <Button disabled={busy} data-testid="campaign-write"
-                    onClick={() => void act(async () => {
-                      const r = await writeMessages(writable.slice(0, 50).map((l) => l.id));
-                      setWritten(t("lcWriteDone", { n: r.queued, skipped: r.skipped.length }));
-                    })}>
-                    {t("lcWriteFirst", { n: Math.min(writable.length, 50) })}
-                  </Button>
+                <div className="flex flex-wrap gap-2">
+                  {writable.length > 0 && (
+                    <Button disabled={busy} data-testid="campaign-write"
+                      onClick={() => void act(async () => {
+                        const r = await writeMessages(writable.slice(0, 50).map((l) => l.id));
+                        setWritten(t("lcWriteDone", { n: r.queued, skipped: r.skipped.length }));
+                      })}>
+                      {t("lcWriteFirst", { n: Math.min(writable.length, 50) })}
+                    </Button>
+                  )}
+                  {phones.length > 0 && (
+                    <Button disabled={busy} data-testid="campaign-write-wa"
+                      onClick={() => void act(async () => {
+                        const r = await writeMessages(phones.slice(0, 50).map((l) => l.id), "outreach", "whatsapp");
+                        const landlines = r.skipped.filter((x) => x.reason === "not_mobile").length;
+                        setWritten(t("lcWriteDoneWa", { n: r.queued, landlines, skipped: r.skipped.length - landlines }));
+                      })}>
+                      {t("lcWriteFirstWa", { n: Math.min(phones.length, 50) })}
+                    </Button>
+                  )}
                 </div>
-                <p className="text-xs text-muted">{t("lcWriteHint")}</p>
+                <p className="text-xs text-muted">{t("lcWriteHint")} {phones.length > 0 && t("lcWriteHintWa")}</p>
                 {written && <p className="text-sm font-semibold" role="status" data-testid="campaign-written">{written} <Link href="/messages" className="text-primary hover:underline">{t("navMessages")}</Link></p>}
               </div>
             )}

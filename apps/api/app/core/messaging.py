@@ -11,6 +11,10 @@ A message is drafted by the AI (in the background), then sent only with an appro
   within the employee's daily limit; past the limit the message waits for the CEO like any other.
 Never sent: to the do-not-contact list, during the emergency stop, without an email address. Outreach and follow-ups
 carry an opt-out line (and a link when the website form is online); the link adds the address to do-not-contact.
+
+Phase 15.1, WhatsApp: the same employees write a short WhatsApp message instead, to the record's mobile number. It is
+never sent by the system: it waits as "ready", the CEO opens it in WhatsApp (a wa.me link, on his phone or WhatsApp
+Web), sends it himself, and marks it sent. So there is no approval request, and no "auto" mode for WhatsApp.
 """
 
 from __future__ import annotations
@@ -21,7 +25,9 @@ import threading
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import quote
 
+import phonenumbers
 from pydantic import field_validator
 from sqlalchemy import exists, func, select
 from sqlalchemy.engine import Engine
@@ -35,6 +41,8 @@ from app.core.approvals import ApprovalError, cancel, consume_approval, create_r
 from app.core.config import Settings
 from app.core.email import EmailError, send
 from app.core.leadkeys import dnc_matches, domain_of
+from app.core.notify import notify, users_with_permission
+from app.core.phone import InvalidPhone, normalize_phone
 from app.models import (
     Agent,
     AgentTask,
@@ -63,7 +71,8 @@ KINDS: dict[str, dict[str, Any]] = {
 AGENT_KINDS: dict[str, list[str]] = {}
 for _k, _v in KINDS.items():
     AGENT_KINDS.setdefault(_v["agent"], []).append(_k)
-OPEN = ("queued", "drafting", "pending_approval")
+OPEN = ("queued", "drafting", "pending_approval", "ready")
+CHANNELS = ("email", "whatsapp")
 PRE_CONTACT = ("new", "researching", "qualified", "contact_prepared")
 FOLLOW_UP_AFTER = timedelta(days=4)
 DEFAULT_DAILY_LIMIT = 20
@@ -109,6 +118,43 @@ class MessageDraft(_Lenient):
     @classmethod
     def _l(cls, v: Any) -> list[str]:
         return _lines(v, 6, 300)
+
+
+class WhatsAppDraft(_Lenient):
+    body: str
+    assumptions: list[str] = []
+    questions: list[str] = []
+
+    @classmethod
+    def prompt_shape(cls) -> str:
+        return ('{"body":"the WhatsApp message itself, plain text with line breaks","assumptions":["what you assumed because DATA '
+                'did not say"],"questions":["what the CEO should check before sending"]} Use [] for empty lists.')
+
+    @field_validator("body", mode="before")
+    @classmethod
+    def _b(cls, v: Any) -> str:
+        v = (v if isinstance(v, str) else _text(v, 2000)).strip()[:2000]
+        if len(v) < 20:
+            raise ValueError("body is required")
+        return v
+
+    @field_validator("assumptions", "questions", mode="before")
+    @classmethod
+    def _l(cls, v: Any) -> list[str]:
+        return _lines(v, 6, 300)
+
+
+def whatsapp_number(raw: str | None) -> str:
+    """The E.164 mobile number to write to on WhatsApp, or MessageError."""
+    if not raw or not raw.strip():
+        raise MessageError(409, "no_phone", "There is no phone number to write to on WhatsApp")
+    try:
+        e164 = normalize_phone(raw, None if raw.strip().startswith(("+", "00")) else "EG")
+    except InvalidPhone:
+        raise MessageError(409, "bad_phone", "The phone number is not valid") from None
+    if phonenumbers.number_type(phonenumbers.parse(e164)) == phonenumbers.PhoneNumberType.FIXED_LINE:
+        raise MessageError(409, "not_mobile", "This is a landline number; WhatsApp needs a mobile number")
+    return e164
 
 
 # ---------- who may send ----------
@@ -166,8 +212,10 @@ def _money(v) -> str:
 
 
 def resolve(db: Session, settings: Settings, kind: str, *, lead_id=None, client_id=None, invoice_id=None, project_id=None,
-            instructions: str | None = None, exclude=None) -> dict[str, Any]:
+            instructions: str | None = None, exclude=None, channel: str = "email") -> dict[str, Any]:
     """Check the recipient for this kind of message and collect the facts the writer may use. Raises MessageError."""
+    if channel not in CHANNELS:
+        raise MessageError(422, "unknown_channel", "Choose email or WhatsApp")
     spec = KINDS.get(kind)
     if spec is None:
         raise MessageError(422, "unknown_message_kind", "Unknown kind of message")
@@ -248,10 +296,13 @@ def resolve(db: Session, settings: Settings, kind: str, *, lead_id=None, client_
                                      "due_date": x.due_date.isoformat() if x.due_date else None, "client": cl.name,
                                      "done_tasks": [t.title for t in done]},
                          "previous_messages": _history(_sent_before(db, project_id=x.id))})
-    if not out.get("to_email"):
+    out["to_email"] = (out.get("to_email") or "").strip().lower() or None
+    if channel == "whatsapp":
+        out["to_phone"] = phone = whatsapp_number(phone)
+    elif not out["to_email"]:
         raise MessageError(409, "no_email", "There is no email address to write to")
-    out["to_email"] = out["to_email"].strip().lower()
-    if dnc_matches(db, email=out["to_email"], phone=phone, domain=domain or domain_of(out["to_email"].split("@")[1])):
+    email_domain = domain_of(out["to_email"].split("@")[1]) if out["to_email"] and "@" in out["to_email"] else None
+    if dnc_matches(db, email=out["to_email"], phone=phone, domain=domain or email_domain):
         raise MessageError(409, "do_not_contact", "This address is on the do-not-contact list")
     rec = out["record"]
     col = getattr(OutboundMessage, next(iter(rec)))
@@ -263,26 +314,28 @@ def resolve(db: Session, settings: Settings, kind: str, *, lead_id=None, client_
     return out
 
 
-def writer(db: Session, kind: str) -> Agent:
+def writer(db: Session, kind: str, channel: str = "email") -> Agent:
     key = KINDS[kind]["agent"]
     a = db.scalar(select(Agent).where(Agent.key == key))
     if a is None or a.status != "active" or a.key not in RUNTIMES:
         raise MessageError(409, "agent_not_available", "The AI employee for this message is not active")
-    if setting(a)["mode"] == "off":
+    if channel == "email" and setting(a)["mode"] == "off":   # WhatsApp is only written; the CEO sends it himself
         raise MessageError(409, "agent_cannot_send", "This AI employee is not allowed to send messages yet (employee page → Messages)")
     return a
 
 
-def queue(db: Session, settings: Settings, kind: str, user: User, *, instructions: str | None = None, request=None, **target: Any) -> OutboundMessage:
-    agent = writer(db, kind)
-    r = resolve(db, settings, kind, instructions=instructions, **target)
-    m = OutboundMessage(kind=kind, status="queued", agent_id=agent.id, to_email=r["to_email"], to_name=(r["to_name"] or "")[:200] or None,
-                        language=r["language"], instructions=(instructions or "").strip() or None, requested_by_user_id=user.id,
-                        unsubscribe_token=secrets.token_urlsafe(24) if KINDS[kind]["marketing"] else None, **r["record"])
+def queue(db: Session, settings: Settings, kind: str, user: User, *, instructions: str | None = None, request=None,
+          channel: str = "email", **target: Any) -> OutboundMessage:
+    agent = writer(db, kind, channel)
+    r = resolve(db, settings, kind, instructions=instructions, channel=channel, **target)
+    m = OutboundMessage(kind=kind, status="queued", agent_id=agent.id, channel=channel, to_email=r["to_email"], to_phone=r.get("to_phone"),
+                        to_name=(r["to_name"] or "")[:200] or None, language=r["language"], instructions=(instructions or "").strip() or None,
+                        requested_by_user_id=user.id,
+                        unsubscribe_token=secrets.token_urlsafe(24) if KINDS[kind]["marketing"] and channel == "email" else None, **r["record"])
     db.add(m)
     db.flush()
     audit.record(db, "message.requested", request=request, user=user, entity_type="message", entity_id=m.id,
-                 details={"code": m.code, "kind": kind, "agent": agent.key, "to": m.to_email})
+                 details={"code": m.code, "kind": kind, "agent": agent.key, "channel": channel, "to": m.to_phone or m.to_email})
     return m
 
 
@@ -307,6 +360,11 @@ TASK = {
 }
 COMMON = (" Use only DATA; never invent names, numbers, prices, dates or links. Write as the employee for PrimeBitWeb, "
           "sign with your name and 'PrimeBitWeb' and the company contacts from DATA.company. The CEO reviews it before it is sent.")
+WHATSAPP = (" IMPORTANT: this goes on WhatsApp, not by email (where the task says email, read WhatsApp message). No subject, "
+            "no email formulas and no signature block: a short, friendly WhatsApp message of 2 to 5 short lines (first messages "
+            "and follow-ups under 60 words, others under 100), at most one emoji, ending with your first name from PrimeBitWeb. "
+            "Use only DATA; never invent names, numbers, prices, dates or links (the website in DATA.company is the only link "
+            "allowed). The CEO reads it and sends it himself from WhatsApp.")
 
 
 def _claim(db: Session) -> OutboundMessage | None:
@@ -336,8 +394,9 @@ def draft(db: Session, settings: Settings, m: OutboundMessage) -> None:
         return fail("agent_not_available", "The AI employee is not active")
     if settings.ai_provider == "none":
         return fail("ai_not_configured", "No AI provider is configured (AI_PROVIDER in .env)")
+    wa = m.channel == "whatsapp"
     try:   # the facts as they are now (and the recipient still allowed)
-        r = resolve(db, settings, m.kind, instructions=m.instructions, exclude=m.id, **_target_kwargs(m))
+        r = resolve(db, settings, m.kind, instructions=m.instructions, exclude=m.id, channel=m.channel, **_target_kwargs(m))
     except MessageError as e:
         return fail(e.code, e.message)
     mark_stale(db, agent)
@@ -353,13 +412,13 @@ def draft(db: Session, settings: Settings, m: OutboundMessage) -> None:
         return
     m.agent_task_id = at.id
     now = datetime.now(timezone.utc)
-    data = {"kind": m.kind, "write_in": "Arabic" if m.language == "ar" else "English", "to": {"name": m.to_name, "email": m.to_email},
-            **r["data"], "company": r["company"]}
+    data = {"kind": m.kind, "channel": m.channel, "write_in": "Arabic" if m.language == "ar" else "English",
+            "to": {"name": m.to_name, **({"whatsapp": m.to_phone} if wa else {"email": m.to_email})}, **r["data"], "company": r["company"]}
     messages = build_messages(agent, "message", m.instructions, data, memory_for_prompt(db, agent, now), m.language, settings, now,
-                              task_text=TASK[m.kind] + COMMON)
+                              task_text=TASK[m.kind] + (WHATSAPP if wa else COMMON))
     try:
-        result = complete(db, messages, purpose="agent:message", user=requester, agent=agent, schema=MessageDraft,
-                          max_tokens=min(settings.ai_max_output_tokens, 2000), settings=settings)
+        result = complete(db, messages, purpose="agent:message", user=requester, agent=agent, schema=WhatsAppDraft if wa else MessageDraft,
+                          max_tokens=min(settings.ai_max_output_tokens, 1200 if wa else 2000), settings=settings)
     except AIError as e:
         at.status, at.finished_at, at.error_code, at.error_message, at.ai_run_id = "failed", datetime.now(timezone.utc), e.code, e.message[:500], e.run_id
         return fail(e.code, e.message)
@@ -367,10 +426,19 @@ def draft(db: Session, settings: Settings, m: OutboundMessage) -> None:
     at.report, at.status, at.finished_at = d.model_dump(), "succeeded", datetime.now(timezone.utc)
     at.ai_run_id, at.model_used, at.latency_ms = result.run_id, result.model_used, result.latency_ms
     at.total_tokens = result.usage.total_tokens if result.usage else None
-    m.subject, m.body, m.notes, m.drafted_at = d.subject, d.body, {"assumptions": d.assumptions, "questions": d.questions}, now
+    m.subject = None if wa else d.subject
+    m.body, m.notes, m.drafted_at = d.body, {"assumptions": d.assumptions, "questions": d.questions}, now
     audit.record(db, "agent.task_run", user=requester, entity_type="agent_task", entity_id=at.id,
                  details={"code": at.code, "agent": agent.key, "kind": "message", "status": "succeeded", "message": m.code})
     db.flush()
+    if wa:   # waits for the CEO to send it himself from WhatsApp
+        m.status = "ready"
+        notify(db, users_with_permission(db, "approvals.decide"), "message.ready",
+               title=f"WhatsApp message ready: {m.code} {agent.name} → {m.to_name or m.to_phone}",
+               params={"code": m.code, "agent": agent.name, "agent_ar": agent.name_ar, "name": m.to_name or m.to_phone},
+               link=f"/messages/{m.id}", entity=("message", m.id), need="approvals.decide")
+        db.commit()
+        return
     ask_approval(db, settings, m, agent)
 
 
@@ -409,6 +477,9 @@ def ask_approval(db: Session, settings: Settings, m: OutboundMessage, agent: Age
 def footer(settings: Settings, m: OutboundMessage) -> str:
     if not KINDS[m.kind]["marketing"]:
         return ""
+    if m.channel == "whatsapp":
+        return ("\n\nلو مش حابب توصلك رسايل تانية مننا، ابعت «إلغاء»." if m.language == "ar"
+                else '\n\nIf you\'d rather not hear from us again, reply "stop".')
     base = settings.intake_url[: -len("/website")] if settings.intake_enabled and settings.intake_url else None
     link = f"{base}/unsubscribe?t={m.unsubscribe_token}" if base and m.unsubscribe_token else None
     if m.language == "ar":
@@ -456,20 +527,60 @@ def deliver(db: Session, settings: Settings, m: OutboundMessage, *, executor: st
     m.status, m.sent_at, m.email_message_id, m.error_code, m.error_message = "sent", now, row.id, None, None
     m.decided_by_user_id = user.id if user else m.decided_by_user_id
     agent = db.get(Agent, m.agent_id) if m.agent_id else None
-    if m.lead_id:
-        lead = db.get(Lead, m.lead_id)
-        if lead is not None:
-            db.add(LeadActivity(lead_id=lead.id, kind="email", body=f"{m.code} ({agent.name if agent else 'AI'}): {m.subject}", occurred_at=now,
-                                created_by_user_id=user.id if user else None))
-            if m.kind in ("outreach", "follow_up"):
-                if lead.stage in PRE_CONTACT:
-                    lead.stage = "contacted"
-                lead.next_follow_up_at = now + FOLLOW_UP_AFTER
-                lead.next_follow_up_note = "Follow up the email" if m.language == "en" else "تابع الإيميل"
+    _on_lead(db, m, agent, user, now)
     audit.record(db, "message.sent", user=user, actor_type=None if user else "system", actor_label=None if user else executor,
                  entity_type="message", entity_id=m.id,
                  details={"code": m.code, "kind": m.kind, "to": m.to_email, "subject": m.subject, "agent": agent.key if agent else None,
                           "automatic": m.auto})
+    db.commit()
+
+
+def _on_lead(db: Session, m: OutboundMessage, agent: Agent | None, user: User | None, now: datetime) -> None:
+    """A sent message shows on the lead's history; a first message or follow-up moves it to contacted and sets the next follow-up."""
+    lead = db.get(Lead, m.lead_id) if m.lead_id else None
+    if lead is None:
+        return
+    wa = m.channel == "whatsapp"
+    what = ((m.body or "").splitlines() or [""])[0][:120] if wa else m.subject
+    db.add(LeadActivity(lead_id=lead.id, kind="whatsapp" if wa else "email", body=f"{m.code} ({agent.name if agent else 'AI'}): {what}",
+                        occurred_at=now, created_by_user_id=user.id if user else None))
+    if m.kind in ("outreach", "follow_up"):
+        if lead.stage in PRE_CONTACT:
+            lead.stage = "contacted"
+        lead.next_follow_up_at = now + FOLLOW_UP_AFTER
+        lead.next_follow_up_note = (("Follow up the WhatsApp message" if wa else "Follow up the email") if m.language == "en"
+                                    else ("تابع رسالة الواتساب" if wa else "تابع الإيميل"))
+
+
+def whatsapp_text(settings: Settings, m: OutboundMessage) -> str:
+    return (m.body or "") + footer(settings, m)
+
+
+def whatsapp_link(settings: Settings, m: OutboundMessage) -> str | None:
+    """Opens WhatsApp (app on the phone, WhatsApp Web on a computer) on this number with the message typed in."""
+    if m.channel != "whatsapp" or not m.to_phone or not m.body:
+        return None
+    return f"https://wa.me/{m.to_phone.lstrip('+')}?text={quote(whatsapp_text(settings, m), safe='')}"
+
+
+def mark_whatsapp_sent(db: Session, settings: Settings, m: OutboundMessage, user: User, *, body: str | None = None, request=None) -> None:
+    """The CEO sent it from WhatsApp himself: record it (with his edits, if any)."""
+    if m.channel != "whatsapp" or m.status != "ready":
+        raise MessageError(409, "message_not_waiting", "This message is not waiting to be sent")
+    if dnc_matches(db, email=m.to_email, phone=m.to_phone, domain=None):
+        m.status, m.error_code, m.error_message = "cancelled", "do_not_contact", "The number was added to the do-not-contact list"
+        db.commit()
+        raise MessageError(409, "do_not_contact", "This number is on the do-not-contact list")
+    edited = body is not None and body.strip() != (m.body or "")
+    if edited:
+        m.body = body.strip()
+    now = datetime.now(timezone.utc)
+    m.status, m.sent_at, m.decided_by_user_id = "sent", now, user.id
+    agent = db.get(Agent, m.agent_id) if m.agent_id else None
+    _on_lead(db, m, agent, user, now)
+    audit.record(db, "message.sent", request=request, user=user, entity_type="message", entity_id=m.id,
+                 details={"code": m.code, "kind": m.kind, "channel": "whatsapp", "to": m.to_phone, "agent": agent.key if agent else None,
+                          "sent_by": "ceo_from_whatsapp", "edited": edited})
     db.commit()
 
 
@@ -554,7 +665,7 @@ def unsubscribe(db: Session, token: str) -> OutboundMessage | None:
     from app.models import DoNotContact
 
     m = db.scalar(select(OutboundMessage).where(OutboundMessage.unsubscribe_token == token))
-    if m is None:
+    if m is None or not m.to_email:
         return None
     if not db.scalar(select(DoNotContact).where(DoNotContact.kind == "email", DoNotContact.value == m.to_email)):
         db.add(DoNotContact(kind="email", value=m.to_email, reason=f"Unsubscribed with the link in {m.code}"))

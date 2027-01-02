@@ -281,3 +281,22 @@ def test_upgrade_existing_phase2_database_keeps_data():
         eng.dispose()
     finally:
         drop_database(url)
+
+
+def test_whatsapp_message_rules(db):
+    """Phase 15.1: an email needs an address, a WhatsApp message a phone; only WhatsApp messages wait as "ready"."""
+    from app.models import Lead, OutboundMessage
+
+    lead = Lead(name="WA rules")
+    db.add(lead)
+    db.flush()
+    base = {"kind": "outreach", "lead_id": lead.id}
+    expect_db_error(db, IntegrityError, lambda: db.add(OutboundMessage(channel="whatsapp", **base)))
+    expect_db_error(db, IntegrityError, lambda: db.add(OutboundMessage(channel="email", to_phone="+201001234567", **base)))
+    expect_db_error(db, IntegrityError, lambda: db.add(OutboundMessage(channel="sms", to_phone="+201001234567", **base)))
+    expect_db_error(db, IntegrityError, lambda: db.add(OutboundMessage(channel="email", to_email="a@b.example", status="ready", **base)))
+    lead = Lead(name="WA rules 2")
+    db.add(lead)
+    db.flush()
+    db.add(OutboundMessage(channel="whatsapp", to_phone="+201001234567", status="ready", kind="outreach", lead_id=lead.id))
+    db.flush()
