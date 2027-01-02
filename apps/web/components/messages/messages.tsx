@@ -20,6 +20,7 @@ import {
   type OutMessage,
   rejectMessage,
   sendMessage,
+  setAgentFollowUps,
   setAgentMessaging,
   whatsappUrl,
   writeMessage,
@@ -100,6 +101,7 @@ export function MessageCard({ initial, onChanged }: { initial: OutMessage; onCha
         <span className="flex flex-wrap items-center gap-2">
           <MessageStatusBadge status={m.status} />
           {m.auto && <Badge>{t("msgAuto")}</Badge>}
+          {m.scheduled && <span data-testid="message-scheduled"><Badge>{t("msgScheduled")}</Badge></span>}
           {wa && <Badge tone="accent">{t("msgChannel_whatsapp")}</Badge>}
           <span className="font-semibold">{t(`msgKind_${m.kind}`)}</span>
           <span className="text-muted">
@@ -398,7 +400,68 @@ export function MessagingCard({ agentKey }: { agentKey: string }) {
           </div>
         )}
         {error && <p role="alert" className="text-danger">{error}</p>}
+        {s.follow_ups.available && <FollowUps agentKey={agentKey} s={s} canManage={canManage} onSaved={setData} />}
       </div>
     </Card>
+  );
+}
+
+/** Phase 15.3: follow-ups written by themselves to leads who didn't answer. */
+function FollowUps({ agentKey, s, canManage, onSaved }: { agentKey: string; s: AgentMessaging; canManage: boolean; onSaved: (x: AgentMessaging) => void }) {
+  const { t } = usePrefs();
+  const errorText = useApiErrorText();
+  const f = s.follow_ups;
+  const [on, setOn] = useState(f.on);
+  const [days, setDays] = useState(f.after_days);
+  const [max, setMax] = useState(f.max);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const dirty = on !== f.on || days !== f.after_days || max !== f.max;
+
+  async function save() {
+    setBusy(true);
+    setError(null);
+    try {
+      const x = await setAgentFollowUps(agentKey, { on, after_days: days, max });
+      onSaved(x);
+      setOn(x.follow_ups.on);
+      setDays(x.follow_ups.after_days);
+      setMax(x.follow_ups.max);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-2 border-t border-border pt-3" data-testid="follow-ups">
+      <p className="font-semibold">{t("fuTitle")}</p>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" checked={on} disabled={!canManage} onChange={(e) => setOn(e.target.checked)} data-testid="follow-ups-on" />
+        <span>{t("fuOn")}</span>
+      </label>
+      {on && (
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Field label={t("fuAfterDays")}>
+            <input type="number" min={1} max={30} value={days} disabled={!canManage} onChange={(e) => setDays(Number(e.target.value))} className={inputClass} data-testid="follow-ups-days" />
+          </Field>
+          <Field label={t("fuMax")}>
+            <select value={max} disabled={!canManage} onChange={(e) => setMax(Number(e.target.value))} className={inputClass} data-testid="follow-ups-max">
+              {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </Field>
+        </div>
+      )}
+      <p className="text-xs text-muted">{t("fuHint")}</p>
+      {f.on && f.due_now > 0 && <p className="text-xs" data-testid="follow-ups-due">{t("fuDue", { n: f.due_now })}</p>}
+      {f.on && s.mode === "off" && <p className="text-xs text-warn">{t("fuEmailOff")}</p>}
+      {canManage && dirty && (
+        <div>
+          <Button variant="primary" disabled={busy || days < 1 || days > 30} onClick={() => void save()} data-testid="follow-ups-save">{t("save")}</Button>
+        </div>
+      )}
+      {error && <p role="alert" className="text-danger">{error}</p>}
+    </div>
   );
 }

@@ -1755,5 +1755,11 @@ CREATE TRIGGER trg_inbound_emails_updated_at BEFORE UPDATE ON inbound_emails FOR
 
 UPDATE alembic_version SET version_num='0034' WHERE alembic_version.version_num = '0033';
 
+-- Running upgrade 0034 -> 0035
+
+ALTER TABLE outbound_messages ADD COLUMN scheduled BOOLEAN DEFAULT false NOT NULL;
+
+UPDATE alembic_version SET version_num='0035' WHERE alembic_version.version_num = '0034';
+
 COMMIT;
 

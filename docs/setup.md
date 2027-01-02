@@ -417,6 +417,22 @@ What it does with each new email:
 - The account is `SMTP_USERNAME` / `SMTP_PASSWORD`; set `IMAP_USERNAME` / `IMAP_PASSWORD` only for another mailbox.
 - WhatsApp replies aren't read (they are on your phone).
 
+## 3ae. Automatic follow-ups (from Phase 15.3)
+
+**Where:** Laila's page → **Sending messages** → **Automatic follow-ups**. Tick it, choose after how many days without an answer (default 4) and how many follow-ups per lead (1–3, default 2), then save.
+
+- **Who:** leads Laila wrote to (a first message or a follow-up was sent) that are still *contacted* and whose follow-up date has come. Leads you contacted by phone or by hand are left to you.
+- **How:** on the same channel as the last message.
+  - **Email:** it goes the usual way. It waits for your approval, or goes out by itself within the daily limit if you allowed Laila to send by herself.
+  - **WhatsApp:** it waits for you to send it from WhatsApp.
+  - If email sending is off for Laila, only WhatsApp follow-ups are written.
+- **When:** the system looks every 5 minutes, Sunday to Thursday from 9:00 to 18:00 (change with `FOLLOW_UP_DAYS` and `FOLLOW_UP_HOURS` in `.env`), at most 10 at a time.
+- **It stops:**
+  - when the lead replies (with inbox reading on, section 3ad; or when you move the lead to *responded*);
+  - when the lead is closed or on do-not-contact;
+  - after the last follow-up: you get a notification *"didn't reply after n follow-ups: call or close?"*, and the lead shows it as its next step for today.
+- On the Messages page these are marked **scheduled follow-up**.
+
 ## 3ab. Lead reports (from Phase 13.3)
 
 **Where:** Leads → **Lead reports** (also in the sidebar). Choose the last 7, 30 or 90 days, the last 12 months, or your own dates.

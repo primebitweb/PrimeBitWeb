@@ -150,6 +150,9 @@ def tick(engine: Engine, settings: Settings) -> dict[str, int]:
     from app.core.inbox import maybe_check
 
     maybe_check(engine, settings)     # Phase 15.2: replies in the inbox (every INBOX_POLL_MINUTES, when INBOX_READ=true)
+    from app.core.messaging import maybe_schedule
+
+    maybe_schedule(engine, settings)  # Phase 15.3: follow-ups that are due (after the inbox, so a fresh reply stops them)
     for run_id, decision in decided:
         with Session(engine) as db:
             run = claim(db, run_id=run_id, statuses=("waiting_approval",))

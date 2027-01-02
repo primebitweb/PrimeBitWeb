@@ -562,7 +562,7 @@ export type MessageKind = "outreach" | "follow_up" | "support_reply" | "payment_
 export type MessageStatus = "queued" | "drafting" | "draft_failed" | "pending_approval" | "ready" | "sent" | "send_failed" | "rejected" | "cancelled" | "expired";
 export type MessageChannel = "email" | "whatsapp";
 export type OutMessage = {
-  id: string; code: string; kind: MessageKind; status: MessageStatus; auto: boolean;
+  id: string; code: string; kind: MessageKind; status: MessageStatus; auto: boolean; scheduled: boolean;
   agent: { key: string; name: string; name_ar: string | null } | null;
   target: { type: "lead" | "client" | "invoice" | "project"; id: string; name: string; link: string } | null;
   channel: MessageChannel; to_email: string | null; to_phone: string | null; whatsapp_url: string | null; whatsapp_footer: string | null;
@@ -589,7 +589,10 @@ export type MessageTarget = { lead_id?: string; client_id?: string; invoice_id?:
 export type MessagingMode = "off" | "approval" | "auto";
 export type AgentMessaging = {
   mode: MessagingMode; daily_limit: number; auto_by: UserRef | null; auto_at: string | null; kinds: MessageKind[]; sent_auto_today: number; email_configured: boolean;
+  follow_ups: { on: boolean; after_days: number; max: number; by: UserRef | null; available: boolean; due_now: number };
 };
+export const setAgentFollowUps = (key: string, body: { on: boolean; after_days: number; max: number }) =>
+  apiFetch<AgentMessaging>(`/agents/${encodeURIComponent(key)}/follow-ups`, { method: "PUT", body: JSON.stringify(body) });
 export const listMessages = (q: MessageTarget & { status?: string; channel?: MessageChannel } = {}) => {
   const p = new URLSearchParams(Object.entries(q).filter(([, v]) => v) as [string, string][]);
   return apiGet<OutMessage[]>(`/messages${p.size ? `?${p}` : ""}`);

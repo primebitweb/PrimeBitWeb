@@ -63,6 +63,7 @@ class OutboundMessage(UUIDPrimaryKey, Timestamps, Base):
     agent_task_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("agent_tasks.id", ondelete="SET NULL"))
     approval_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("approval_requests.id", ondelete="SET NULL"), index=True)
     auto: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))   # sent on a standing approval
+    scheduled: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))   # Phase 15.3: an automatic follow-up
     email_message_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("email_messages.id", ondelete="SET NULL"))
     email_ref: Mapped[str | None] = mapped_column(String(255), index=True)   # Phase 15.2: our Message-ID, to match replies
     unsubscribe_token: Mapped[str | None] = mapped_column(String(64), unique=True)

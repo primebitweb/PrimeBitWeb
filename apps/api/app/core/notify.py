@@ -51,6 +51,7 @@ TYPES: dict[str, tuple[str, str]] = {
     "lead.replied": ("leads", "success"),          # Phase 15.2: a lead or client answered our email
     "lead.unsubscribed": ("leads", "warning"),     # Phase 15.2: answered «إلغاء»: added to do-not-contact
     "message.bounced": ("leads", "warning"),       # Phase 15.2: our email came back (the address doesn't work)
+    "lead.no_reply": ("leads", "info"),            # Phase 15.3: no answer after the last scheduled follow-up
     "system.emergency_stop_on": ("system", "error"),
     "system.emergency_stop_off": ("system", "success"),
     "system.ai_paused": ("system", "warning"),

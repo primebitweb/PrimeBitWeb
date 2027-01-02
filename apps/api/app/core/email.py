@@ -143,7 +143,7 @@ AR_LABEL = {
     "system.emergency_stop_off": "الإيقاف الطارئ اتشال", "system.ai_paused": "الذكاء الاصطناعي اتوقف مؤقتًا",
     "system.ai_resumed": "الذكاء الاصطناعي رجع يشتغل", "workflow.notice": "تنبيه من سير العمل", "workflow.failed": "سير عمل ما كملش",
     "team.announcement": "إعلان للفريق", "message.ready": "رسالة واتساب جاهزة تبعتها",
-    "lead.replied": "عميل ردّ على الإيميل", "lead.unsubscribed": "عميل طلب منبعتلوش تاني", "message.bounced": "إيميل رجع (العنوان مش شغال)",
+    "lead.replied": "عميل ردّ على الإيميل", "lead.unsubscribed": "عميل طلب منبعتلوش تاني", "message.bounced": "إيميل رجع (العنوان مش شغال)", "lead.no_reply": "عميل مردّش بعد المتابعات",
 }
 CATEGORY_AR = {"approvals": "الموافقات", "tasks": "المهام", "leads": "العملاء المحتملين", "workflows": "سير العمل", "system": "النظام"}
 

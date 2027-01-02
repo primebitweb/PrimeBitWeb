@@ -351,6 +351,15 @@ Each entry stores the actor, IP address (when valid) and the request id that als
 - Emails from our own address are ignored; the same email (Message-ID) is never kept twice, even if the server renumbers the folder.
 - Recorded: `inbox.reply`, `inbox.bounce`, `do_not_contact.unsubscribed`; the last check and the last problem are shown on the Replies page. `POST /inbox/check` needs `approvals.decide`; reading the list needs `approvals.read`.
 
+## Scheduled follow-ups (Phase 15.3)
+
+- Off by default; turned on per employee by someone with `agents.manage`. The setting is recorded with their name (`agent.follow_ups_changed`), and the follow-ups are asked for in that person's name.
+- A scheduled follow-up changes nothing about sending:
+  - an email still needs an approval request (the CEO's, or the standing one within the daily limit);
+  - a WhatsApp message is still sent by the CEO himself.
+- All the usual checks apply when it is asked for and when it is written: do-not-contact, closed lead, a valid address or mobile number, one open message per lead.
+- The limits are: at most 1–3 per lead, at most 10 per pass, only in the working days and hours, and nothing during the emergency stop (the worker doesn't run).
+
 ## Lead reports (Phase 13.3)
 
 - The report is read-only and needs `leads.read`. It shows counts, plus campaign, industry and city names; it shows no email addresses or phone numbers.
