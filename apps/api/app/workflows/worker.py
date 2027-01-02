@@ -147,6 +147,9 @@ def tick(engine: Engine, settings: Settings) -> dict[str, int]:
 
     kick(engine, settings)
     kick_messages(engine, settings)   # Phase 13.2: messages waiting to be written
+    from app.core.inbox import maybe_check
+
+    maybe_check(engine, settings)     # Phase 15.2: replies in the inbox (every INBOX_POLL_MINUTES, when INBOX_READ=true)
     for run_id, decision in decided:
         with Session(engine) as db:
             run = claim(db, run_id=run_id, statuses=("waiting_approval",))

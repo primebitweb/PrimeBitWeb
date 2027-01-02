@@ -570,7 +570,21 @@ export type OutMessage = {
   notes: { assumptions: string[]; questions: string[] } | null; error_code: string | null; error_message: string | null;
   approval: { id: string; code: string; status: string; expires_at: string; note: string | null } | null;
   decided_by: UserRef | null; created_at: string; drafted_at: string | null; sent_at: string | null;
+  replies: { id: string; kind: InboundKind; from_email: string; subject: string | null; text: string; received_at: string }[];
 };
+// ---------- the inbox (Phase 15.2) ----------
+export type InboundKind = "reply" | "unsubscribe" | "auto_reply" | "bounce";
+export type InboundEmail = {
+  id: string; kind: InboundKind; from_email: string; from_name: string | null; subject: string | null; text: string | null; received_at: string;
+  target: { type: "lead" | "client"; id: string; name: string; link: string } | null; message: { id: string; code: string; subject: string | null } | null;
+};
+export type InboxStatus = {
+  enabled: boolean; configured: boolean; server: string | null; user: string | null; folder: string; poll_minutes: number;
+  checked_at: string | null; error: string | null; last_7_days: Record<InboundKind, number>;
+};
+export const listInbox = (kind?: InboundKind) => apiGet<InboundEmail[]>(`/inbox${kind ? `?kind=${kind}` : ""}`);
+export const getInboxStatus = () => apiGet<InboxStatus>("/inbox/status");
+export const checkInbox = () => apiFetch<InboxStatus & { result: { looked_at: number; kept: number } }>("/inbox/check", { method: "POST" }, 90000);
 export type MessageTarget = { lead_id?: string; client_id?: string; invoice_id?: string; project_id?: string };
 export type MessagingMode = "off" | "approval" | "auto";
 export type AgentMessaging = {

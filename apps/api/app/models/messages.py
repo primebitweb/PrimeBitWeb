@@ -12,7 +12,7 @@ it himself, and marks it sent. Nothing is ever sent to WhatsApp by the system, s
 import uuid
 from datetime import datetime
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Sequence, String, Text, Uuid, text
+from sqlalchemy import BigInteger, CheckConstraint, UniqueConstraint, DateTime, ForeignKey, Index, Integer, Sequence, String, Text, Uuid, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -64,6 +64,7 @@ class OutboundMessage(UUIDPrimaryKey, Timestamps, Base):
     approval_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("approval_requests.id", ondelete="SET NULL"), index=True)
     auto: Mapped[bool] = mapped_column(nullable=False, server_default=text("false"))   # sent on a standing approval
     email_message_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("email_messages.id", ondelete="SET NULL"))
+    email_ref: Mapped[str | None] = mapped_column(String(255), index=True)   # Phase 15.2: our Message-ID, to match replies
     unsubscribe_token: Mapped[str | None] = mapped_column(String(64), unique=True)
     requested_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
     decided_by_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id", ondelete="SET NULL"))
@@ -75,3 +76,33 @@ class OutboundMessage(UUIDPrimaryKey, Timestamps, Base):
     @property
     def code(self) -> str:
         return f"MSG-{self.number:04d}"
+
+
+INBOUND_KINDS = ("reply", "unsubscribe", "auto_reply", "bounce")
+
+
+class InboundEmail(UUIDPrimaryKey, Timestamps, Base):
+    """Phase 15.2: an email that came back to the company inbox about our messages or from a known lead or client.
+
+    Only these are kept (read-only over IMAP); any other email in the inbox is skipped and nothing of it is stored.
+    """
+
+    __tablename__ = "inbound_emails"
+    __table_args__ = (
+        CheckConstraint(_in("kind", INBOUND_KINDS), name="kind_valid"),
+        UniqueConstraint("imap_uidvalidity", "imap_uid", name="imap_uid_unique"),
+        Index("ix_inbound_emails_received", "received_at"),
+    )
+
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    imap_uidvalidity: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    imap_uid: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    message_id: Mapped[str | None] = mapped_column(String(255), index=True)
+    from_email: Mapped[str] = mapped_column(String(254), nullable=False)
+    from_name: Mapped[str | None] = mapped_column(String(200))
+    subject: Mapped[str | None] = mapped_column(String(300))
+    body_text: Mapped[str | None] = mapped_column(Text)            # the new part of the email (quoted text removed)
+    received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    outbound_message_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("outbound_messages.id", ondelete="SET NULL"), index=True)
+    lead_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("leads.id", ondelete="CASCADE"), index=True)
+    client_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("clients.id", ondelete="CASCADE"), index=True)

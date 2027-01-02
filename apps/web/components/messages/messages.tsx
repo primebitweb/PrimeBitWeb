@@ -145,6 +145,19 @@ export function MessageCard({ initial, onChanged }: { initial: OutMessage; onCha
         <p className="whitespace-pre-line text-sm" dir="auto" data-testid="message-text">{m.body}</p>
       ))}
       {waReady && m.whatsapp_footer && <p className="whitespace-pre-line text-xs text-muted" dir="auto">{t("msgWaFooter")} {m.whatsapp_footer.trim()}</p>}
+      {m.error_code === "bounced" && m.status === "sent" && <p role="alert" className="text-sm text-danger" data-testid="message-bounced">{t("msgBounced")}</p>}
+      {m.replies.length > 0 && (
+        <div className="grid gap-2 border-s-2 border-accent bg-surface-2 p-3" data-testid="message-replies">
+          {m.replies.map((r) => (
+            <div key={r.id} className="grid gap-1 text-sm">
+              <span className="text-xs text-muted">
+                {t(`inKind_${r.kind}`)} · <bdi dir="ltr">{r.from_email}</bdi> · <bdi>{formatDateTime(lang, r.received_at)}</bdi>
+              </span>
+              {r.text && <p className="whitespace-pre-line" dir="auto">{r.text}</p>}
+            </div>
+          ))}
+        </div>
+      )}
       {m.notes && (m.notes.questions.length > 0 || m.notes.assumptions.length > 0) && (
         <ul className="list-disc ps-5 text-xs text-muted" dir="auto">
           {[...m.notes.questions, ...m.notes.assumptions].map((x, i) => <li key={i}>{x}</li>)}

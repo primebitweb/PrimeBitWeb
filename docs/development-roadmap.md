@@ -30,8 +30,9 @@ A phase is only ticked after its tests were actually run and the CEO approved it
 | 13.3 | Lead generation reports: found → contacted → replied → won, messages, campaigns, industries and cities, today's follow-ups; weekly report workflow | ✅ Approved 2027-01-02 |
 | **14** | **Final quality assurance**: a test that every route is protected, browser safety headers, package and secrets audits, full browser regression, speed with large data, database backups and restore (daily, automatic), operations guide | ✅ Approved 2027-01-02 |
 | **15** | **After the plan: the "Later" list, one part at a time** (order proposed 2027-01-02: WhatsApp → reading the inbox → scheduled follow-ups → PDF attachments) | **In progress** |
-| 15.1 | WhatsApp: the employees write a WhatsApp message (lead, client, invoice, project, or a campaign's mobiles); the CEO opens it in WhatsApp, sends it himself and marks it sent; landlines skipped; opt-out line; counted in the lead report | Done 2027-01-02, waiting for approval |
-| Later | Ideas mentioned, not scheduled: reading the inbox (replies, unsubscribe by reply), scheduled follow-ups, PDF attachments for quotations/invoices, automatic monthly/yearly plans, Nour reading finance data, email digest, moving to a server + domain | — |
+| 15.1 | WhatsApp: the employees write a WhatsApp message (lead, client, invoice, project, or a campaign's mobiles); the CEO opens it in WhatsApp, sends it himself and marks it sent; landlines skipped; opt-out line; counted in the lead report | ✅ Approved 2027-01-02 |
+| 15.2 | Reading the inbox (read-only IMAP): replies move the lead to responded and cancel waiting follow-ups, «إلغاء» answers go to do-not-contact, bounces mark the message, auto-replies are kept; a Replies page; only emails about us are kept | Done 2027-01-02, waiting for approval |
+| Later | Ideas mentioned, not scheduled: scheduled follow-ups, PDF attachments for quotations/invoices, automatic monthly/yearly plans, Nour reading finance data, email digest, moving to a server + domain | — |
 
 Numbering note: phases that are done keep their numbers (they appear in reports, PRs and migrations). Only the plan ahead was renumbered on 2026-12-31: the old "11b.3–11b.5" are now 13.1–13.3, and final QA moved from 13 to 14.
 

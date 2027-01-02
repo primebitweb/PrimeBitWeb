@@ -377,7 +377,7 @@ Each AI employee writes only the messages its job covers:
   - without an email address;
   - during the emergency stop;
   - twice as a first message.
-- **Opt-out:** first messages and follow-ups end with an opt-out line. When the website form is online (Tailscale Funnel), a link is added; opening it adds the address to do-not-contact and stops any message waiting for it. Replies come to `COMPANY_EMAIL` (Reply-To); the system doesn't read the inbox yet.
+- **Opt-out:** first messages and follow-ups end with an opt-out line. When the website form is online (Tailscale Funnel), a link is added; opening it adds the address to do-not-contact and stops any message waiting for it. Replies come to `COMPANY_EMAIL` (Reply-To); from Phase 15.2 the system reads them (section 3ad).
 - **After a first message:** the lead moves to *contacted*, gets an email activity, and a follow-up date 4 days later.
 
 ## 3ac. WhatsApp messages (from Phase 15.1)
@@ -393,6 +393,29 @@ The same employees can write a message for WhatsApp instead of email. **The syst
 - Only mobile numbers: landlines (e.g. `+20 50 …`) are refused or skipped, with the reason. Numbers without a country code are read as Egyptian.
 - First messages and follow-ups end with a line: *reply «إلغاء» if you don't want more messages*. When someone replies that, add their number to the lead's **do-not-contact** list; waiting messages to that number can't be marked sent.
 - Use the WhatsApp Business app on your phone, so the messages come from the company number.
+
+## 3ad. Reading replies from the inbox (from Phase 15.2)
+
+The system reads the replies to the AI employees' emails from the company inbox — the same Gmail account it sends from.
+
+1. **Gmail, once:** Gmail → ⚙ **See all settings** → **Forwarding and POP/IMAP** → **Enable IMAP** → Save.
+2. **Test:** `powershell -ExecutionPolicy Bypass -File .\scripts\inbox-test.ps1` signs in and counts the last 14 days' emails. It reads none of them and changes nothing.
+3. **Turn it on:** put `INBOX_READ=true` in `.env` and restart `run.ps1`. It checks every 5 minutes (`INBOX_POLL_MINUTES`). The first check reads only the last 14 days.
+
+What it does with each new email:
+
+| Email | What happens |
+|---|---|
+| A reply to one of our emails, or from a lead / client we know | Kept. The lead moves to **responded**, gets the reply in its history and a follow-up **today**; follow-ups still waiting for it are cancelled; you get a notification with sound. |
+| A short «إلغاء» / unsubscribe / stop | The address goes on **do-not-contact**; every message waiting for it is cancelled; you are told. |
+| An automatic reply (out of office) | Kept, nothing changes. |
+| Our email came back (address doesn't exist) | The message is marked **came back**; you are told. |
+| Anything else (newsletters, other people) | Skipped: only its sender and reply headers are looked at; its text is never downloaded or kept. |
+
+- **Where:** **Replies** in the sidebar (filters: replies, asked to stop, came back, auto-replies; **Check now**), on each message, on the lead's history, and in the notifications.
+- **Read-only:** nothing in Gmail is marked as read, moved or deleted.
+- The account is `SMTP_USERNAME` / `SMTP_PASSWORD`; set `IMAP_USERNAME` / `IMAP_PASSWORD` only for another mailbox.
+- WhatsApp replies aren't read (they are on your phone).
 
 ## 3ab. Lead reports (from Phase 13.3)
 
@@ -456,6 +479,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\test.ps1
 | "Too many failed attempts" | Wait 15 minutes, or run `scripts\set-password.ps1`. |
 | Port 3000 or 8000 already in use | Close the old API/Web windows, or find the process: `Get-NetTCPConnection -LocalPort 8000`. |
 | `python` opens the Microsoft Store | Install Python with winget (above) and open a new window. |
+| **Replies**: "The mail server refused the sign-in" | Turn on IMAP in Gmail's settings; `SMTP_PASSWORD` must be the app password. Test with `scripts\inbox-test.ps1`. |
 | AI test: **Can't reach the provider** (`ai_unreachable`) | FreeLLMAPI is not running: open it from the Start menu (tray icon). Check `AI_BASE_URL` (desktop app: `http://127.0.0.1:31415/v1`). |
 | AI test: **The provider refused the key** (`ai_auth_failed`) | `AI_API_KEY` must be the unified key from the tray icon (`freellmapi-...`), not a Groq/Google key. Restart `dev.ps1` after editing `.env`. |
 | AI test: **All free providers are busy** (`ai_rate_limited`) | No working provider key in FreeLLMAPI, or their free quota is used up: add a key on its Keys page or try later. |

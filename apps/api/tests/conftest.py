@@ -27,6 +27,7 @@ os.environ.update({
     "APP_ENV": "development", "APP_URL": "http://localhost:3000", "SESSION_COOKIE_SECURE": "",
     "CORS_ORIGINS": "http://localhost:3000,http://127.0.0.1:3000",
     "SMTP_HOST": "", "SMTP_USERNAME": "", "SMTP_PASSWORD": "", "SMTP_FROM_EMAIL": "",
+    "INBOX_READ": "false", "IMAP_HOST": "", "IMAP_USERNAME": "", "IMAP_PASSWORD": "",
     "VAPID_PUBLIC_KEY": "", "VAPID_PRIVATE_KEY": "", "VAPID_SUBJECT": "",
     "INTAKE_KEY": "", "INTAKE_ORIGINS": "", "INTAKE_PUBLIC_URL": "",
     "INTAKE_PER_ADDRESS_PER_HOUR": "5", "INTAKE_PER_HOUR": "30",
